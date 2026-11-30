@@ -210,7 +210,7 @@ class AgendaAgentService(
             try {
                 val generativeModel = getOrCreateModel(modelName)
                 val response = withTimeout(28_000L) {
-                    generativeModel.generateContent(*contents.toTypedArray())
+                    generativeModel.generateContent(contents)
                 }
                 val jsonText = response.text
                 if (!jsonText.isNullOrBlank()) {
@@ -901,8 +901,8 @@ class AgendaAgentService(
         private const val KEY_RUNTIME_GEMINI_API_KEY = "runtime_gemini_api_key"
 
         val DEFAULT_MODEL_CHAIN = listOf(
-            "gemini-2.5-flash",
-            "gemini-2.0-flash"
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite"
         )
 
         fun resolveBuildConfigGeminiApiKey(): String? {
@@ -938,12 +938,12 @@ class AgendaAgentService(
         fun fromContext(context: Context): AgendaAgentService {
             val appContext = context.applicationContext ?: context
             val primary = runCatching { appContext.getString(R.string.taurus_primary_model).trim() }
-                .getOrDefault("gemini-2.5-flash")
-                .ifBlank { "gemini-2.5-flash" }
+                .getOrDefault("gemini-3.8-flash")
+                .ifBlank { "gemini-3.8-flash" }
             val secondary = runCatching { appContext.getString(R.string.taurus_fallback_model).trim() }
-                .getOrDefault("gemini-2.0-flash")
-                .ifBlank { "gemini-2.0-flash" }
-            val chain = listOf(primary, secondary, "gemini-2.5-flash", "gemini-2.0-flash").distinct()
+                .getOrDefault("gemini-3.5-flash-lite")
+                .ifBlank { "gemini-3.5-flash-lite" }
+            val chain = listOf(primary, secondary, "gemini-3.8-flash", "gemini-3.5-flash-lite").distinct()
             return AgendaAgentService(
                 modelChain = chain,
                 apiKeyProvider = { resolveEffectiveApiKey(appContext) }
@@ -952,11 +952,10 @@ class AgendaAgentService(
 
         fun formatModelDisplayName(modelName: String): String {
             return when (modelName.lowercase(Locale.US)) {
-                "gemini-2.5-flash" -> "Gemini 2.5 Flash"
-                "gemini-2.0-flash" -> "Gemini 2.0 Flash"
-                "gemini-2.5-pro" -> "Gemini 2.5 Pro"
                 "gemini-3.8-flash" -> "Gemini 3.8 Flash"
+                "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash-Lite"
                 "gemini-3.6-flash" -> "Gemini 3.6 Flash"
+                "gemini-4-argon" -> "Gemini 4 Argon"
                 else -> modelName.split("-").joinToString(" ") { part ->
                     part.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(Locale.US) else ch.toString() }
                 }

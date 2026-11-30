@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
-    <!-- Gunakan "(default)" untuk proyek Firebase Console baru -->
-    <string name="firestore_database_id" translatable="false">(default)</string>
-    <!-- Isi dengan reCAPTCHA Enterprise Site Key hanya untuk build Release produksi (opsional saat Debug) -->
-    <string name="recaptcha_site_key" translatable="false"></string>
-    <!-- Konfigurasi model Taurus AI (Dual-Mode: Gemini API Key / Firebase AI Logic) -->
-    <string name="taurus_primary_model" translatable="false">gemini-2.5-flash</string>
-    <string name="taurus_fallback_model" translatable="false">gemini-2.0-flash</string>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-remixcod-5a35609c-2f3f-4354-9bf3-5aeb4f9a6357</string>
+    <string name="recaptcha_site_key" translatable="false">6LfRszouAAAAABMF5T8O1KQaC3esD-hlNs2ns4p7</string>
 </resources>

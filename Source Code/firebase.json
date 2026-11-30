@@ -1,15 +1,11 @@
 {
   "firestore": [
     {
-      "database": "(default)",
+      "database": "ai-studio-android-remixcod-5a35609c-2f3f-4354-9bf3-5aeb4f9a6357",
       "rules": "firestore.rules"
     }
   ],
   "emulators": {
-    "auth": {
-      "host": "127.0.0.1",
-      "port": 9099
-    },
     "firestore": {
       "host": "127.0.0.1",
       "port": 8085

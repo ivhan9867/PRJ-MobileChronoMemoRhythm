@@ -1,96 +1,59 @@
-# Panduan Setup Firebase Console Baru & API Key — ChronoMemo 2.0
+# Panduan Firebase & API Key — ChronoMemo 2.0
 
-Panduan lengkap memindahkan **ChronoMemo** ke proyek **Firebase Console** baru milik Anda dengan package name baru **`com.chronomemo.app`** agar **100% bebas konflik OAuth**, mendukung **Cloud Firestore `(default)`**, **Google Sign-In**, serta **Taurus AI Dual-Mode (Gemini API Key pribadi + Firebase AI Logic)**.
+Proyek **ChronoMemo 2.0** kini sudah terhubung bersih ke proyek Firebase fresh khusus package name baru **`com.chronomemo.app`** (bebas konflik OAuth dengan proyek lama).
 
 ---
 
-## Ringkasan Konfigurasi Proyek Baru
+## Ringkasan Konfigurasi Aktif (Siap Pakai AI Studio)
+- **Firebase Project ID**: `gen-lang-client-0287379204` (`project_number: 845879082827`)
 - **Android Package Name (`applicationId`)**: `com.chronomemo.app`
-- **Firestore Database ID**: `(default)` *(diatur di `app/src/main/res/values/firebase_applet_config.xml` & `firebase.json`)*
-- **Rantai Model Taurus AI**: `gemini-2.5-flash` (Utama) → `gemini-2.0-flash` (Cadangan) → Local Offline Engine
-- **Mode AI**:
-  1. Jika **`GEMINI_API_KEY`** diisi (di `Source Code/.env` **atau** di menu **Profil & Pengaturan → Taurus AI**) → memanggil langsung Gemini Developer API memakai API Key milik Anda.
-  2. Jika kosong → otomatis memakai **Firebase AI Logic**.
-  3. Jika tidak ada koneksi / keduanya gagal → otomatis memakai **Mode Offline Cerdas**.
+- **Firestore Database ID**: `ai-studio-android-remixcod-5a35609c-2f3f-4354-9bf3-5aeb4f9a6357` *(diatur di `app/src/main/res/values/firebase_applet_config.xml` & `firebase.json`)*
+- **Rantai Model Taurus AI** *(diatur di `app/src/main/res/values/strings.xml`)*: `gemini-3.8-flash` (Utama) → `gemini-3.5-flash-lite` (Cadangan) → Local Offline Engine
+- **SHA-1 Terdaftar (Keystore Debug AI Studio)**: `7D:CA:A8:7F:DE:2F:0F:CC:A6:74:39:75:26:26:6E:CE:4F:6A:D1:11`
 
 ---
 
-## Langkah 1 — Buat Proyek Firebase Baru
-1. Buka [Firebase Console](https://console.firebase.google.com/).
-2. Klik **Create a project** → beri nama misalnya **`ChronoMemo-Fresh`**.
-3. Google Analytics opsional (boleh dinonaktifkan) → klik **Create project**.
+## 1. Menjalankan & Menguji via Google AI Studio (Langsung Jalan)
+1. Impor `ChronoMemo_AIStudio_Ready_v2.zip` (hasil script `scripts/export_aistudio_zip.ps1`) ke Google AI Studio.
+2. Seluruh konfigurasi (`app/google-services.json`, `firebase.json`, `firebase_applet_config.xml`, `strings.xml`, dan `signingConfigs`) sudah siap pakai.
+3. Build APK dari AI Studio langsung mendukung **Google Sign-In**, **Cloud Firestore** (termasuk Kelas Kolaboratif, Catatan Pribadi, & Ritme), serta **Taurus AI (Firebase AI Logic)**.
 
 ---
 
-## Langkah 2 — Daftarkan Aplikasi Android (`com.chronomemo.app`) & SHA-1 (Anti-Nabrak OAuth)
-Karena `applicationId` sudah diganti menjadi **`com.chronomemo.app`**, OAuth client Android Anda tidak akan pernah bentrok dengan proyek AI Studio lama (`com.aistudio.chronomemo.kzmpv`).
-
-1. Di Dashboard proyek baru, klik ikon **Android** (**Add app**).
-2. Isi **Android package name**: `com.chronomemo.app`
-3. Isi **App nickname**: `ChronoMemo Android`
-4. Isi **Debug signing certificate SHA-1** *(WAJIB agar Google Sign-In tidak error `DEVELOPER_ERROR`)*:
-   - **Untuk build lokal Android Studio (Windows PowerShell)**:
-     ```powershell
-     keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
-     ```
-   - **Untuk pengujian di Google AI Studio** *(opsional, tambahkan di Project Settings → Add fingerprint)*:
-     Jika Anda menguji APK debug hasil build Google AI Studio, tambahkan juga SHA-1 debug keystore AI Studio (`F5:71:7C:2F:7F:FD:2D:18:8F:0D:A5:60:7C:FF:FD:61:1C:7F:91:81:D`) di **Project Settings → Your apps → Add fingerprint**.
-5. Klik **Register app** (unduh `google-services.json` **setelah Langkah 3**).
-
----
-
-## Langkah 3 — Aktifkan Google Sign-In & Unduh `google-services.json`
-1. Buka **Build → Authentication** → klik **Get started**.
-2. Buka tab **Sign-in method** → klik **Google** → aktifkan **Enable**.
-3. Pilih **Project support email** → klik **Save**.
-4. Kembali ke **Project Settings (⚙️) → General → Your apps → ChronoMemo Android**.
-5. Klik **Download `google-services.json`**, lalu letakkan tepat di:
-   ```text
-   Source Code/app/google-services.json
+## 2. Jika Build APK Lokal dari Android Studio (Menambahkan SHA-1 Laptop)
+Agar **Google Sign-In** juga berjalan saat Anda membangun APK debug di laptop lokal (bukan hanya dari AI Studio):
+1. Ambil SHA-1 keystore debug lokal Anda di PowerShell:
+   ```powershell
+   keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
    ```
-   > **Verifikasi cepat isi `google-services.json`**:
-   > - Pastikan `"package_name"` bernilai `"com.chronomemo.app"`.
-   > - Pastikan di `"oauth_client"` terdapat entri `"client_type": 1` (Android + SHA-1) **dan** `"client_type": 3` (Web Client ID → otomatis menjadi `R.string.default_web_client_id`).
+2. Buka [Firebase Console](https://console.firebase.google.com/) dengan akun Google Anda → pilih proyek **`gen-lang-client-0287379204`**.
+3. Masuk ke **Project Settings (⚙️) → Your apps → `com.chronomemo.app` → Add fingerprint**, lalu tempel SHA-1 laptop Anda.
+4. Unduh ulang `google-services.json` bila diperlukan dan timpa `Source Code/app/google-services.json`.
 
 ---
 
-## Langkah 4 — Buat Cloud Firestore Database `(default)` & Publish Rules
-1. Buka **Build → Firestore Database** → klik **Create database**.
-2. **Database ID**: biarkan **`(default)`**.
-3. **Location**: pilih **`asia-southeast2` (Jakarta)** *(atau `asia-southeast1` Singapura)*.
-4. **Security rules**: pilih **Start in production mode** → klik **Create**.
-5. Buka tab **Rules**, ganti seluruh isinya dengan isi file `Source Code/firestore.rules`, lalu klik **Publish**.
-6. **Struktur Koleksi Cloud Sync**:
-   - `/users/{userId}` — Profil pengguna
-   - `/users/{userId}/events/{eventId}` — Agenda kalender pribadi
-   - `/users/{userId}/tasks/{taskId}` — Tugas pribadi
-   - `/users/{userId}/notes/{noteId}` — Catatan pribadi *(baru di v2.0)*
-   - `/users/{userId}/rhythm/summary` — Jadwal & log tidur/belajar *(baru di v2.0)*
-   - `/users/{userId}/agent_messages/{messageId}` — Riwayat percakapan Taurus AI
-   - `/class_invites/{inviteCode}` & `/classes/{classId}` (+ subkoleksi `assignments`, `schedules`, `notes`) — Kelas kolaboratif
+## 3. Opsional — Memakai Gemini API Key Pribadi (Dual-Mode Taurus AI)
+Taurus AI tetap mendukung **Dual-Mode**:
+- **Default (tanpa API Key)**: Otomatis memakai **Firebase AI Logic** (`gemini-3.8-flash` → `gemini-3.5-flash-lite`).
+- **Pakai API Key Sendiri**:
+  - **Langsung di Aplikasi**: Buka **Lainnya → Profil & Pengaturan → Taurus AI · Dual-Mode**, tempel Gemini API Key Anda, lalu klik **Simpan API Key**.
+  - **Atau via `.env` saat build**: Salin `Source Code/.env.example` menjadi `Source Code/.env` dan ganti `YOUR_GEMINI_API_KEY` dengan kunci Anda *(file `.env` otomatis diabaikan Git & script ZIP)*.
 
 ---
 
-## Langkah 5 — Pasang Gemini API Key Pribadi (dan/atau Aktifkan Firebase AI Logic)
-
-### Cara A — Memakai Gemini API Key Sendiri (Direkomendasikan untuk Kontrol Penuh)
-1. Buat API Key di [Google AI Studio — API Keys](https://aistudio.google.com/apikey).
-2. Pilih salah satu cara:
-   - **Saat Build Lokal**: Salin `Source Code/.env.example` menjadi `Source Code/.env`, lalu isi:
-     ```dotenv
-     GEMINI_API_KEY=AIzaSy...milik_anda
-     ```
-   - **Langsung di Aplikasi (Saat Pengujian di HP / AI Studio)**: Buka menu **Lainnya → Profil & Pengaturan → Taurus AI · Dual-Mode**, tempel API Key Anda, lalu klik **Simpan API Key**.
-
-### Cara B — Memakai Firebase AI Logic (Cadangan Otomatis)
-1. Di Firebase Console baru, buka **Build → AI Logic** → **Get started** → pilih **Gemini Developer API** → aktifkan.
-2. Untuk pengujian Debug awal, biarkan enforcement App Check pada status **Unenforced** terlebih dahulu.
+## 4. Struktur Koleksi Cloud Firestore (`firestore.rules`)
+- `/users/{userId}` — Profil pengguna
+- `/users/{userId}/events/{eventId}` — Agenda kalender pribadi
+- `/users/{userId}/tasks/{taskId}` — Tugas pribadi
+- `/users/{userId}/notes/{noteId}` — Catatan pribadi
+- `/users/{userId}/rhythm/summary` — Pengaturan & log tidur/belajar
+- `/users/{userId}/agent_messages/{messageId}` — Riwayat chat & saran Taurus AI
+- `/class_invites/{inviteCode}` & `/classes/{classId}` (+ `assignments`, `schedules`, `notes`) — Kelas kolaboratif multi-pengguna
 
 ---
 
-## Langkah 6 — Export ZIP Siap Uji Google AI Studio
-Jalankan script berikut dari PowerShell di root workspace:
+## 5. Export ZIP Bersih Siap AI Studio
 ```powershell
 powershell -ExecutionPolicy Bypass -File "scripts\export_aistudio_zip.ps1"
 ```
-Script ini akan menghasilkan `ChronoMemo_AIStudio_Ready_v2.zip` bersih dari folder `Source Code/` (tanpa `.gradle/`, `build/`, `.aistudio/`, `local.properties`, maupun `.env` rahasia) dengan `signingConfigs` AI Studio tetap utuh.
+Menghasilkan `ChronoMemo_AIStudio_Ready_v2.zip` bersih dari `Source Code/` tanpa `.gradle/`, `build/`, `.aistudio/`, `local.properties`, maupun `.env`.

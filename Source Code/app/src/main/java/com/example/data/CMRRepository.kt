@@ -144,7 +144,13 @@ object CMRDefaults {
             timezone = "WIB",
             sleepSchedule = SleepScheduleConfig("22:00", "06:00", listOf("Sen", "Sel", "Rab", "Kam", "Jum")),
             sleepLogs = emptyList(),
-            studySchedule = StudyScheduleConfig("Fokus Belajar", "16:00", 25, 5, listOf("Sen", "Rab", "Jum")),
+            studySchedule = StudyScheduleConfig(
+                subject = "Fokus Belajar",
+                startTime = "16:00",
+                focusMinutes = 25,
+                breakMinutes = 5,
+                days = listOf("Sen", "Rab", "Jum")
+            ),
             studySessions = emptyList(),
             tracks = tracks,
             music = MusicPlayerState(trackIndex = 0, isPlaying = false, isStarted = false, seekSeconds = 0),

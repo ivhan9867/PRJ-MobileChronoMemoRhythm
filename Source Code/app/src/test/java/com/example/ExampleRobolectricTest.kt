@@ -1030,11 +1030,11 @@ class ExampleRobolectricTest {
   @Test
   fun `verify firebase_applet_config defaults and AppCheckDiagnostics guard`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    assertEquals("(default)", context.getString(R.string.firestore_database_id))
-    assertEquals("gemini-2.5-flash", context.getString(R.string.taurus_primary_model))
-    assertEquals("gemini-2.0-flash", context.getString(R.string.taurus_fallback_model))
-    assertEquals("Gemini 2.5 Flash", com.example.ai.AgendaAgentService.formatModelDisplayName("gemini-2.5-flash"))
-    assertEquals("Gemini 2.0 Flash", com.example.ai.AgendaAgentService.formatModelDisplayName("gemini-2.0-flash"))
+    assertEquals("ai-studio-android-remixcod-5a35609c-2f3f-4354-9bf3-5aeb4f9a6357", context.getString(R.string.firestore_database_id))
+    assertEquals("gemini-3.8-flash", context.getString(R.string.taurus_primary_model))
+    assertEquals("gemini-3.5-flash-lite", context.getString(R.string.taurus_fallback_model))
+    assertEquals("Gemini 3.8 Flash", com.example.ai.AgendaAgentService.formatModelDisplayName("gemini-3.8-flash"))
+    assertEquals("Gemini 3.5 Flash-Lite", com.example.ai.AgendaAgentService.formatModelDisplayName("gemini-3.5-flash-lite"))
 
     com.example.util.AppCheckDiagnostics.resetForTesting()
     assertEquals(true, com.example.util.AppCheckDiagnostics.markInstalledIfNeeded())

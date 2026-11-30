@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "845879082827",
+    "project_id": "gen-lang-client-0287379204",
+    "storage_bucket": "gen-lang-client-0287379204.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:845879082827:android:18515aede6bfbc6b54b2ce",
+        "android_client_info": {
+          "package_name": "com.chronomemo.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "845879082827-p6qe7hc0578dg1r6a6q8tlt7dm8atqbd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.chronomemo.app",
+            "certificate_hash": "7dcaa87fde2f0fcca674397526266ece4f6ad111"
+          }
+        },
+        {
+          "client_id": "845879082827-p086piq0vssetqk2fvk69fq8nmadad3t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnc0axa7MXGdWOginDTrz1zHZ2hDsbeCs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "845879082827-p086piq0vssetqk2fvk69fq8nmadad3t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
