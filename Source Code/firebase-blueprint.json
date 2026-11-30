@@ -1,0 +1,261 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ChronoMemo Firestore Schema",
+  "entities": {
+    "UserProfile": {
+      "collection": "users",
+      "path": "/users/{userId}",
+      "description": "User profile data synced with Google Sign-In",
+      "fields": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string", "optional": true },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "Event": {
+      "collection": "events",
+      "path": "/users/{userId}/events/{eventId}",
+      "description": "Agenda and schedule events managed by user or AI agent",
+      "fields": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "endTime": { "type": "string" },
+        "location": { "type": "string", "optional": true },
+        "type": { "type": "string" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "Task": {
+      "collection": "tasks",
+      "path": "/users/{userId}/tasks/{taskId}",
+      "description": "Tasks created by user or suggested by AI agent",
+      "fields": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string", "optional": true },
+        "label": { "type": "string" },
+        "time": { "type": "string" },
+        "done": { "type": "boolean" },
+        "priority": { "type": "string" },
+        "date": { "type": "string" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "AgentMessage": {
+      "collection": "agent_messages",
+      "path": "/users/{userId}/agent_messages/{messageId}",
+      "description": "Conversation history with the Agenda AI Agent",
+      "fields": {
+        "userId": { "type": "string" },
+        "role": { "type": "string" },
+        "content": { "type": "string" },
+        "suggestedAgendaJson": { "type": "string", "optional": true },
+        "applied": { "type": "boolean", "optional": true },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "PersonalNote": {
+      "collection": "notes",
+      "path": "/users/{userId}/notes/{noteId}",
+      "description": "Personal text & link notes synced to user's private cloud space",
+      "fields": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "label": { "type": "string" },
+        "color": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "links": { "type": "array" },
+        "createdAtDate": { "type": "string" },
+        "updatedAtDate": { "type": "string" },
+        "noteTime": { "type": "string", "optional": true },
+        "reminderEnabled": { "type": "boolean" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "RhythmSummary": {
+      "collection": "rhythm",
+      "path": "/users/{userId}/rhythm/summary",
+      "description": "User sleep/focus schedules and recent rhythm logs",
+      "fields": {
+        "userId": { "type": "string" },
+        "bedtime": { "type": "string" },
+        "wakeTime": { "type": "string" },
+        "sleepDays": { "type": "array" },
+        "studySubject": { "type": "string" },
+        "studyStartTime": { "type": "string" },
+        "focusMinutes": { "type": "integer" },
+        "breakMinutes": { "type": "integer" },
+        "dailyGoalMinutes": { "type": "integer" },
+        "studyDays": { "type": "array" },
+        "sleepLogsJson": { "type": "string" },
+        "studySessionsJson": { "type": "string" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "ClassInvite": {
+      "collection": "class_invites",
+      "path": "/class_invites/{inviteCode}",
+      "description": "Invite code / share link lookup record resolving a join code to its classId without exposing all classes",
+      "fields": {
+        "code": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "teacher": { "type": "string" },
+        "color": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "ClassRoom": {
+      "collection": "classes",
+      "path": "/classes/{classId}",
+      "description": "Shared multi-user class room with bounded members list and sub-item index lists",
+      "fields": {
+        "classId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "teacher": { "type": "string" },
+        "color": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "assignmentIds": { "type": "array" },
+        "scheduleIds": { "type": "array" },
+        "noteIds": { "type": "array" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "ClassAssignment": {
+      "collection": "assignments",
+      "path": "/classes/{classId}/assignments/{itemId}",
+      "description": "Shared assignment inside a multi-user class with per-user completion tracking",
+      "fields": {
+        "classId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "dueTime": { "type": "string" },
+        "sharedBy": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "priority": { "type": "string" },
+        "label": { "type": "string" },
+        "reminderMinutesBefore": { "type": "integer", "optional": true },
+        "completedByUids": { "type": "array" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "ClassSchedule": {
+      "collection": "schedules",
+      "path": "/classes/{classId}/schedules/{itemId}",
+      "description": "Shared schedule inside a multi-user class synced with each member's calendar",
+      "fields": {
+        "classId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "title": { "type": "string" },
+        "dayOrDate": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "room": { "type": "string" },
+        "sharedBy": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "type": { "type": "string" },
+        "isOnline": { "type": "boolean" },
+        "mapsUrl": { "type": "string", "optional": true },
+        "onlineMeetingUrl": { "type": "string", "optional": true },
+        "reminderMinutesBefore": { "type": "integer", "optional": true },
+        "repeatInterval": { "type": "integer" },
+        "repeatUnit": { "type": "string" },
+        "recurrenceGroupId": { "type": "string", "optional": true },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    },
+    "ClassNote": {
+      "collection": "notes",
+      "path": "/classes/{classId}/notes/{itemId}",
+      "description": "Shared note linked to a multi-user class",
+      "fields": {
+        "classId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "label": { "type": "string" },
+        "color": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "links": { "type": "array" },
+        "sharedBy": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAtDate": { "type": "string" },
+        "updatedAtDate": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "timestamp", "format": "date-time" },
+        "updatedAt": { "type": "timestamp", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document"
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "User personal events"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "User personal tasks"
+    },
+    "/users/{userId}/agent_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AgentMessage" },
+      "description": "User AI assistant conversation"
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/PersonalNote" },
+      "description": "User personal notes"
+    },
+    "/users/{userId}/rhythm/summary": {
+      "schema": { "$ref": "#/entities/RhythmSummary" },
+      "description": "User sleep and study rhythm summary"
+    },
+    "/class_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ClassInvite" },
+      "description": "Invite lookup document by uppercase join code"
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassRoom" },
+      "description": "Multi-user class room"
+    },
+    "/classes/{classId}/assignments/{itemId}": {
+      "schema": { "$ref": "#/entities/ClassAssignment" },
+      "description": "Class shared assignments"
+    },
+    "/classes/{classId}/schedules/{itemId}": {
+      "schema": { "$ref": "#/entities/ClassSchedule" },
+      "description": "Class shared schedules"
+    },
+    "/classes/{classId}/notes/{itemId}": {
+      "schema": { "$ref": "#/entities/ClassNote" },
+      "description": "Class shared notes"
+    }
+  }
+}

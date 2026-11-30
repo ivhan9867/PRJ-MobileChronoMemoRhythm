@@ -1,0 +1,3740 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import androidx.core.net.toUri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
+import coil.compose.AsyncImage
+import com.example.auth.AuthManager
+import com.example.data.CMRDefaults
+import com.example.data.ClassInviteLinkHelper
+import com.example.model.*
+import com.example.ui.theme.*
+import com.example.viewmodel.CMRViewModel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CMRSheetContainer(
+    sheetType: SheetType?,
+    viewModel: CMRViewModel,
+    state: CMRState
+) {
+    if (sheetType == null) return
+
+    if (sheetType == SheetType.Note) {
+        FullScreenNoteEditor(viewModel, state)
+        return
+    }
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = { viewModel.closeSheet() },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(44.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            )
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 8.dp)
+                .navigationBarsPadding()
+                .imePadding()
+        ) {
+            when (sheetType) {
+                SheetType.Quick -> QuickActionSheet(viewModel)
+                SheetType.Note -> FullScreenNoteEditor(viewModel, state)
+                SheetType.Task -> TaskEditorSheet(viewModel, state)
+                SheetType.Event -> EventEditorSheet(viewModel, state)
+                SheetType.Player -> FullPlayerSheet(viewModel, state)
+                SheetType.SleepSchedule -> SleepScheduleSheet(viewModel, state)
+                SheetType.SleepQuality -> SleepQualitySheet(viewModel)
+                SheetType.FocusSchedule -> FocusScheduleSheet(viewModel, state)
+                SheetType.StudySummary -> StudySummarySheet(viewModel, state)
+                SheetType.Notifications -> NotificationsSheet(viewModel, state)
+                SheetType.ClassSheet -> ClassSheet(viewModel, state)
+                SheetType.AddClassAssignmentSheet -> AddClassAssignmentSheet(viewModel, state)
+                SheetType.AddClassScheduleSheet -> AddClassScheduleSheet(viewModel, state)
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickActionSheet(viewModel: CMRViewModel) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Apa rencanamu?",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "Beri ruang untuk hal yang penting.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        val items = listOf(
+            Triple("Acara", Icons.Outlined.CalendarMonth, SheetType.Event),
+            Triple("Tugas", Icons.Outlined.CheckCircle, SheetType.Task),
+            Triple("Catatan", Icons.Outlined.EditNote, SheetType.Note),
+            Triple("Sesi belajar", Icons.AutoMirrored.Outlined.MenuBook, SheetType.FocusSchedule)
+        )
+
+        items.forEach { (label, icon, target) ->
+            Surface(
+                onClick = { viewModel.openSheet(target) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quick_action_${label.lowercase()}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CMRPrimary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icon, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(22.dp))
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FullScreenNoteEditor(viewModel: CMRViewModel, state: CMRState) {
+    BackHandler { viewModel.closeSheet() }
+
+    val editingId = viewModel.editingId.collectAsState().value
+    val note = remember(editingId, state.notes) { state.notes.find { it.id == editingId } }
+    val currentDest by viewModel.currentDestination.collectAsState()
+    val activeCourseId by viewModel.selectedCourseId.collectAsState()
+    val openedFromClass = note == null &&
+        currentDest == ScreenDestination.Tab(MainTab.Kelas) &&
+        activeCourseId != null
+    val context = LocalContext.current
+
+    var title by remember(editingId) { mutableStateOf(note?.title ?: "") }
+    var body by remember(editingId) { mutableStateOf(note?.body ?: "") }
+    var label by remember(editingId) { mutableStateOf(note?.label ?: if (openedFromClass) "Kelas" else "Pribadi") }
+    var color by remember(editingId) { mutableStateOf(note?.color ?: "lavender") }
+    var pinned by remember(editingId) { mutableStateOf(note?.pinned ?: false) }
+    var courseId by remember(editingId) { mutableStateOf(note?.courseId ?: if (openedFromClass) activeCourseId else null) }
+    var noteDate by remember(editingId) {
+        mutableStateOf(
+            note?.updatedAt?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }
+                ?: note?.createdAt?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }
+                ?: CMRDefaults.toDateKey()
+        )
+    }
+    var noteTime by remember(editingId) { mutableStateOf(note?.noteTime) }
+    var reminderEnabled by remember(editingId) { mutableStateOf(note?.reminderEnabled ?: false) }
+
+    var images by remember(editingId) { mutableStateOf(note?.images ?: emptyList()) }
+    var videos by remember(editingId) { mutableStateOf(note?.videos ?: emptyList()) }
+    var audios by remember(editingId) { mutableStateOf(note?.audios ?: emptyList()) }
+    var links by remember(editingId) { mutableStateOf(note?.links ?: emptyList()) }
+
+    val scope = rememberCoroutineScope()
+    var showAddLinkDialog by remember { mutableStateOf(false) }
+    var showMultimediaMenu by remember { mutableStateOf(false) }
+    var showCourseMenu by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showNoteDatePicker by remember { mutableStateOf(false) }
+    var showNoteTimePicker by remember { mutableStateOf(false) }
+    var newLinkInput by remember { mutableStateOf("") }
+    var selectedPhotoPreview by remember { mutableStateOf<String?>(null) }
+    var selectedVideoPreview by remember { mutableStateOf<String?>(null) }
+    var playingAudioUri by remember(editingId) { mutableStateOf<String?>(null) }
+    var isAudioPaused by remember(editingId) { mutableStateOf(false) }
+
+    val noteNotifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showToast("Izin notifikasi ditolak; pengingat catatan hanya tampil di dalam aplikasi")
+        }
+    }
+
+        val mediaPlayer = remember { MediaPlayer() }
+        DisposableEffect(Unit) {
+            onDispose {
+                try {
+                    if (mediaPlayer.isPlaying) mediaPlayer.stop()
+                    mediaPlayer.release()
+                } catch (_: Exception) {}
+            }
+        }
+
+        val photoPickerLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            uri?.let { pickedUri ->
+                scope.launch {
+                    val persisted = persistPickedMedia(context, pickedUri, "note_img")
+                    images = images + persisted
+                }
+            }
+        }
+
+        val videoPickerLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            uri?.let { pickedUri ->
+                scope.launch {
+                    val persisted = persistPickedMedia(context, pickedUri, "note_vid")
+                    videos = videos + persisted
+                }
+            }
+        }
+
+        val audioPickerLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            uri?.let { pickedUri ->
+                scope.launch {
+                    val persisted = persistPickedMedia(context, pickedUri, "note_aud")
+                    audios = audios + persisted
+                }
+            }
+        }
+
+        // Full Screen Image Preview Dialog
+        selectedPhotoPreview?.let { photoUri ->
+            FullScreenPhotoPreviewDialog(
+                imageUri = photoUri,
+                title = title.ifBlank { "Pratinjau Foto Catatan" },
+                onDismiss = { selectedPhotoPreview = null },
+                onError = { viewModel.showToast(it) }
+            )
+        }
+
+        // Full Screen Video Preview Dialog
+        selectedVideoPreview?.let { videoUri ->
+            FullScreenVideoPreviewDialog(
+                videoUri = videoUri,
+                onDismiss = { selectedVideoPreview = null },
+                onError = { viewModel.showToast(it) }
+            )
+        }
+
+        // Delete Note Confirmation Dialog
+        if (showDeleteConfirm && note != null) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = { Text("Hapus Catatan?") },
+                text = {
+                    Text("Catatan \"${note.title.ifBlank { "Tanpa judul" }}\" akan dihapus.")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showDeleteConfirm = false
+                            viewModel.deleteNote(note.id)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CMRDanger)
+                    ) {
+                        Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        // Add Link Dialog
+        if (showAddLinkDialog) {
+            AlertDialog(
+                onDismissRequest = { showAddLinkDialog = false },
+                title = { Text("Tambah Tautan / Link Web") },
+                text = {
+                    OutlinedTextField(
+                        value = newLinkInput,
+                        onValueChange = { newLinkInput = it },
+                        label = { Text("URL Link (https://...)") },
+                        placeholder = { Text("https://contoh.com") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val trimmed = newLinkInput.trim()
+                            if (trimmed.isNotBlank()) {
+                                val formatted = if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                                    "https://$trimmed"
+                                } else trimmed
+                                links = links + formatted
+                                newLinkInput = ""
+                                showAddLinkDialog = false
+                            }
+                        }
+                    ) {
+                        Text("Tambah")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAddLinkDialog = false }) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        if (showNoteDatePicker) {
+            CMRDatePickerDialog(
+                initialDateKey = noteDate,
+                title = "Pilih Tanggal Catatan",
+                onDismiss = { showNoteDatePicker = false },
+                onConfirm = { picked ->
+                    noteDate = picked
+                    showNoteDatePicker = false
+                }
+            )
+        }
+
+        if (showNoteTimePicker) {
+            CMRTimePickerDialog(
+                initialTime = noteTime ?: "09:00",
+                title = "Pilih Waktu Catatan",
+                onDismiss = { showNoteTimePicker = false },
+                onConfirm = { picked ->
+                    noteTime = picked
+                    if (!reminderEnabled) reminderEnabled = true
+                    showNoteTimePicker = false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) {
+                            noteNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {},
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            ) {
+                // TOP BAR (Navigation, Title indicator, Pin, Save, Multimedia Dropdown)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { viewModel.closeSheet() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Tutup")
+                        }
+                        Text(
+                            text = if (note != null) "Ubah Catatan" else "Catatan Baru",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        // Pin Button
+                        IconButton(
+                            onClick = { pinned = !pinned },
+                            modifier = Modifier
+                                .background(if (pinned) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent, CircleShape)
+                        ) {
+                            Icon(
+                                Icons.Default.PushPin,
+                                contentDescription = "Sematkan",
+                                tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        // Save Button
+                        Button(
+                            onClick = {
+                                if (title.isBlank() && body.isBlank()) {
+                                    viewModel.showToast("Catatan kosong tidak disimpan")
+                                } else {
+                                    viewModel.saveNote(
+                                        title = title.trim(),
+                                        body = body.trim(),
+                                        label = label,
+                                        color = color,
+                                        pinned = pinned,
+                                        courseId = courseId,
+                                        images = images,
+                                        videos = videos,
+                                        audios = audios,
+                                        links = links,
+                                        noteDate = noteDate,
+                                        noteTime = noteTime,
+                                        reminderEnabled = reminderEnabled
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.testTag("save_note_button")
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Simpan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+
+                        // Multimedia Dropdown Menu (Kanan Atas)
+                        val mediaCount = images.size + videos.size + audios.size + links.size
+                        Box {
+                            FilledTonalButton(
+                                onClick = { showMultimediaMenu = true },
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                                    .testTag("multimedia_dropdown_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PermMedia,
+                                    contentDescription = "Menu Multimedia",
+                                    tint = CMRPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                if (mediaCount > 0) {
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        text = "$mediaCount",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CMRPrimary
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = CMRPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = showMultimediaMenu,
+                                onDismissRequest = { showMultimediaMenu = false },
+                                modifier = Modifier.testTag("multimedia_dropdown_menu")
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Foto") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = CMRPrimary)
+                                    },
+                                    onClick = {
+                                        showMultimediaMenu = false
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("multimedia_menu_photo")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Video") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = CMRPrimary)
+                                    },
+                                    onClick = {
+                                        showMultimediaMenu = false
+                                        videoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("multimedia_menu_video")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Audio") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.AudioFile, contentDescription = null, tint = CMRSuccess)
+                                    },
+                                    onClick = {
+                                        showMultimediaMenu = false
+                                        audioPickerLauncher.launch(arrayOf("audio/*"))
+                                    },
+                                    modifier = Modifier.testTag("multimedia_menu_audio")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Link") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Link, contentDescription = null, tint = CMRSky)
+                                    },
+                                    onClick = {
+                                        showMultimediaMenu = false
+                                        showAddLinkDialog = true
+                                    },
+                                    modifier = Modifier.testTag("multimedia_menu_link")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // METADATA CHIPS BAR (Labels, Color dots, Course)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Pribadi", "Kelas", "Belajar", "Ide").forEach { item ->
+                        FilterChip(
+                            selected = label == item,
+                            onClick = { label = item },
+                            label = { Text(item, fontSize = 11.sp) },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.height(30.dp)
+                        )
+                    }
+
+                    // Color dots
+                    listOf("lavender", "mint", "peach", "sky", "sand").forEach { col ->
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(noteBrush(col))
+                                .clickable { color = col }
+                                .border(
+                                    width = if (color == col) 2.5.dp else 1.dp,
+                                    color = if (color == col) MaterialTheme.colorScheme.onBackground else Color.Transparent,
+                                    shape = CircleShape
+                                )
+                        )
+                    }
+
+                    if (state.courses.isNotEmpty()) {
+                        Box {
+                            FilterChip(
+                                selected = courseId != null,
+                                onClick = { showCourseMenu = true },
+                                label = {
+                                    Text(
+                                        state.courses.find { it.id == courseId }?.name ?: "Tautkan Kelas",
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Default.ArrowDropDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.height(30.dp)
+                            )
+                            DropdownMenu(
+                                expanded = showCourseMenu,
+                                onDismissRequest = { showCourseMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Tanpa Kelas (Pribadi)") },
+                                    onClick = {
+                                        courseId = null
+                                        showCourseMenu = false
+                                    }
+                                )
+                                state.courses.forEach { courseItem ->
+                                    DropdownMenuItem(
+                                        text = { Text("${courseItem.name} (${courseItem.code})") },
+                                        onClick = {
+                                            courseId = courseItem.id
+                                            label = "Kelas"
+                                            showCourseMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // DATE & TIME PICKER CHIPS FOR NOTE
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = true,
+                        onClick = { showNoteDatePicker = true },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarMonth,
+                                contentDescription = "Pilih Tanggal Catatan",
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = CMRDefaults.formatIndonesianDate(noteDate, "EEE, d MMM yyyy"),
+                                fontSize = 11.sp
+                            )
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .height(32.dp)
+                            .testTag("note_date_picker_chip")
+                    )
+
+                    FilterChip(
+                        selected = noteTime != null,
+                        onClick = { showNoteTimePicker = true },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = "Pilih Waktu Catatan",
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = noteTime ?: "Atur Waktu",
+                                fontSize = 11.sp
+                            )
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .height(32.dp)
+                            .testTag("note_time_picker_chip")
+                    )
+
+                    if (noteTime != null) {
+                        FilterChip(
+                            selected = reminderEnabled,
+                            onClick = {
+                                val next = !reminderEnabled
+                                reminderEnabled = next
+                                if (next && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (!granted) {
+                                        noteNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (reminderEnabled) Icons.Default.NotificationsActive else Icons.Outlined.NotificationsOff,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = if (reminderEnabled) "Ingatkan" else "Tanpa Alarm",
+                                    fontSize = 11.sp
+                                )
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .testTag("note_reminder_toggle_chip")
+                        )
+
+                        IconButton(
+                            onClick = {
+                                noteTime = null
+                                reminderEnabled = false
+                            },
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("note_clear_time_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Hapus Waktu Catatan",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), modifier = Modifier.padding(top = 4.dp))
+
+                // 1. JUDUL DI ATAS (Title at top)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = {
+                        Text(
+                            "Judul Catatan...",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("note_input_title"),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    )
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+
+                // 2. SISANYA UNTUK MENGISI TEKS CATATAN (Middle, taking full remaining vertical space)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    OutlinedTextField(
+                        value = body,
+                        onValueChange = { body = it },
+                        placeholder = {
+                            Text(
+                                "Tuliskan isi catatan, pemikiran, rangkuman ide seluas-luasnya di sini...",
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                lineHeight = 22.sp
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("note_input_body"),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
+                        )
+                    )
+                }
+
+                // 3. DIBAWAH UNTUK PRATINJAU & BUKA LAMPIRAN MULTIMEDIA
+                val totalAttachments = images.size + videos.size + audios.size + links.size
+                if (totalAttachments > 0 || note != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Attached Media Previews, Openers & Clear/Delete Controls
+                            if (totalAttachments > 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Lampiran Multimedia ($totalAttachments)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            try {
+                                                if (mediaPlayer.isPlaying) mediaPlayer.stop()
+                                            } catch (_: Exception) {}
+                                            playingAudioUri = null
+                                            images = emptyList()
+                                            videos = emptyList()
+                                            audios = emptyList()
+                                            links = emptyList()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .testTag("clear_all_note_media_button")
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteSweep,
+                                            contentDescription = null,
+                                            tint = CMRDanger,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Hapus Semua", fontSize = 11.sp, color = CMRDanger, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // PHOTOS (Click to view full screen, prominent delete button)
+                                images.forEachIndexed { index, uriStr ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(84.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+                                            .clickable { selectedPhotoPreview = uriStr }
+                                            .testTag("note_media_photo_$index")
+                                    ) {
+                                        AsyncImage(
+                                            model = uriStr,
+                                            contentDescription = "Foto $index",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                        IconButton(
+                                            onClick = { images = images.filterIndexed { i, _ -> i != index } },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(4.dp)
+                                                .size(28.dp)
+                                                .background(CMRDanger.copy(alpha = 0.9f), CircleShape)
+                                                .testTag("delete_note_photo_$index")
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Hapus Foto",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // VIDEOS (Click to preview full-screen in-app or open externally)
+                                videos.forEachIndexed { index, vidUri ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier
+                                            .clickable { selectedVideoPreview = vidUri }
+                                            .testTag("note_media_video_$index")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.Default.PlayCircle, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(20.dp))
+                                            Text("Video #${index + 1}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                            IconButton(
+                                                onClick = { videos = videos.filterIndexed { i, _ -> i != index } },
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .testTag("delete_note_video_$index")
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Hapus Video",
+                                                    tint = CMRDanger,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // AUDIOS (Click to play in-app or via intent)
+                                audios.forEachIndexed { index, audUri ->
+                                    val isCurrentAudio = playingAudioUri == audUri
+                                    val isActivelyPlaying = isCurrentAudio && !isAudioPaused
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isCurrentAudio) CMRMint.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier
+                                            .clickable {
+                                                if (isCurrentAudio) {
+                                                    try {
+                                                        if (mediaPlayer.isPlaying) {
+                                                            mediaPlayer.pause()
+                                                            isAudioPaused = true
+                                                        } else {
+                                                            mediaPlayer.start()
+                                                            isAudioPaused = false
+                                                        }
+                                                    } catch (_: Exception) {
+                                                        playingAudioUri = null
+                                                        isAudioPaused = false
+                                                    }
+                                                } else {
+                                                    try {
+                                                        if (state.music.isPlaying) {
+                                                            viewModel.togglePlayPause()
+                                                        }
+                                                        mediaPlayer.reset()
+                                                        mediaPlayer.setAudioAttributes(
+                                                            android.media.AudioAttributes.Builder()
+                                                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                                                .build()
+                                                        )
+                                                        mediaPlayer.setDataSource(context, audUri.toUri())
+                                                        playingAudioUri = audUri
+                                                        isAudioPaused = false
+                                                        mediaPlayer.setOnPreparedListener { mp ->
+                                                            if (playingAudioUri == audUri) {
+                                                                mp.start()
+                                                            }
+                                                        }
+                                                        mediaPlayer.setOnCompletionListener {
+                                                            playingAudioUri = null
+                                                            isAudioPaused = false
+                                                        }
+                                                        mediaPlayer.setOnErrorListener { _, _, _ ->
+                                                            playingAudioUri = null
+                                                            isAudioPaused = false
+                                                            openMediaExternally(context, audUri, "audio/*") {
+                                                                viewModel.showToast(it)
+                                                            }
+                                                            true
+                                                        }
+                                                        mediaPlayer.prepareAsync()
+                                                    } catch (_: Exception) {
+                                                        playingAudioUri = null
+                                                        isAudioPaused = false
+                                                        openMediaExternally(context, audUri, "audio/*") {
+                                                            viewModel.showToast(it)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            .testTag("note_media_audio_$index")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                if (isActivelyPlaying) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
+                                                contentDescription = null,
+                                                tint = if (isActivelyPlaying) CMRMint else CMRSuccess,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text("Audio #${index + 1}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                            IconButton(
+                                                onClick = {
+                                                    if (playingAudioUri == audUri) {
+                                                        try {
+                                                            if (mediaPlayer.isPlaying) mediaPlayer.stop()
+                                                        } catch (_: Exception) {}
+                                                        playingAudioUri = null
+                                                        isAudioPaused = false
+                                                    }
+                                                    audios = audios.filterIndexed { i, _ -> i != index }
+                                                },
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .testTag("delete_note_audio_$index")
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Hapus Audio",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // LINKS (Click to open in browser)
+                                links.forEachIndexed { index, linkUrl ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier
+                                            .clickable {
+                                                openExternalUrl(context, linkUrl) { viewModel.showToast(it) }
+                                            }
+                                            .testTag("note_media_link_$index")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.Default.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                            Text(
+                                                text = linkUrl.removePrefix("https://").removePrefix("http://"),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            IconButton(
+                                                onClick = { links = links.filterIndexed { i, _ -> i != index } },
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .testTag("delete_note_link_$index")
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Hapus Link",
+                                                    tint = CMRDanger,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Extra actions if editing
+                        if (note != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.convertNoteToTask(note) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Jadikan Tugas", fontSize = 12.sp)
+                                }
+                                TextButton(
+                                    onClick = { showDeleteConfirm = true },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("bottom_delete_note_button")
+                                ) {
+                                    Text("Hapus Catatan", fontSize = 12.sp, color = CMRDanger)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TaskEditorSheet(viewModel: CMRViewModel, state: CMRState) {
+    TaskEditorContent(viewModel = viewModel, state = state, isClassMode = false)
+}
+
+@Composable
+private fun TaskEditorContent(
+    viewModel: CMRViewModel,
+    state: CMRState,
+    isClassMode: Boolean
+) {
+    val editingId = viewModel.editingId.collectAsState().value
+    val selectedCourseId = viewModel.selectedCourseId.collectAsState().value
+    val task = remember(editingId, isClassMode) {
+        if (!isClassMode) state.tasks.find { it.id == editingId } else null
+    }
+    val classAssignment = remember(editingId, isClassMode) {
+        if (isClassMode) state.classAssignments.find { it.id == editingId } else null
+    }
+    val targetCourseId = classAssignment?.courseId ?: selectedCourseId
+    val course = remember(targetCourseId, state.courses) {
+        state.courses.find { it.id == targetCourseId }
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var title by remember(editingId, isClassMode) { mutableStateOf(task?.title ?: classAssignment?.title ?: "") }
+    var description by remember(editingId, isClassMode) { mutableStateOf(task?.description ?: classAssignment?.description ?: "") }
+    var date by remember(editingId, isClassMode) { mutableStateOf(task?.date ?: classAssignment?.dueDate ?: CMRDefaults.toDateKey()) }
+    var time by remember(editingId, isClassMode) {
+        mutableStateOf(
+            task?.time ?: classAssignment?.dueTime ?: if (isClassMode) "23:59" else "17:00"
+        )
+    }
+    var priority by remember(editingId, isClassMode) { mutableStateOf(task?.priority ?: classAssignment?.priority ?: "Sedang") }
+    var label by remember(editingId, isClassMode) {
+        mutableStateOf(
+            task?.label ?: classAssignment?.label ?: if (isClassMode) "Kelas" else "Pribadi"
+        )
+    }
+    var imageUri by remember(editingId, isClassMode) { mutableStateOf(task?.imageUri ?: classAssignment?.imageUri) }
+    var reminderMinutesBefore by remember(editingId, isClassMode) {
+        mutableStateOf<Int?>(
+            when {
+                task != null -> task.reminderMinutesBefore
+                classAssignment != null -> classAssignment.reminderMinutesBefore
+                else -> 0
+            }
+        )
+    }
+    var showPhotoPreview by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showToast("Izin notifikasi ditolak; pengingat hanya muncul di dalam aplikasi")
+        }
+    }
+
+    val taskPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { pickedUri ->
+            scope.launch {
+                imageUri = persistPickedMedia(context, pickedUri, if (isClassMode) "class_task_img" else "task_img")
+            }
+        }
+    }
+
+    if (showPhotoPreview) {
+        imageUri?.let { previewUri ->
+            FullScreenPhotoPreviewDialog(
+                imageUri = previewUri,
+                title = title.ifBlank { if (isClassMode) "Foto Tugas Kelas" else "Foto Tugas" },
+                onDismiss = { showPhotoPreview = false },
+                onError = { viewModel.showToast(it) }
+            )
+        }
+    }
+
+    if (showDeleteConfirm && classAssignment != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Hapus Tugas Kelas?") },
+            text = { Text("Tugas \"${classAssignment.title}\" akan dihapus dari kelas.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        viewModel.deleteClassAssignment(classAssignment.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CMRDanger)
+                ) {
+                    Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = when {
+                    isClassMode && classAssignment != null -> "Ubah Tugas Kelas"
+                    isClassMode -> "Bagikan Tugas Kelas"
+                    task != null -> "Ubah Tugas"
+                    else -> "Tambah Tugas"
+                },
+                style = MaterialTheme.typography.titleLarge
+            )
+            if (isClassMode && course != null) {
+                Text(
+                    text = "Dibagikan ke kelas ${course.name} (${course.code})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it; errorMessage = "" },
+            label = { Text("Judul Tugas *") },
+            isError = errorMessage.isNotBlank(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("task_input_title"),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Deskripsi") },
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        // Optional Image Attachment with full-screen preview
+        Text("Foto / Gambar Terkait (Opsional)", style = MaterialTheme.typography.labelLarge)
+        if (imageUri != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    .clickable { showPhotoPreview = true }
+                    .testTag("task_image_preview_box")
+            ) {
+                AsyncImage(
+                    model = imageUri,
+                    contentDescription = "Gambar Tugas",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = { showPhotoPreview = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .height(32.dp)
+                            .testTag("task_view_photo_button")
+                    ) {
+                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Lihat", fontSize = 11.sp)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            taskPhotoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text("Ganti", fontSize = 11.sp)
+                    }
+                    IconButton(
+                        onClick = { imageUri = null },
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Hapus Gambar", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Surface(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = "Ketuk foto untuk lihat penuh",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        } else {
+            OutlinedButton(
+                onClick = {
+                    taskPhotoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tambah Foto Terkait Tugas (Opsional)")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            DatePickerField(
+                label = "Tanggal",
+                dateKey = date,
+                onDateSelected = { date = it },
+                modifier = Modifier
+                    .weight(1.15f)
+                    .testTag("task_date_picker_field")
+            )
+            TimePickerField(
+                label = "Jam",
+                time = time,
+                onTimeSelected = { time = it },
+                modifier = Modifier
+                    .weight(0.85f)
+                    .testTag("task_time_picker_field")
+            )
+        }
+
+        Text("Prioritas", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("Tinggi", "Sedang", "Rendah").forEach { item ->
+                FilterChip(
+                    selected = priority == item,
+                    onClick = { priority = item },
+                    label = { Text(item) }
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = label,
+            onValueChange = { label = it },
+            label = { Text("Label / Kategori") },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        ReminderLeadTimeSelector(
+            selectedMinutes = reminderMinutesBefore,
+            onSelect = { minutes ->
+                reminderMinutesBefore = minutes
+                if (minutes != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        )
+
+        if (errorMessage.isNotBlank()) {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+
+        Button(
+            onClick = {
+                if (title.isBlank()) {
+                    errorMessage = "Judul tugas wajib diisi."
+                } else {
+                    if (reminderMinutesBefore != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                    if (isClassMode) {
+                        val cId = targetCourseId
+                        if (cId != null) {
+                            viewModel.saveClassAssignment(
+                                courseId = cId,
+                                title = title.trim(),
+                                description = description.trim(),
+                                dueDate = date.trim(),
+                                dueTime = time.trim(),
+                                priority = priority,
+                                label = label.trim(),
+                                imageUri = imageUri,
+                                reminderMinutesBefore = reminderMinutesBefore
+                            )
+                        } else {
+                            errorMessage = "Pilih kelas terlebih dahulu."
+                        }
+                    } else {
+                        viewModel.saveTask(
+                            title = title.trim(),
+                            description = description.trim(),
+                            date = date,
+                            time = time,
+                            priority = priority,
+                            label = label.trim(),
+                            imageUri = imageUri,
+                            reminderMinutesBefore = reminderMinutesBefore
+                        )
+                    }
+                }
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("save_task_button"),
+            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+        ) {
+            Text(
+                when {
+                    isClassMode && classAssignment != null -> "Simpan Perubahan Tugas"
+                    isClassMode -> "Bagikan Tugas Kelas"
+                    else -> "Simpan Tugas"
+                },
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (!isClassMode && task != null) {
+            Button(
+                onClick = { viewModel.deleteTask(task.id) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
+            ) {
+                Text("Hapus Tugas", fontWeight = FontWeight.Bold)
+            }
+        } else if (isClassMode && classAssignment != null) {
+            Button(
+                onClick = { showDeleteConfirm = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("delete_class_assignment_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
+            ) {
+                Text("Hapus Tugas Kelas", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun EventEditorSheet(viewModel: CMRViewModel, state: CMRState) {
+    EventEditorContent(viewModel = viewModel, state = state, isClassMode = false)
+}
+
+@Composable
+private fun EventEditorContent(
+    viewModel: CMRViewModel,
+    state: CMRState,
+    isClassMode: Boolean
+) {
+    val editingId = viewModel.editingId.collectAsState().value
+    val selectedCourseId = viewModel.selectedCourseId.collectAsState().value
+    val event = remember(editingId, isClassMode) {
+        if (!isClassMode) state.events.find { it.id == editingId } else null
+    }
+    val classSchedule = remember(editingId, isClassMode) {
+        if (isClassMode) state.classSchedules.find { it.id == editingId } else null
+    }
+    val targetCourseId = classSchedule?.courseId ?: selectedCourseId
+    val course = remember(targetCourseId, state.courses) {
+        state.courses.find { it.id == targetCourseId }
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var title by remember(editingId, isClassMode) { mutableStateOf(event?.title ?: classSchedule?.title ?: "") }
+    var date by remember(editingId, isClassMode) {
+        mutableStateOf(
+            event?.date ?: classSchedule?.dayOrDate?.takeIf {
+                Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it.trim())
+            } ?: CMRDefaults.toDateKey()
+        )
+    }
+    var time by remember(editingId, isClassMode) { mutableStateOf(event?.time ?: classSchedule?.startTime ?: "09:00") }
+    var end by remember(editingId, isClassMode) { mutableStateOf(event?.end ?: classSchedule?.endTime ?: "10:00") }
+    var location by remember(editingId, isClassMode) { mutableStateOf(event?.location ?: classSchedule?.room ?: "") }
+    var type by remember(editingId, isClassMode) {
+        mutableStateOf(event?.type ?: classSchedule?.type ?: if (isClassMode) "Kelas" else "Pribadi")
+    }
+    var isOnline by remember(editingId, isClassMode) { mutableStateOf(event?.isOnline ?: classSchedule?.isOnline ?: false) }
+    var mapsUrl by remember(editingId, isClassMode) { mutableStateOf(event?.mapsUrl ?: classSchedule?.mapsUrl ?: "") }
+    var onlineMeetingUrl by remember(editingId, isClassMode) {
+        mutableStateOf(event?.onlineMeetingUrl ?: classSchedule?.onlineMeetingUrl ?: "")
+    }
+    var imageUri by remember(editingId, isClassMode) { mutableStateOf(event?.imageUri ?: classSchedule?.imageUri) }
+    var reminderMinutesBefore by remember(editingId, isClassMode) {
+        mutableStateOf<Int?>(
+            when {
+                event != null -> event.reminderMinutesBefore
+                classSchedule != null -> classSchedule.reminderMinutesBefore
+                else -> 0
+            }
+        )
+    }
+    var repeatUnit by remember(editingId, isClassMode) {
+        mutableStateOf(event?.repeatUnit ?: classSchedule?.repeatUnit ?: "NONE")
+    }
+    var repeatInterval by remember(editingId, isClassMode) {
+        mutableStateOf(event?.repeatInterval ?: classSchedule?.repeatInterval ?: 0)
+    }
+    var isCustomRecurrence by remember(editingId, isClassMode) {
+        mutableStateOf((event?.repeatInterval ?: classSchedule?.repeatInterval ?: 0) > 1)
+    }
+    var customIntervalInput by remember(editingId, isClassMode) {
+        val initialVal = event?.repeatInterval ?: classSchedule?.repeatInterval ?: 0
+        mutableStateOf((initialVal.takeIf { it > 0 } ?: 2).toString())
+    }
+    var showEditScopeDialog by remember { mutableStateOf(false) }
+    var showDeleteScopeDialog by remember { mutableStateOf(false) }
+    var showClassScheduleDeleteConfirm by remember { mutableStateOf(false) }
+    var selectedEditScope by remember { mutableStateOf(EventEditScope.SINGLE) }
+    var selectedDeleteScope by remember { mutableStateOf(EventEditScope.SINGLE) }
+    val isRecurringSeries = remember(event, state.events) {
+        event?.recurrenceGroupId != null &&
+            state.events.count { it.recurrenceGroupId == event.recurrenceGroupId } > 1
+    }
+
+    var showPhotoPreview by remember { mutableStateOf(false) }
+    var showMapsPicker by remember { mutableStateOf(false) }
+    var showManualMapsEdit by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showToast("Izin notifikasi ditolak; pengingat hanya muncul di dalam aplikasi")
+        }
+    }
+
+    val eventPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { pickedUri ->
+            scope.launch {
+                imageUri = persistPickedMedia(context, pickedUri, if (isClassMode) "class_sched_img" else "event_img")
+            }
+        }
+    }
+
+    if (showPhotoPreview) {
+        imageUri?.let { previewUri ->
+            FullScreenPhotoPreviewDialog(
+                imageUri = previewUri,
+                title = title.ifBlank { if (isClassMode) "Foto Jadwal Kelas" else "Foto Acara" },
+                onDismiss = { showPhotoPreview = false },
+                onError = { viewModel.showToast(it) }
+            )
+        }
+    }
+
+    if (showMapsPicker) {
+        GoogleMapsPickerDialog(
+            initialQuery = location,
+            initialMapsUrl = mapsUrl,
+            onDismiss = { showMapsPicker = false },
+            onLocationPicked = { pickedName, pickedUrl ->
+                location = pickedName
+                mapsUrl = pickedUrl
+                showMapsPicker = false
+                viewModel.showToast("Lokasi & link Google Maps dipilih")
+            },
+            onError = { viewModel.showToast(it) }
+        )
+    }
+
+    if (showClassScheduleDeleteConfirm && classSchedule != null) {
+        AlertDialog(
+            onDismissRequest = { showClassScheduleDeleteConfirm = false },
+            title = { Text("Hapus Jadwal Kelas?") },
+            text = { Text("Jadwal \"${classSchedule.title}\" dan agenda kalender terkait akan dihapus.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClassScheduleDeleteConfirm = false
+                        viewModel.deleteClassSchedule(classSchedule.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CMRDanger)
+                ) {
+                    Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClassScheduleDeleteConfirm = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = when {
+                    isClassMode && classSchedule != null -> "Ubah Jadwal Kelas"
+                    isClassMode -> "Bagikan Jadwal Kelas"
+                    event != null -> "Ubah Acara"
+                    else -> "Tambah Acara"
+                },
+                style = MaterialTheme.typography.titleLarge
+            )
+            if (isClassMode && course != null) {
+                Text(
+                    text = "Disinkronkan ke kelas ${course.name} (${course.code}) & Kalender",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it; errorMessage = "" },
+            label = { Text("Judul Acara *") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("event_input_title"),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        // Online vs Offline Mode Selector
+        Text("Format / Lokasi Pelaksanaan", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            FilterChip(
+                selected = !isOnline,
+                onClick = { isOnline = false; errorMessage = "" },
+                leadingIcon = {
+                    Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                label = { Text("Tatap Muka", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = isOnline,
+                onClick = { isOnline = true; errorMessage = "" },
+                leadingIcon = {
+                    Icon(Icons.Default.Videocam, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                label = { Text("Daring (Online)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (!isOnline) {
+            // OFFLINE: Place Search Picker + Location name + auto-linked Maps URL
+            Button(
+                onClick = { showMapsPicker = true },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("pick_location_maps_button")
+            ) {
+                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Cari & Pilih Lokasi", fontWeight = FontWeight.Bold)
+            }
+
+            OutlinedTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = { Text("Nama Lokasi / Alamat Tempat") },
+                placeholder = { Text("Cari lokasi atau ketik nama tempat...") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("event_input_location"),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            if (mapsUrl.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(18.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Link Google Maps Terpasang", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = mapsUrl,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                openExternalUrl(context, mapsUrl) { viewModel.showToast(it) }
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("Buka", fontSize = 12.sp)
+                        }
+                        IconButton(
+                            onClick = { mapsUrl = "" },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Hapus Link Maps", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (location.isNotBlank()) Arrangement.SpaceBetween else Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (location.isNotBlank()) {
+                        Text(
+                            text = "Link Maps otomatis dibuat dari nama lokasi saat disimpan.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    TextButton(onClick = { showManualMapsEdit = !showManualMapsEdit }) {
+                        Text(if (showManualMapsEdit) "Sembunyikan" else "Tempel Link", fontSize = 11.sp)
+                    }
+                }
+            }
+
+            if (showManualMapsEdit) {
+                OutlinedTextField(
+                    value = mapsUrl,
+                    onValueChange = { mapsUrl = it },
+                    label = { Text("Link Google Maps Manual (Opsional)") },
+                    placeholder = { Text("https://maps.app.goo.gl/...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        } else {
+            // ONLINE: Meeting Link (Meet, Zoom, etc.)
+            Text("Pilihan Cepat Platform Rapat:", style = MaterialTheme.typography.bodySmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "Google Meet" to "https://meet.google.com/",
+                    "Zoom" to "https://zoom.us/j/",
+                    "Teams" to "https://teams.microsoft.com/"
+                ).forEach { (platName, defaultPrefix) ->
+                    AssistChip(
+                        onClick = {
+                            if (onlineMeetingUrl.isBlank() || onlineMeetingUrl.startsWith("http")) {
+                                onlineMeetingUrl = defaultPrefix
+                            }
+                            if (location.isBlank()) {
+                                location = platName
+                            }
+                        },
+                        label = { Text(platName, fontSize = 12.sp) }
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = onlineMeetingUrl,
+                onValueChange = { onlineMeetingUrl = it },
+                label = { Text("Link Rapat Online (Meet, Zoom, dll.) *") },
+                placeholder = { Text("https://meet.google.com/xxx-xxxx-xxx atau Zoom") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            OutlinedTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = { Text("Keterangan Platform / Ruang") },
+                placeholder = { Text("Google Meet, Zoom Meeting, dll.") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            if (onlineMeetingUrl.isNotBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        openExternalUrl(context, onlineMeetingUrl) { viewModel.showToast(it) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Uji Buka Link Rapat Sekarang")
+                }
+            }
+        }
+
+        // Optional Event Image Attachment with full-screen preview
+        Text("Foto / Poster Acara (Opsional)", style = MaterialTheme.typography.labelLarge)
+        if (imageUri != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    .clickable { showPhotoPreview = true }
+                    .testTag("event_image_preview_box")
+            ) {
+                AsyncImage(
+                    model = imageUri,
+                    contentDescription = "Foto Acara",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = { showPhotoPreview = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .height(32.dp)
+                            .testTag("event_view_photo_button")
+                    ) {
+                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Lihat", fontSize = 11.sp)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            eventPhotoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text("Ganti", fontSize = 11.sp)
+                    }
+                    IconButton(
+                        onClick = { imageUri = null },
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Hapus Foto Acara", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Surface(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = "Ketuk foto untuk lihat penuh",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        } else {
+            OutlinedButton(
+                onClick = {
+                    eventPhotoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .testTag("event_add_photo_button"),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tambah Foto / Poster Acara (Opsional)")
+            }
+        }
+
+        DatePickerField(
+            label = "Tanggal",
+            dateKey = date,
+            onDateSelected = { date = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("event_date_picker_field")
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TimePickerField(
+                label = "Mulai",
+                time = time,
+                onTimeSelected = { picked ->
+                    time = picked
+                    errorMessage = ""
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("event_start_time_picker_field")
+            )
+            TimePickerField(
+                label = "Selesai",
+                time = end,
+                onTimeSelected = { picked ->
+                    end = picked
+                    errorMessage = ""
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("event_end_time_picker_field")
+            )
+        }
+
+        Text("Jenis Acara", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("Pribadi", "Kelas", "Belajar", "Tidur").forEach { item ->
+                FilterChip(
+                    selected = type == item,
+                    onClick = { type = item },
+                    label = { Text(item) }
+                )
+            }
+        }
+
+        ReminderLeadTimeSelector(
+            selectedMinutes = reminderMinutesBefore,
+            onSelect = { minutes ->
+                reminderMinutesBefore = minutes
+                if (minutes != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        )
+
+        RecurrenceSelector(
+            repeatUnit = repeatUnit,
+            repeatInterval = repeatInterval,
+            isCustomMode = isCustomRecurrence,
+            customIntervalInput = customIntervalInput,
+            onPresetSelect = { unit, interval ->
+                isCustomRecurrence = false
+                repeatUnit = unit
+                repeatInterval = interval
+            },
+            onCustomModeSelect = {
+                isCustomRecurrence = true
+                if (repeatUnit == "NONE") {
+                    repeatUnit = "DAY"
+                }
+                val parsed = customIntervalInput.toIntOrNull()?.coerceIn(1, 99) ?: 2
+                customIntervalInput = parsed.toString()
+                repeatInterval = parsed
+            },
+            onCustomIntervalChange = { raw ->
+                val digitsOnly = raw.filter { it.isDigit() }.take(2)
+                customIntervalInput = digitsOnly
+                val parsed = digitsOnly.toIntOrNull()
+                if (parsed != null && parsed >= 1) {
+                    repeatInterval = parsed.coerceIn(1, 99)
+                }
+            },
+            onCustomStep = { delta ->
+                val currentVal = customIntervalInput.toIntOrNull() ?: repeatInterval.coerceAtLeast(1)
+                val nextVal = (currentVal + delta).coerceIn(1, 99)
+                customIntervalInput = nextVal.toString()
+                repeatInterval = nextVal
+            },
+            onCustomUnitSelect = { unit ->
+                repeatUnit = unit
+                if (repeatInterval <= 0) {
+                    val parsed = customIntervalInput.toIntOrNull()?.coerceIn(1, 99) ?: 2
+                    customIntervalInput = parsed.toString()
+                    repeatInterval = parsed
+                }
+            }
+        )
+
+        if (errorMessage.isNotBlank()) {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+
+        val performSave: (EventEditScope) -> Unit = { editScope ->
+            if (reminderMinutesBefore != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            val trimmedLocation = location.trim()
+            val resolvedMapsUrl = if (!isOnline) {
+                mapsUrl.trim().ifEmpty {
+                    if (trimmedLocation.isNotBlank()) {
+                        "https://www.google.com/maps/search/?api=1&query=${Uri.encode(trimmedLocation)}"
+                    } else null
+                }
+            } else null
+
+            val normalizedOnlineUrl = if (isOnline) {
+                val trimmed = onlineMeetingUrl.trim()
+                if (trimmed.isBlank()) null
+                else if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) {
+                    "https://$trimmed"
+                } else trimmed
+            } else null
+
+            val effectiveInterval = if (isCustomRecurrence) {
+                (customIntervalInput.toIntOrNull() ?: repeatInterval).coerceIn(1, 99)
+            } else {
+                repeatInterval
+            }
+            val effectiveUnit = if (effectiveInterval <= 0) "NONE" else repeatUnit
+
+            if (isClassMode) {
+                val cId = targetCourseId
+                if (cId != null) {
+                    viewModel.saveClassSchedule(
+                        courseId = cId,
+                        title = title.trim(),
+                        date = date.trim(),
+                        startTime = time.trim(),
+                        endTime = end.trim(),
+                        location = trimmedLocation,
+                        type = type,
+                        isOnline = isOnline,
+                        mapsUrl = resolvedMapsUrl,
+                        onlineMeetingUrl = normalizedOnlineUrl,
+                        imageUri = imageUri,
+                        reminderMinutesBefore = reminderMinutesBefore,
+                        repeatInterval = effectiveInterval,
+                        repeatUnit = effectiveUnit
+                    )
+                } else {
+                    errorMessage = "Pilih kelas terlebih dahulu."
+                }
+            } else {
+                viewModel.saveEvent(
+                    title = title.trim(),
+                    date = date,
+                    time = time,
+                    end = end,
+                    location = trimmedLocation,
+                    type = type,
+                    isOnline = isOnline,
+                    mapsUrl = resolvedMapsUrl,
+                    onlineMeetingUrl = normalizedOnlineUrl,
+                    imageUri = imageUri,
+                    reminderMinutesBefore = reminderMinutesBefore,
+                    repeatInterval = effectiveInterval,
+                    repeatUnit = effectiveUnit,
+                    editScope = editScope
+                )
+            }
+        }
+
+        if (showEditScopeDialog) {
+            AlertDialog(
+                onDismissRequest = { showEditScopeDialog = false },
+                title = { Text("Ubah acara berulang") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Acara ini merupakan bagian dari rangkaian agenda berulang. Pilih cakupan perubahan:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        listOf(
+                            Triple(EventEditScope.SINGLE, "Hanya acara ini", "Hanya mengubah jadwal pada tanggal $date."),
+                            Triple(EventEditScope.ALL, "Semua acara yang sama", "Mengubah seluruh rangkaian acara yang sama seperti acara ini.")
+                        ).forEach { (scopeOption, titleText, descText) ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selectedEditScope == scopeOption) CMRPrimary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selectedEditScope == scopeOption) CMRPrimary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedEditScope = scopeOption }
+                                    .testTag("edit_scope_${scopeOption.name.lowercase()}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    RadioButton(
+                                        selected = selectedEditScope == scopeOption,
+                                        onClick = { selectedEditScope = scopeOption }
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(titleText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(descText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showEditScopeDialog = false
+                            performSave(selectedEditScope)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                        modifier = Modifier.testTag("confirm_edit_scope_button")
+                    ) {
+                        Text("Simpan", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditScopeDialog = false }) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        if (showDeleteScopeDialog && event != null) {
+            AlertDialog(
+                onDismissRequest = { showDeleteScopeDialog = false },
+                title = { Text("Hapus acara berulang") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Pilih apakah ingin menghapus acara ini saja atau seluruh rangkaian acara berulang:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        listOf(
+                            Triple(EventEditScope.SINGLE, "Hanya acara ini", "Menghapus jadwal tanggal ${event.date} saja."),
+                            Triple(EventEditScope.ALL, "Semua acara yang sama", "Menghapus seluruh rangkaian acara berulang ini.")
+                        ).forEach { (scopeOption, titleText, descText) ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selectedDeleteScope == scopeOption) CMRDanger.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selectedDeleteScope == scopeOption) CMRDanger else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedDeleteScope = scopeOption }
+                                    .testTag("delete_scope_${scopeOption.name.lowercase()}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    RadioButton(
+                                        selected = selectedDeleteScope == scopeOption,
+                                        onClick = { selectedDeleteScope = scopeOption }
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(titleText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(descText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showDeleteScopeDialog = false
+                            viewModel.deleteEvent(event.id, selectedDeleteScope)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CMRDanger),
+                        modifier = Modifier.testTag("confirm_delete_scope_button")
+                    ) {
+                        Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteScopeDialog = false }) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        Button(
+            onClick = {
+                if (title.isBlank()) {
+                    errorMessage = if (isClassMode) "Judul jadwal / sesi wajib diisi." else "Judul acara wajib diisi."
+                } else if (isOnline && onlineMeetingUrl.isBlank()) {
+                    errorMessage = "Link rapat online wajib diisi untuk acara daring."
+                } else if (type != "Tidur" && end <= time) {
+                    errorMessage = "Jam selesai harus lebih akhir dari jam mulai."
+                } else if (isCustomRecurrence && (customIntervalInput.toIntOrNull() ?: 0) < 1) {
+                    errorMessage = "Masukkan angka pengulangan minimal 1."
+                } else if (!isClassMode && event != null && isRecurringSeries) {
+                    selectedEditScope = EventEditScope.SINGLE
+                    showEditScopeDialog = true
+                } else {
+                    performSave(EventEditScope.SINGLE)
+                }
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("save_event_button"),
+            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+        ) {
+            Text(
+                when {
+                    isClassMode && classSchedule != null -> "Simpan Perubahan Jadwal"
+                    isClassMode -> "Bagikan Jadwal Kelas"
+                    else -> "Simpan Acara"
+                },
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (!isClassMode && event != null) {
+            Button(
+                onClick = {
+                    if (isRecurringSeries) {
+                        selectedDeleteScope = EventEditScope.SINGLE
+                        showDeleteScopeDialog = true
+                    } else {
+                        viewModel.deleteEvent(event.id)
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("delete_event_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
+            ) {
+                Text("Hapus Acara", fontWeight = FontWeight.Bold)
+            }
+        } else if (isClassMode && classSchedule != null) {
+            Button(
+                onClick = { showClassScheduleDeleteConfirm = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("delete_class_schedule_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
+            ) {
+                Text("Hapus Jadwal Kelas", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun RecurrenceSelector(
+    repeatUnit: String,
+    repeatInterval: Int,
+    isCustomMode: Boolean,
+    customIntervalInput: String,
+    onPresetSelect: (unit: String, interval: Int) -> Unit,
+    onCustomModeSelect: () -> Unit,
+    onCustomIntervalChange: (String) -> Unit,
+    onCustomStep: (Int) -> Unit,
+    onCustomUnitSelect: (String) -> Unit
+) {
+    val presets = listOf(
+        Triple("Tidak", "NONE", 0),
+        Triple("Per Hari", "DAY", 1),
+        Triple("Per Minggu", "WEEK", 1),
+        Triple("Per Bulan", "MONTH", 1),
+        Triple("Per Tahun", "YEAR", 1)
+    )
+    val unitChoices = listOf(
+        "DAY" to "Hari",
+        "WEEK" to "Minggu",
+        "MONTH" to "Bulan",
+        "YEAR" to "Tahun"
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Repeat,
+                contentDescription = null,
+                tint = if (repeatUnit != "NONE" && repeatInterval > 0) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Text("Ulangi Agenda", style = MaterialTheme.typography.labelLarge)
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            presets.forEach { (label, unit, interval) ->
+                val isSelected = !isCustomMode && repeatUnit == unit && repeatInterval == interval
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onPresetSelect(unit, interval) },
+                    label = { Text(label, fontSize = 12.sp) },
+                    modifier = Modifier.testTag("recurrence_chip_${unit.lowercase()}")
+                )
+            }
+            FilterChip(
+                selected = isCustomMode,
+                onClick = onCustomModeSelect,
+                label = { Text("Lainnya", fontSize = 12.sp) },
+                modifier = Modifier.testTag("recurrence_chip_custom")
+            )
+        }
+
+        if (isCustomMode) {
+            val safeNum = customIntervalInput.toIntOrNull()?.coerceIn(1, 99) ?: 1
+            val activeUnit = if (repeatUnit == "NONE") "DAY" else repeatUnit
+            val unitLabel = unitChoices.find { it.first == activeUnit }?.second ?: "Hari"
+            val previewCount = CMRDefaults.recurrenceOccurrenceCount(activeUnit, safeNum)
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Atur Pengulangan Kustom",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Setiap", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        OutlinedIconButton(
+                            onClick = { onCustomStep(-1) },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("custom_recurrence_minus")
+                        ) {
+                            Icon(Icons.Default.Remove, contentDescription = "Kurangi", modifier = Modifier.size(18.dp))
+                        }
+                        OutlinedTextField(
+                            value = customIntervalInput,
+                            onValueChange = onCustomIntervalChange,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .width(68.dp)
+                                .testTag("custom_recurrence_number_input"),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        OutlinedIconButton(
+                            onClick = { onCustomStep(1) },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("custom_recurrence_plus")
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Tambah", modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        unitChoices.forEach { (unitCode, unitName) ->
+                            FilterChip(
+                                selected = activeUnit == unitCode,
+                                onClick = { onCustomUnitSelect(unitCode) },
+                                label = { Text(unitName, fontSize = 12.sp) },
+                                modifier = Modifier.testTag("custom_unit_${unitCode.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Berulang setiap $safeNum $unitLabel ($previewCount jadwal ke depan)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CMRPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FullPlayerSheet(viewModel: CMRViewModel, state: CMRState) {
+    val track = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
+
+    if (track == null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 32.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(CMRPrimary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MusicOff,
+                    contentDescription = null,
+                    tint = CMRPrimary,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+            Text(
+                text = "Belum Ada Musik",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Daftar lagu kosong. Silakan buka menu Musik untuk memindai folder download atau memilih file lagu Anda.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = {
+                    viewModel.closeSheet()
+                    viewModel.navigateToSub(SubRoute.Musik)
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+            ) {
+                Text("Buka Menu Musik", fontWeight = FontWeight.Bold)
+            }
+        }
+        return
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "vinyl_rotate")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotation"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Vinyl Album Cover
+        Box(
+            modifier = Modifier
+                .size(220.dp)
+                .clip(CircleShape)
+                .background(trackCoverBrush(track.color))
+                .rotate(if (state.music.isPlaying) rotation else 0f),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = CMRPrimary,
+                    modifier = Modifier.size(34.dp)
+                )
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Seek slider
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            Slider(
+                value = state.music.seekSeconds.toFloat(),
+                onValueChange = { viewModel.setMusicSeek(it.toInt()) },
+                valueRange = 0f..track.duration.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = CMRPrimary,
+                    activeTrackColor = CMRPrimary
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = CMRDefaults.formatSecondsToTime(state.music.seekSeconds),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = CMRDefaults.formatSecondsToTime(track.duration),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { viewModel.toggleShuffle() }) {
+                Icon(
+                    imageVector = Icons.Default.Shuffle,
+                    contentDescription = "Acak",
+                    tint = if (state.music.shuffle) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(onClick = { viewModel.nextTrack(-1) }) {
+                Icon(
+                    imageVector = Icons.Default.SkipPrevious,
+                    contentDescription = "Sebelumnya",
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(CircleShape)
+                    .background(PrimaryGradient)
+                    .clickable { viewModel.togglePlayPause() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (state.music.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (state.music.isPlaying) "Jeda" else "Putar",
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+
+            IconButton(onClick = { viewModel.nextTrack(1) }) {
+                Icon(
+                    imageVector = Icons.Default.SkipNext,
+                    contentDescription = "Berikutnya",
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+
+            IconButton(onClick = { viewModel.toggleRepeat() }) {
+                Icon(
+                    imageVector = Icons.Default.Repeat,
+                    contentDescription = "Ulang",
+                    tint = if (state.music.repeat) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SleepScheduleSheet(viewModel: CMRViewModel, state: CMRState) {
+    val context = LocalContext.current
+    var bedtime by remember { mutableStateOf(state.sleepSchedule.bedtime) }
+    var wakeTime by remember { mutableStateOf(state.sleepSchedule.wakeTime) }
+    var selectedDays by remember { mutableStateOf(state.sleepSchedule.days) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showToast("Izin notifikasi ditolak; pengingat hanya tampil di dalam aplikasi")
+        }
+    }
+
+    val allDays = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+    val timeRegex = remember { Regex("^([01]\\d|2[0-3]):[0-5]\\d$") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Atur Jadwal Tidur & Bangun", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Notifikasi akan dikirim sesuai jam tidur dan jam bangun. Menekan notifikasi bangun akan membuka penilaian kualitas tidurmu.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TimePickerField(
+                label = "Jam Tidur",
+                time = bedtime,
+                onTimeSelected = { bedtime = it; errorMessage = "" },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("sleep_bedtime_input")
+            )
+            TimePickerField(
+                label = "Jam Bangun",
+                time = wakeTime,
+                onTimeSelected = { wakeTime = it; errorMessage = "" },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("sleep_waketime_input")
+            )
+        }
+
+        Text("Hari Aktif", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            allDays.forEach { day ->
+                val active = selectedDays.contains(day)
+                FilterChip(
+                    selected = active,
+                    onClick = {
+                        selectedDays = if (active) {
+                            if (selectedDays.size > 1) selectedDays - day else selectedDays
+                        } else {
+                            selectedDays + day
+                        }
+                    },
+                    label = { Text(day, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        if (errorMessage.isNotBlank()) {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+
+        Button(
+            onClick = {
+                val trimmedBed = bedtime.trim()
+                val trimmedWake = wakeTime.trim()
+                if (!timeRegex.matches(trimmedBed) || !timeRegex.matches(trimmedWake)) {
+                    errorMessage = "Gunakan format jam 24-jam HH:MM (contoh: 22:00 dan 06:00)."
+                } else {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                    viewModel.saveSleepSchedule(trimmedBed, trimmedWake, selectedDays)
+                }
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("save_sleep_schedule_button"),
+            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+        ) {
+            Text("Simpan Jadwal", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun SleepQualitySheet(viewModel: CMRViewModel) {
+    val qualityLabels = listOf(
+        1 to "Lelah",
+        2 to "Kurang",
+        3 to "Cukup",
+        4 to "Baik",
+        5 to "Segar"
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.WbSunny,
+            contentDescription = null,
+            tint = CMRAmber,
+            modifier = Modifier.size(44.dp)
+        )
+        Text("Bagaimana tidurmu?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Bagikan pendapatmu tentang kualitas istirahat semalam.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            qualityLabels.forEach { (quality, caption) ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryGradient)
+                            .clickable { viewModel.recordSleepQuality(quality) }
+                            .testTag("sleep_quality_option_$quality"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$quality",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
+                        )
+                    }
+                    Text(
+                        text = caption,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FocusScheduleSheet(viewModel: CMRViewModel, state: CMRState) {
+    var subject by remember { mutableStateOf(state.studySchedule.subject) }
+    var startTime by remember { mutableStateOf(state.studySchedule.startTime) }
+    var focusMinutes by remember { mutableStateOf(state.studySchedule.focusMinutes.toString()) }
+    var breakMinutes by remember { mutableStateOf(state.studySchedule.breakMinutes.toString()) }
+    var dailyGoalMinutes by remember { mutableStateOf(state.studySchedule.dailyGoalMinutes.toString()) }
+    var selectedDays by remember { mutableStateOf(state.studySchedule.days) }
+    var errorMessage by remember { mutableStateOf("") }
+    val allDays = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Atur Ruang Fokus", style = MaterialTheme.typography.titleLarge)
+
+        OutlinedTextField(
+            value = subject,
+            onValueChange = { subject = it; errorMessage = "" },
+            label = { Text("Mata Pelajaran") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TimePickerField(
+                label = "Jam Mulai",
+                time = startTime,
+                onTimeSelected = { startTime = it },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("study_start_time_picker_field")
+            )
+            OutlinedTextField(
+                value = focusMinutes,
+                onValueChange = { raw ->
+                    focusMinutes = raw.filter { it.isDigit() }.take(3)
+                    errorMessage = ""
+                },
+                label = { Text("Fokus (menit)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = breakMinutes,
+                onValueChange = { raw ->
+                    breakMinutes = raw.filter { it.isDigit() }.take(2)
+                    errorMessage = ""
+                },
+                label = { Text("Istirahat (menit)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            OutlinedTextField(
+                value = dailyGoalMinutes,
+                onValueChange = { raw ->
+                    dailyGoalMinutes = raw.filter { it.isDigit() }.take(3)
+                    errorMessage = ""
+                },
+                label = { Text("Target/hari (mnt)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
+
+        Text("Hari Aktif", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            allDays.forEach { day ->
+                val active = selectedDays.contains(day)
+                FilterChip(
+                    selected = active,
+                    onClick = {
+                        selectedDays = if (active) {
+                            if (selectedDays.size > 1) selectedDays - day else selectedDays
+                        } else {
+                            selectedDays + day
+                        }
+                    },
+                    label = { Text(day, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        if (errorMessage.isNotBlank()) {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+
+        Button(
+            onClick = {
+                val f = focusMinutes.toIntOrNull()
+                val b = breakMinutes.toIntOrNull()
+                val g = dailyGoalMinutes.toIntOrNull()
+                when {
+                    f == null || f !in 1..180 -> errorMessage = "Durasi fokus harus antara 1 sampai 180 menit."
+                    b == null || b !in 0..60 -> errorMessage = "Durasi istirahat harus antara 0 sampai 60 menit."
+                    g == null || g !in 15..720 -> errorMessage = "Target belajar harian harus antara 15 sampai 720 menit."
+                    else -> viewModel.saveStudySchedule(subject.trim(), startTime, f, b, selectedDays, g)
+                }
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+        ) {
+            Text("Simpan Pengaturan", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun StudySummarySheet(viewModel: CMRViewModel, state: CMRState) {
+    val recordedMins by viewModel.lastCompletedFocusMinutes.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MintGradient),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
+        }
+
+        Text(
+            text = "Satu langkah lebih dekat.",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Kamu sudah memberi ruang untuk fokus.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text(
+            text = "$recordedMins menit",
+            fontSize = 38.sp,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.secondary
+        )
+
+        Button(
+            onClick = { viewModel.closeSheet() },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+        ) {
+            Text("Lihat progresku", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun ReminderLeadTimeSelector(
+    selectedMinutes: Int?,
+    onSelect: (Int?) -> Unit
+) {
+    val options: List<Pair<Int?, String>> = listOf(
+        0 to "Tepat waktu",
+        10 to "10 mnt sebelum",
+        30 to "30 mnt sebelum",
+        60 to "1 jam sebelum",
+        null to "Nonaktif"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = if (selectedMinutes != null) Icons.Default.NotificationsActive else Icons.Outlined.NotificationsOff,
+                contentDescription = null,
+                tint = if (selectedMinutes != null) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Text("Pengingat Alarm & Notifikasi", style = MaterialTheme.typography.labelLarge)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { (minutes, label) ->
+                FilterChip(
+                    selected = selectedMinutes == minutes,
+                    onClick = { onSelect(minutes) },
+                    label = { Text(label, fontSize = 12.sp) },
+                    modifier = Modifier.testTag("reminder_chip_${minutes ?: "off"}")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
+    val context = LocalContext.current
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+        if (granted) {
+            viewModel.showToast("Izin notifikasi sistem diaktifkan")
+        }
+    }
+
+    val timeFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag("id-ID")) }
+    val notifications = state.notifications
+    val checkedCount = notifications.count { it.isRead }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Notifikasi (${notifications.size})",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = if (state.unreadNotifications > 0) {
+                        "${state.unreadNotifications} pengingat belum dicek"
+                    } else {
+                        "Centang satu per satu atau hapus agar tetap rapi."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (notifications.isNotEmpty()) {
+                IconButton(
+                    onClick = { viewModel.deleteAllNotifications() },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("delete_all_notifications_icon")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = "Hapus Semua Notifikasi",
+                        tint = CMRDanger
+                    )
+                }
+            }
+        }
+
+        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = CMRPrimary.copy(alpha = 0.1f),
+                border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = CMRPrimary)
+                    Text(
+                        text = "Izinkan notifikasi agar alarm agenda & tugas muncul di layar perangkat.",
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        modifier = Modifier.testTag("grant_notification_permission_button")
+                    ) {
+                        Text("Izinkan", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (!state.notificationsEnabled) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = CMRDanger)
+                    Text(
+                        text = "Alarm & pengingat lokal sedang dimatikan.",
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { viewModel.toggleNotificationsEnabled() }) {
+                        Text("Aktifkan", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (notifications.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.NotificationsNone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Text(
+                        text = "Tidak ada notifikasi",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        text = "Setiap pengingat dari agenda atau tugas yang jatuh tempo akan muncul di sini.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                notifications.forEach { notif ->
+                    val typeIcon = when (notif.type) {
+                        "event" -> Icons.Default.Event
+                        "task" -> Icons.Default.TaskAlt
+                        "class_assignment" -> Icons.Default.School
+                        "note" -> Icons.Outlined.EditNote
+                        "sleep_bedtime" -> Icons.Default.NightsStay
+                        "sleep_wake" -> Icons.Default.WbSunny
+                        else -> Icons.Outlined.Notifications
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (notif.isRead) {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (notif.isRead) MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                when (notif.type) {
+                                    "sleep_wake" -> {
+                                        viewModel.markNotificationRead(notif.id)
+                                        viewModel.navigateToSub(SubRoute.JamTidur)
+                                        viewModel.openSheet(SheetType.SleepQuality)
+                                    }
+                                    "sleep_bedtime" -> {
+                                        viewModel.markNotificationRead(notif.id)
+                                        viewModel.closeSheet()
+                                        viewModel.navigateToSub(SubRoute.JamTidur)
+                                    }
+                                    "event" -> {
+                                        viewModel.markNotificationRead(notif.id)
+                                        val targetEv = notif.targetId?.let { tid -> state.events.find { it.id == tid } }
+                                        viewModel.navigateToTab(MainTab.Kalender)
+                                        if (targetEv != null) {
+                                            dateKeyToLocalDate(targetEv.date)?.let { viewModel.setCalendarDate(it) }
+                                            viewModel.openSheet(SheetType.Event, targetEv.id)
+                                        } else {
+                                            viewModel.closeSheet()
+                                        }
+                                    }
+                                    "task" -> {
+                                        viewModel.markNotificationRead(notif.id)
+                                        val targetTask = notif.targetId?.let { tid -> state.tasks.find { it.id == tid } }
+                                        viewModel.navigateToSub(SubRoute.Tugas)
+                                        if (targetTask != null) {
+                                            viewModel.openSheet(SheetType.Task, targetTask.id)
+                                        } else {
+                                            viewModel.closeSheet()
+                                        }
+                                    }
+                                    "note" -> {
+                                        viewModel.markNotificationRead(notif.id)
+                                        val targetNote = notif.targetId?.let { tid -> state.notes.find { it.id == tid } }
+                                        viewModel.navigateToSub(SubRoute.Catatan)
+                                        if (targetNote != null) {
+                                            viewModel.openSheet(SheetType.Note, targetNote.id)
+                                        } else {
+                                            viewModel.closeSheet()
+                                        }
+                                    }
+                                    "class_assignment" -> {
+                                        viewModel.markNotificationRead(notif.id)
+                                        val targetAssign = notif.targetId?.let { tid -> state.classAssignments.find { it.id == tid } }
+                                        viewModel.navigateToTab(MainTab.Kelas)
+                                        if (targetAssign != null) {
+                                            viewModel.setSelectedCourse(targetAssign.courseId)
+                                        }
+                                        viewModel.closeSheet()
+                                    }
+                                    else -> viewModel.toggleNotificationRead(notif.id)
+                                }
+                            }
+                            .testTag("notification_card_${notif.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Checkbox(
+                                checked = notif.isRead,
+                                onCheckedChange = { viewModel.toggleNotificationRead(notif.id) },
+                                modifier = Modifier.testTag("notif_checkbox_${notif.id}")
+                            )
+                            Icon(
+                                imageVector = typeIcon,
+                                contentDescription = null,
+                                tint = if (notif.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = notif.title,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (notif.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                        textDecoration = if (notif.isRead) TextDecoration.LineThrough else null,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = timeFormatter.format(Date(notif.timestamp)),
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = notif.message,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textDecoration = if (notif.isRead) TextDecoration.LineThrough else null
+                                )
+                                if (notif.type == "sleep_wake") {
+                                    Text(
+                                        text = "Ketuk untuk beri penilaian tidurmu →",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CMRPrimary
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { viewModel.deleteNotification(notif.id) },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("notif_delete_${notif.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Hapus Notifikasi",
+                                    tint = CMRDanger,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (checkedCount > 0 || notifications.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (checkedCount > 0) {
+                        OutlinedButton(
+                            onClick = { viewModel.deleteReadNotifications() },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .testTag("delete_read_notifications_button")
+                        ) {
+                            Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Hapus Tercentang ($checkedCount)", fontSize = 12.sp)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { viewModel.deleteAllNotifications() },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CMRDanger),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .testTag("delete_all_notifications_button")
+                    ) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Hapus Semua", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        if (state.unreadNotifications > 0) {
+            Button(
+                onClick = { viewModel.clearUnreadNotifications() },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("mark_all_read_notifications_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+            ) {
+                Text("Tandai semua sudah dibaca", fontWeight = FontWeight.Bold)
+            }
+        } else {
+            OutlinedButton(
+                onClick = { viewModel.closeSheet() },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text("Tutup", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+fun ClassSheet(viewModel: CMRViewModel, state: CMRState) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val credentialManager = remember { CredentialManager.create(context) }
+
+    val pendingInviteCode by viewModel.pendingInviteCode.collectAsState()
+    val isLoading by viewModel.classActionLoading.collectAsState()
+    val classError by viewModel.classError.collectAsState()
+
+    var mode by remember { mutableStateOf("join") } // "join" or "create"
+    var name by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf(pendingInviteCode.orEmpty()) }
+    var isAuthenticating by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingInviteCode) {
+        val incoming = pendingInviteCode
+        if (!incoming.isNullOrBlank()) {
+            mode = "join"
+            code = incoming
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Kelola Kelas", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Gabung ke kelas teman lewat kode/link undangan atau buat ruang kelas barumu.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (!state.isLoggedIn) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Masuk dengan Google agar kelas, tugas, jadwal, dan catatan tersinkron otomatis ke semua anggota.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            if (context is Activity) {
+                                isAuthenticating = true
+                                viewModel.clearClassError()
+                                AuthManager.signInWithGoogle(
+                                    activity = context,
+                                    credentialManager = credentialManager,
+                                    scope = coroutineScope,
+                                    onSuccess = { user ->
+                                        isAuthenticating = false
+                                        viewModel.handleGoogleSignInSuccess(user)
+                                    },
+                                    onError = { errorMsg ->
+                                        isAuthenticating = false
+                                        viewModel.showToast(errorMsg)
+                                    },
+                                    onCancelled = {
+                                        isAuthenticating = false
+                                    }
+                                )
+                            }
+                        },
+                        enabled = !isAuthenticating,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .testTag("class_sheet_google_signin_button")
+                    ) {
+                        if (isAuthenticating) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Menghubungkan...", fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Masuk dengan Akun Google", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = mode == "join",
+                onClick = {
+                    mode = "join"
+                    viewModel.clearClassError()
+                },
+                label = { Text("Gabung Kelas") }
+            )
+            FilterChip(
+                selected = mode == "create",
+                onClick = {
+                    mode = "create"
+                    viewModel.clearClassError()
+                },
+                label = { Text("Buat Kelas Baru") }
+            )
+        }
+
+        if (mode == "create") {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    viewModel.clearClassError()
+                },
+                enabled = !isLoading,
+                label = { Text("Nama Kelas *") },
+                placeholder = { Text("Contoh: Fisika XII") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("class_name_input"),
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
+
+        OutlinedTextField(
+            value = code,
+            onValueChange = { raw ->
+                code = if (mode == "join") {
+                    if (raw.contains("http", ignoreCase = true) || raw.contains("chronomemo://", ignoreCase = true)) {
+                        ClassInviteLinkHelper.extractInviteCode(raw)
+                    } else {
+                        raw
+                    }
+                } else {
+                    raw
+                }
+                viewModel.clearClassError()
+            },
+            enabled = !isLoading,
+            label = { Text(if (mode == "create") "Kode Kelas (Opsional)" else "Kode / Link Undangan Kelas *") },
+            placeholder = {
+                Text(if (mode == "create") "Kosongkan untuk otomatis" else "Contoh: KLS4B2 atau tempel link")
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("class_code_input"),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        classError?.takeIf { it.isNotBlank() }?.let { errMsg ->
+            Text(
+                text = errMsg,
+                color = CMRDanger,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        Button(
+            onClick = {
+                if (mode == "create") {
+                    viewModel.joinOrCreateClass(name, code)
+                } else {
+                    viewModel.joinOrCreateClass("", code)
+                }
+            },
+            enabled = !isLoading && state.isLoggedIn,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("class_submit_button"),
+            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Memproses...", fontWeight = FontWeight.Bold)
+            } else {
+                Text(if (mode == "create") "Buat Kelas" else "Gabung Kelas", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun AddClassAssignmentSheet(viewModel: CMRViewModel, state: CMRState) {
+    TaskEditorContent(viewModel = viewModel, state = state, isClassMode = true)
+}
+
+@Composable
+fun AddClassScheduleSheet(viewModel: CMRViewModel, state: CMRState) {
+    EventEditorContent(viewModel = viewModel, state = state, isClassMode = true)
+}

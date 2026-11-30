@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 3 && code.size() <= 24 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isClassMember(classId) {
+      return isSignedIn()
+        && isValidId(classId)
+        && (request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.memberUids);
+    }
+
+    // User profile validation
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() <= 200
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1000))
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Agenda Event validation
+    function isValidEvent(data, userId) {
+      return data.userId == userId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.date is string
+        && data.date.size() <= 32
+        && data.time is string
+        && data.time.size() <= 16
+        && data.endTime is string
+        && data.endTime.size() <= 16
+        && (!('location' in data) || data.location == null || (data.location is string && data.location.size() <= 300))
+        && data.type is string
+        && data.type.size() <= 40
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Task validation
+    function isValidTask(data, userId) {
+      return data.userId == userId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 2000))
+        && data.label is string
+        && data.label.size() <= 40
+        && data.time is string
+        && data.time.size() <= 16
+        && data.done is bool
+        && data.priority is string
+        && data.priority.size() <= 20
+        && data.date is string
+        && data.date.size() <= 32
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Agent Message validation
+    function isValidAgentMessage(data, userId) {
+      return data.userId == userId
+        && data.role in ['user', 'model', 'system']
+        && data.content is string
+        && data.content.size() <= 10000
+        && (!('suggestedAgendaJson' in data) || data.suggestedAgendaJson == null || (data.suggestedAgendaJson is string && data.suggestedAgendaJson.size() <= 15000))
+        && (!('applied' in data) || data.applied == null || data.applied is bool)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Personal Note validation
+    function isValidPersonalNote(data, userId) {
+      return data.userId == userId
+        && data.title is string && data.title.size() <= 200
+        && data.body is string && data.body.size() <= 10000
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 40
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 20
+        && data.pinned is bool
+        && data.links is list && data.links.size() <= 20
+        && (data.links.size() == 0 || data.links[0] is string)
+        && data.createdAtDate is string && data.createdAtDate.size() <= 40
+        && data.updatedAtDate is string && data.updatedAtDate.size() <= 40
+        && (!('noteTime' in data) || data.noteTime == null || (data.noteTime is string && data.noteTime.size() <= 16))
+        && data.reminderEnabled is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Personal Rhythm Summary validation
+    function isValidRhythmSummary(data, userId) {
+      return data.userId == userId
+        && data.bedtime is string && data.bedtime.size() <= 16
+        && data.wakeTime is string && data.wakeTime.size() <= 16
+        && data.sleepDays is list && data.sleepDays.size() <= 7
+        && data.studySubject is string && data.studySubject.size() <= 100
+        && data.studyStartTime is string && data.studyStartTime.size() <= 16
+        && data.focusMinutes is int && data.focusMinutes >= 1 && data.focusMinutes <= 180
+        && data.breakMinutes is int && data.breakMinutes >= 0 && data.breakMinutes <= 60
+        && data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 15 && data.dailyGoalMinutes <= 720
+        && data.studyDays is list && data.studyDays.size() <= 7
+        && data.sleepLogsJson is string && data.sleepLogsJson.size() <= 8000
+        && data.studySessionsJson is string && data.studySessionsJson.size() <= 12000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Class Invite lookup validation
+    function isValidClassInvite(data, inviteCode) {
+      return data.code == inviteCode
+        && isValidCode(data.code)
+        && isValidId(data.classId)
+        && data.className is string
+        && data.className.size() >= 1 && data.className.size() <= 100
+        && data.teacher is string
+        && data.teacher.size() >= 1 && data.teacher.size() <= 80
+        && data.color in ['indigo', 'teal', 'amber']
+        && data.creatorUid is string
+        && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ClassRoom validation
+    function isValidClassRoom(data, classId) {
+      return data.classId == classId
+        && isValidId(data.classId)
+        && data.localId is int && data.localId > 0
+        && isValidCode(data.code)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.teacher is string && data.teacher.size() >= 1 && data.teacher.size() <= 80
+        && data.color in ['indigo', 'teal', 'amber']
+        && data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128
+        && data.memberUids is list && data.memberUids.size() <= 100
+        && (data.memberUids.size() == 0 || data.memberUids[0] is string)
+        && data.memberNames is map && data.memberNames.size() <= 100
+        && data.assignmentIds is list && data.assignmentIds.size() <= 200
+        && (data.assignmentIds.size() == 0 || data.assignmentIds[0] is string)
+        && data.scheduleIds is list && data.scheduleIds.size() <= 200
+        && (data.scheduleIds.size() == 0 || data.scheduleIds[0] is string)
+        && data.noteIds is list && data.noteIds.size() <= 200
+        && (data.noteIds.size() == 0 || data.noteIds[0] is string)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ClassAssignment validation
+    function isValidClassAssignment(data, classId) {
+      return data.classId == classId
+        && isValidId(data.classId)
+        && data.localId is int && data.localId > 0
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.description is string && data.description.size() <= 2000
+        && data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 32
+        && data.dueTime is string && data.dueTime.size() >= 1 && data.dueTime.size() <= 16
+        && data.sharedBy is string && data.sharedBy.size() >= 1 && data.sharedBy.size() <= 80
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.priority in ['Tinggi', 'Sedang', 'Rendah']
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 40
+        && (!('reminderMinutesBefore' in data) || data.reminderMinutesBefore == null || (data.reminderMinutesBefore is int && data.reminderMinutesBefore >= 0 && data.reminderMinutesBefore <= 10080))
+        && data.completedByUids is list && data.completedByUids.size() <= 100
+        && (data.completedByUids.size() == 0 || data.completedByUids[0] is string)
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 100
+        && (data.memberUids[0] is string)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ClassSchedule validation
+    function isValidClassSchedule(data, classId) {
+      return data.classId == classId
+        && isValidId(data.classId)
+        && data.localId is int && data.localId > 0
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.dayOrDate is string && data.dayOrDate.size() >= 1 && data.dayOrDate.size() <= 32
+        && data.startTime is string && data.startTime.size() >= 1 && data.startTime.size() <= 16
+        && data.endTime is string && data.endTime.size() >= 1 && data.endTime.size() <= 16
+        && data.room is string && data.room.size() <= 300
+        && data.sharedBy is string && data.sharedBy.size() >= 1 && data.sharedBy.size() <= 80
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.type is string && data.type.size() >= 1 && data.type.size() <= 40
+        && data.isOnline is bool
+        && (!('mapsUrl' in data) || data.mapsUrl == null || (data.mapsUrl is string && data.mapsUrl.size() <= 500))
+        && (!('onlineMeetingUrl' in data) || data.onlineMeetingUrl == null || (data.onlineMeetingUrl is string && data.onlineMeetingUrl.size() <= 500))
+        && (!('reminderMinutesBefore' in data) || data.reminderMinutesBefore == null || (data.reminderMinutesBefore is int && data.reminderMinutesBefore >= 0 && data.reminderMinutesBefore <= 10080))
+        && data.repeatInterval is int && data.repeatInterval >= 0 && data.repeatInterval <= 99
+        && data.repeatUnit in ['NONE', 'DAY', 'WEEK', 'MONTH', 'YEAR']
+        && (!('recurrenceGroupId' in data) || data.recurrenceGroupId == null || (data.recurrenceGroupId is string && data.recurrenceGroupId.size() <= 128))
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 100
+        && (data.memberUids[0] is string)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // ClassNote validation
+    function isValidClassNote(data, classId) {
+      return data.classId == classId
+        && isValidId(data.classId)
+        && data.localId is int && data.localId > 0
+        && data.title is string && data.title.size() <= 200
+        && data.body is string && data.body.size() <= 10000
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 40
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 20
+        && data.pinned is bool
+        && data.links is list && data.links.size() <= 20
+        && (data.links.size() == 0 || data.links[0] is string)
+        && data.sharedBy is string && data.sharedBy.size() >= 1 && data.sharedBy.size() <= 80
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAtDate is string && data.createdAtDate.size() >= 1 && data.createdAtDate.size() <= 40
+        && data.updatedAtDate is string && data.updatedAtDate.size() >= 1 && data.updatedAtDate.size() <= 40
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 100
+        && (data.memberUids[0] is string)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+
+      match /events/{eventId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidEvent(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidEvent(request.resource.data, userId);
+      }
+
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTask(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidTask(request.resource.data, userId);
+      }
+
+      match /agent_messages/{messageId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidAgentMessage(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidAgentMessage(request.resource.data, userId);
+      }
+
+      match /notes/{noteId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidPersonalNote(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidPersonalNote(request.resource.data, userId);
+      }
+
+      match /rhythm/{docId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && docId == 'summary' && isValidRhythmSummary(request.resource.data, userId);
+        allow update: if isOwner(userId) && docId == 'summary' && isValidRhythmSummary(request.resource.data, userId);
+      }
+    }
+
+    match /class_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidCode(inviteCode);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidCode(inviteCode)
+        && incoming().creatorUid == request.auth.uid
+        && incoming().keys().hasAll(['code', 'classId', 'className', 'teacher', 'color', 'creatorUid', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['code', 'classId', 'className', 'teacher', 'color', 'creatorUid', 'createdAt', 'updatedAt'])
+        && isValidClassInvite(incoming(), inviteCode);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidCode(inviteCode) && existing().creatorUid == request.auth.uid;
+    }
+
+    match /classes/{classId} {
+      allow get: if isSignedIn() && isValidId(classId) && (request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn()
+        && isValidId(classId)
+        && incoming().creatorUid == request.auth.uid
+        && incoming().memberUids.size() == 1
+        && (request.auth.uid in incoming().memberUids)
+        && incoming().assignmentIds.size() == 0
+        && incoming().scheduleIds.size() == 0
+        && incoming().noteIds.size() == 0
+        && incoming().keys().hasAll(['classId', 'localId', 'code', 'name', 'teacher', 'color', 'creatorUid', 'memberUids', 'memberNames', 'assignmentIds', 'scheduleIds', 'noteIds', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['classId', 'localId', 'code', 'name', 'teacher', 'color', 'creatorUid', 'memberUids', 'memberNames', 'assignmentIds', 'scheduleIds', 'noteIds', 'createdAt', 'updatedAt'])
+        && isValidClassRoom(incoming(), classId);
+
+      allow update: if isSignedIn()
+        && isValidId(classId)
+        && incoming().keys().hasOnly(['classId', 'localId', 'code', 'name', 'teacher', 'color', 'creatorUid', 'memberUids', 'memberNames', 'assignmentIds', 'scheduleIds', 'noteIds', 'createdAt', 'updatedAt'])
+        && isValidClassRoom(incoming(), classId)
+        && incoming().classId == existing().classId
+        && incoming().localId == existing().localId
+        && incoming().code == existing().code
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Join via invite code / link
+          (
+            !(request.auth.uid in existing().memberUids)
+            && (request.auth.uid in incoming().memberUids)
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt'])
+            && incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid])
+          )
+          ||
+          // Action: Leave class
+          (
+            (request.auth.uid in existing().memberUids)
+            && !(request.auth.uid in incoming().memberUids)
+            && existing().memberUids.hasAll(incoming().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt'])
+            && incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid])
+          )
+          ||
+          // Action: Member updates class info or sub-item index lists
+          (
+            (request.auth.uid in existing().memberUids)
+            && incoming().memberUids == existing().memberUids
+            && incoming().memberNames == existing().memberNames
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'teacher', 'color', 'assignmentIds', 'scheduleIds', 'noteIds', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(classId)
+        && (existing().creatorUid == request.auth.uid || ((request.auth.uid in existing().memberUids) && existing().memberUids.size() <= 1));
+
+      match /assignments/{itemId} {
+        allow get: if isSignedIn() && isValidId(classId) && isValidId(itemId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn()
+          && isValidId(classId)
+          && isValidId(itemId)
+          && incoming().createdByUid == request.auth.uid
+          && (request.auth.uid in incoming().memberUids)
+          && incoming().keys().hasAll(['classId', 'localId', 'title', 'description', 'dueDate', 'dueTime', 'sharedBy', 'createdByUid', 'priority', 'label', 'completedByUids', 'memberUids', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['classId', 'localId', 'title', 'description', 'dueDate', 'dueTime', 'sharedBy', 'createdByUid', 'priority', 'label', 'reminderMinutesBefore', 'completedByUids', 'memberUids', 'createdAt', 'updatedAt'])
+          && isValidClassAssignment(incoming(), classId)
+          && isClassMember(classId);
+
+        allow update: if isSignedIn()
+          && isValidId(classId)
+          && isValidId(itemId)
+          && incoming().keys().hasOnly(['classId', 'localId', 'title', 'description', 'dueDate', 'dueTime', 'sharedBy', 'createdByUid', 'priority', 'label', 'reminderMinutesBefore', 'completedByUids', 'memberUids', 'createdAt', 'updatedAt'])
+          && isValidClassAssignment(incoming(), classId)
+          && incoming().classId == existing().classId
+          && incoming().localId == existing().localId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && (
+            (
+              (request.auth.uid in existing().memberUids)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'dueDate', 'dueTime', 'priority', 'label', 'reminderMinutesBefore', 'completedByUids', 'memberUids', 'updatedAt'])
+            )
+            ||
+            (
+              isClassMember(classId)
+              && !(request.auth.uid in existing().memberUids)
+              && (request.auth.uid in incoming().memberUids)
+              && incoming().memberUids.hasAll(existing().memberUids)
+              && incoming().memberUids.size() == existing().memberUids.size() + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids'])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(itemId) && (request.auth.uid in existing().memberUids);
+      }
+
+      match /schedules/{itemId} {
+        allow get: if isSignedIn() && isValidId(classId) && isValidId(itemId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn()
+          && isValidId(classId)
+          && isValidId(itemId)
+          && incoming().createdByUid == request.auth.uid
+          && (request.auth.uid in incoming().memberUids)
+          && incoming().keys().hasAll(['classId', 'localId', 'title', 'dayOrDate', 'startTime', 'endTime', 'room', 'sharedBy', 'createdByUid', 'type', 'isOnline', 'repeatInterval', 'repeatUnit', 'memberUids', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['classId', 'localId', 'title', 'dayOrDate', 'startTime', 'endTime', 'room', 'sharedBy', 'createdByUid', 'type', 'isOnline', 'mapsUrl', 'onlineMeetingUrl', 'reminderMinutesBefore', 'repeatInterval', 'repeatUnit', 'recurrenceGroupId', 'memberUids', 'createdAt', 'updatedAt'])
+          && isValidClassSchedule(incoming(), classId)
+          && isClassMember(classId);
+
+        allow update: if isSignedIn()
+          && isValidId(classId)
+          && isValidId(itemId)
+          && incoming().keys().hasOnly(['classId', 'localId', 'title', 'dayOrDate', 'startTime', 'endTime', 'room', 'sharedBy', 'createdByUid', 'type', 'isOnline', 'mapsUrl', 'onlineMeetingUrl', 'reminderMinutesBefore', 'repeatInterval', 'repeatUnit', 'recurrenceGroupId', 'memberUids', 'createdAt', 'updatedAt'])
+          && isValidClassSchedule(incoming(), classId)
+          && incoming().classId == existing().classId
+          && incoming().localId == existing().localId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && (
+            (
+              (request.auth.uid in existing().memberUids)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'dayOrDate', 'startTime', 'endTime', 'room', 'type', 'isOnline', 'mapsUrl', 'onlineMeetingUrl', 'reminderMinutesBefore', 'repeatInterval', 'repeatUnit', 'recurrenceGroupId', 'memberUids', 'updatedAt'])
+            )
+            ||
+            (
+              isClassMember(classId)
+              && !(request.auth.uid in existing().memberUids)
+              && (request.auth.uid in incoming().memberUids)
+              && incoming().memberUids.hasAll(existing().memberUids)
+              && incoming().memberUids.size() == existing().memberUids.size() + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids'])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(itemId) && (request.auth.uid in existing().memberUids);
+      }
+
+      match /notes/{itemId} {
+        allow get: if isSignedIn() && isValidId(classId) && isValidId(itemId) && (request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+
+        allow create: if isSignedIn()
+          && isValidId(classId)
+          && isValidId(itemId)
+          && incoming().createdByUid == request.auth.uid
+          && (request.auth.uid in incoming().memberUids)
+          && incoming().keys().hasAll(['classId', 'localId', 'title', 'body', 'label', 'color', 'pinned', 'links', 'sharedBy', 'createdByUid', 'createdAtDate', 'updatedAtDate', 'memberUids', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['classId', 'localId', 'title', 'body', 'label', 'color', 'pinned', 'links', 'sharedBy', 'createdByUid', 'createdAtDate', 'updatedAtDate', 'memberUids', 'createdAt', 'updatedAt'])
+          && isValidClassNote(incoming(), classId)
+          && isClassMember(classId);
+
+        allow update: if isSignedIn()
+          && isValidId(classId)
+          && isValidId(itemId)
+          && incoming().keys().hasOnly(['classId', 'localId', 'title', 'body', 'label', 'color', 'pinned', 'links', 'sharedBy', 'createdByUid', 'createdAtDate', 'updatedAtDate', 'memberUids', 'createdAt', 'updatedAt'])
+          && isValidClassNote(incoming(), classId)
+          && incoming().classId == existing().classId
+          && incoming().localId == existing().localId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && (
+            (
+              (request.auth.uid in existing().memberUids)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'label', 'color', 'pinned', 'links', 'updatedAtDate', 'memberUids', 'updatedAt'])
+            )
+            ||
+            (
+              isClassMember(classId)
+              && !(request.auth.uid in existing().memberUids)
+              && (request.auth.uid in incoming().memberUids)
+              && incoming().memberUids.hasAll(existing().memberUids)
+              && incoming().memberUids.size() == existing().memberUids.size() + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids'])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(itemId) && (request.auth.uid in existing().memberUids);
+      }
+    }
+  }
+}

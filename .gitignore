@@ -1,0 +1,31 @@
+# Backup & arsip lama (tidak dipakai)
+_Backup_File_Lama/
+backup_old_firebase/
+
+# Paket distribusi & artifact sementara
+*.zip
+*.apk
+*.aab
+*.hprof
+
+# Secrets & keystores
+.env
+*.jks
+*.keystore
+local.properties
+
+# Gradle, IDE & AI Studio cache
+.gradle/
+.aistudio/
+.idea/
+*.iml
+build/
+Source Code/.aistudio/
+Source Code/.gradle/
+Source Code/build/
+Source Code/app/build/
+
+# OS & Office temp files
+~$*
+.DS_Store
+Thumbs.db

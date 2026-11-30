@@ -1,0 +1,290 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.lifecycleScope
+import com.example.alarm.ReminderScheduler
+import com.example.auth.AuthManager
+import com.example.model.MainTab
+import com.example.model.ScreenDestination
+import com.example.model.SheetType
+import com.example.model.SubRoute
+import com.example.ui.components.*
+import com.example.ui.screens.*
+import com.example.ui.theme.CMRTheme
+import com.example.util.configureAppCheck
+import com.example.viewmodel.CMRViewModel
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: CMRViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Firebase App Check initialization
+        configureAppCheck(this, intent)
+
+        // Silent auto sign-in attempt once per ViewModel lifecycle (avoids redundant writes on rotation / dark mode toggle)
+        if (viewModel.shouldAttemptAutoSignIn()) {
+            val credentialManager = CredentialManager.create(this)
+            AuthManager.attemptAutoSignIn(
+                context = this,
+                credentialManager = credentialManager,
+                scope = lifecycleScope,
+                onSuccess = { user -> viewModel.handleGoogleSignInSuccess(user, isSilent = true) },
+                onUnauthenticated = { /* Silently proceed as guest */ }
+            )
+        }
+
+        handleNotificationIntent(intent)
+        handleClassDeepLinkIntent(intent)
+
+        enableEdgeToEdge()
+        setContent {
+            val state by viewModel.state.collectAsState()
+            val destination by viewModel.currentDestination.collectAsState()
+            val selectedCourseId by viewModel.selectedCourseId.collectAsState()
+            val activeSheet by viewModel.activeSheet.collectAsState()
+            val toast by viewModel.toast.collectAsState()
+            val isReopeningIntro by viewModel.isReopeningIntro.collectAsState()
+            val zenFocusMode by viewModel.zenFocusMode.collectAsState()
+
+            CMRTheme(darkTheme = state.darkTheme) {
+                val isAgentFullScreen = state.introSeen && destination == ScreenDestination.Sub(SubRoute.AsistenAI)
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // If intro has not been seen (or opened from settings), display full-screen onboarding
+                    if (!state.introSeen) {
+                        BackHandler(enabled = isReopeningIntro) {
+                            viewModel.dismissReopenedIntro()
+                        }
+                        FullScreenOnboarding(
+                            viewModel = viewModel,
+                            canDismiss = isReopeningIntro,
+                            onDismissReopened = { viewModel.dismissReopenedIntro() }
+                        )
+                    } else if (zenFocusMode) {
+                        BackHandler {
+                            viewModel.setZenFocusMode(false)
+                        }
+                        ZenFocusOverlay(
+                            state = state,
+                            viewModel = viewModel,
+                            onExit = { viewModel.setZenFocusMode(false) }
+                        )
+                    } else {
+                        // Back handler for sub-routes, class details & secondary tabs
+                        val canGoBack = destination != ScreenDestination.Tab(MainTab.Beranda) || selectedCourseId != null
+                        BackHandler(enabled = canGoBack) {
+                            viewModel.navigateBack()
+                        }
+
+                        val activeTab = when (destination) {
+                            is ScreenDestination.Tab -> (destination as ScreenDestination.Tab).tab
+                            is ScreenDestination.Sub -> when ((destination as ScreenDestination.Sub).route) {
+                                SubRoute.Tugas, SubRoute.JamBelajar -> MainTab.Fokus
+                                else -> MainTab.Lainnya
+                            }
+                        }
+                        val showContextualFab = when (destination) {
+                            is ScreenDestination.Tab -> (destination as ScreenDestination.Tab).tab in listOf(
+                                MainTab.Beranda,
+                                MainTab.Kalender,
+                                MainTab.Fokus
+                            )
+                            is ScreenDestination.Sub -> (destination as ScreenDestination.Sub).route in listOf(
+                                SubRoute.Catatan,
+                                SubRoute.Tugas
+                            )
+                        }
+
+                        if (isAgentFullScreen) {
+                            AgentScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Scaffold(
+                                modifier = Modifier.fillMaxSize(),
+                                topBar = {
+                                    when (val dest = destination) {
+                                        is ScreenDestination.Sub -> {
+                                            val subtitle = when (dest.route) {
+                                                SubRoute.Catatan -> "Simpan ide, materi & lampiran"
+                                                SubRoute.Musik -> "Musik lokal pengiring fokus"
+                                                SubRoute.JamTidur -> "Istirahat baik, hari lebih baik"
+                                                SubRoute.Profil -> "Akun, tema & konfigurasi AI"
+                                                else -> ""
+                                            }
+                                            CMRSubTopBar(
+                                                title = dest.route.title,
+                                                subtitle = subtitle,
+                                                onBack = { viewModel.navigateBack() },
+                                                onAgentClick = { viewModel.navigateToSub(SubRoute.AsistenAI) }
+                                            )
+                                        }
+                                        is ScreenDestination.Tab -> {
+                                            CMRTopBar(
+                                                userName = state.userName,
+                                                userPhotoUrl = state.userPhotoUrl,
+                                                unreadNotifications = state.unreadNotifications,
+                                                onBrandClick = { viewModel.navigateToTab(MainTab.Beranda) },
+                                                onAgentClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
+                                                onNotificationClick = { viewModel.openSheet(SheetType.Notifications) },
+                                                onProfileClick = { viewModel.navigateToSub(SubRoute.Profil) }
+                                            )
+                                        }
+                                    }
+                                },
+                                bottomBar = {
+                                    Column {
+                                        // Mini player docked directly above bottom nav
+                                        if (state.music.isStarted && state.tracks.isNotEmpty()) {
+                                            CMRMiniPlayer(
+                                                music = state.music,
+                                                tracks = state.tracks,
+                                                onOpen = { viewModel.openSheet(SheetType.Player) },
+                                                onToggle = { viewModel.togglePlayPause() },
+                                                onNext = { viewModel.nextTrack(1) },
+                                                onDismiss = { viewModel.dismissPlayer() }
+                                            )
+                                        }
+                                        CMRBottomNav(
+                                            activeTab = activeTab,
+                                            onSelectTab = { tab -> viewModel.navigateToTab(tab) }
+                                        )
+                                    }
+                                },
+                                floatingActionButton = {
+                                    if (showContextualFab) {
+                                        CMRFab(
+                                            hasActivePlayer = state.music.isStarted && state.tracks.isNotEmpty(),
+                                            onClick = { viewModel.openSheet(SheetType.Quick) }
+                                        )
+                                    }
+                                }
+                            ) { innerPadding ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(innerPadding)
+                                ) {
+                                    Crossfade(
+                                        targetState = destination,
+                                        label = "screen_transition"
+                                    ) { target ->
+                                        when (target) {
+                                            is ScreenDestination.Tab -> {
+                                                when (target.tab) {
+                                                    MainTab.Beranda -> HomeScreen(state = state, viewModel = viewModel)
+                                                    MainTab.Kalender -> CalendarScreen(state = state, viewModel = viewModel)
+                                                    MainTab.Fokus -> FocusHubScreen(state = state, viewModel = viewModel)
+                                                    MainTab.Kelas -> ClassesScreen(state = state, viewModel = viewModel)
+                                                    MainTab.Lainnya -> MoreScreen(state = state, viewModel = viewModel)
+                                                }
+                                            }
+                                            is ScreenDestination.Sub -> {
+                                                when (target.route) {
+                                                    SubRoute.Catatan -> NotesScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.Tugas -> FocusHubScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.Musik -> MusicScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.JamTidur -> SleepScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.JamBelajar -> FocusHubScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.Profil -> ProfileScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.AsistenAI -> AgentScreen(state = state, viewModel = viewModel)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Modal Bottom Sheets & Full-screen Note Editor
+                        CMRSheetContainer(
+                            sheetType = activeSheet,
+                            viewModel = viewModel,
+                            state = state
+                        )
+                    }
+
+                    // Toast message overlay (visible across onboarding, main tabs, and overlays)
+                    toast?.let { (msg, undo) ->
+                        CMRToastBar(
+                            message = msg,
+                            undo = undo,
+                            onDismiss = { viewModel.clearToast() },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(
+                                    bottom = when {
+                                        !state.introSeen -> 24.dp
+                                        isAgentFullScreen -> 120.dp
+                                        state.music.isStarted && state.tracks.isNotEmpty() && activeSheet == null -> 140.dp
+                                        else -> 80.dp
+                                    }
+                                )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+        handleClassDeepLinkIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val targetRoute = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
+        val targetSheet = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_SHEET)
+        if (targetRoute == ReminderScheduler.ROUTE_JAM_TIDUR) {
+            viewModel.navigateToSub(SubRoute.JamTidur)
+            intent.removeExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
+        }
+        if (targetSheet == ReminderScheduler.SHEET_SLEEP_QUALITY) {
+            viewModel.navigateToSub(SubRoute.JamTidur)
+            viewModel.openSheet(SheetType.SleepQuality)
+            intent.removeExtra(ReminderScheduler.EXTRA_OPEN_SHEET)
+        }
+    }
+
+    private fun handleClassDeepLinkIntent(intent: Intent?) {
+        val dataUri = intent?.data ?: return
+        val uriString = dataUri.toString()
+        val isClassJoin = (dataUri.scheme.equals("chronomemo", ignoreCase = true) &&
+            dataUri.host.equals("kelas", ignoreCase = true)) ||
+            (dataUri.host.equals("chronomemo.app", ignoreCase = true) &&
+                dataUri.path?.startsWith("/kelas/join", ignoreCase = true) == true)
+        if (isClassJoin) {
+            viewModel.handleIncomingClassInviteUri(uriString)
+            intent.data = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.syncNotificationsFromStorageAndDue()
+    }
+}
+
+

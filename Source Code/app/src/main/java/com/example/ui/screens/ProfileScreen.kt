@@ -1,0 +1,438 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
+import coil.compose.AsyncImage
+import com.example.auth.AuthManager
+import com.example.model.CMRState
+import com.example.ui.components.CMRAppLogo
+import com.example.ui.theme.CMRDanger
+import com.example.ui.theme.CMRPrimary
+import com.example.ui.theme.CMRSuccess
+import com.example.ui.theme.PrimaryGradient
+import com.example.viewmodel.CMRViewModel
+import kotlinx.coroutines.delay
+
+@Composable
+fun ProfileScreen(
+    state: CMRState,
+    viewModel: CMRViewModel,
+    modifier: Modifier = Modifier
+) {
+    val initials = state.userName.trim().split("\\s+".toRegex())
+        .mapNotNull { it.firstOrNull()?.uppercase() }
+        .take(2)
+        .joinToString("")
+        .ifEmpty { "CM" }
+
+    var editingName by remember { mutableStateOf(state.userName) }
+    var geminiApiKeyInput by remember { mutableStateOf(viewModel.getRuntimeGeminiApiKey()) }
+    var showApiKeyText by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.userName) {
+        if (editingName != state.userName) {
+            editingName = state.userName
+        }
+    }
+
+    LaunchedEffect(editingName) {
+        if (editingName != state.userName) {
+            delay(450)
+            val cleaned = editingName.trim().ifBlank { "Pengguna" }
+            if (cleaned != state.userName) {
+                viewModel.updateUserName(cleaned)
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("profile_screen_scroll"),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Profile Avatar & Google Auth Card
+        item {
+            val context = LocalContext.current
+            val coroutineScope = rememberCoroutineScope()
+            val credentialManager = remember { CredentialManager.create(context) }
+            var isAuthenticating by remember { mutableStateOf(false) }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (!state.userPhotoUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = state.userPhotoUrl,
+                                contentDescription = "Foto Profil",
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(PrimaryGradient),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(state.userName, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            if (!state.userEmail.isNullOrBlank()) {
+                                Text(state.userEmail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Text("Mode Lokal (Belum Terhubung Cloud)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        if (state.isLoggedIn) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = CMRSuccess.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = "Google ✓",
+                                    color = CMRSuccess,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                    if (state.isLoggedIn) {
+                        OutlinedButton(
+                            onClick = {
+                                if (context is Activity) {
+                                    viewModel.signOut(context)
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CMRDanger),
+                            border = BorderStroke(1.dp, CMRDanger.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth().testTag("profile_signout_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Keluar dari Akun Google", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (context is Activity) {
+                                    isAuthenticating = true
+                                    AuthManager.signInWithGoogle(
+                                        activity = context,
+                                        credentialManager = credentialManager,
+                                        scope = coroutineScope,
+                                        onSuccess = { user ->
+                                            isAuthenticating = false
+                                            viewModel.handleGoogleSignInSuccess(user)
+                                        },
+                                        onError = { errorMsg ->
+                                            isAuthenticating = false
+                                            viewModel.showToast(errorMsg)
+                                        },
+                                        onCancelled = {
+                                            isAuthenticating = false
+                                        }
+                                    )
+                                }
+                            },
+                            enabled = !isAuthenticating,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                            modifier = Modifier.fillMaxWidth().testTag("profile_google_signin_button")
+                        ) {
+                            if (isAuthenticating) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Menghubungkan...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Masuk dengan Akun Google", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Taurus AI Dual-Mode Configuration Card
+        item {
+            val isApiKeyActive = viewModel.isCustomGeminiApiKeyActive()
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Taurus AI · Dual-Mode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = (if (isApiKeyActive) CMRSuccess else CMRPrimary).copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = if (isApiKeyActive) "API Key Aktif" else "Firebase AI",
+                                color = if (isApiKeyActive) CMRSuccess else MaterialTheme.colorScheme.primary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Opsional: masukkan Gemini API Key pribadi Anda untuk langsung memanggil Gemini Developer API, atau kosongkan agar otomatis memakai Firebase AI Logic.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+
+                    OutlinedTextField(
+                        value = geminiApiKeyInput,
+                        onValueChange = { geminiApiKeyInput = it },
+                        label = { Text("Gemini API Key (Opsional)") },
+                        placeholder = { Text("AIza...") },
+                        singleLine = true,
+                        visualTransformation = if (showApiKeyText) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showApiKeyText = !showApiKeyText }) {
+                                Icon(
+                                    imageVector = if (showApiKeyText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = "Tampilkan API Key"
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { viewModel.saveRuntimeGeminiApiKey(geminiApiKeyInput) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Simpan API Key", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        if (geminiApiKeyInput.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    geminiApiKeyInput = ""
+                                    viewModel.saveRuntimeGeminiApiKey("")
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Hapus", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Settings Form Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    OutlinedTextField(
+                        value = editingName,
+                        onValueChange = { editingName = it },
+                        label = { Text("Nama pengguna") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Mode Gelap", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Tampilan tema malam yang nyaman", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = state.darkTheme,
+                            onCheckedChange = { viewModel.toggleDarkTheme() },
+                            colors = SwitchDefaults.colors(checkedThumbColor = CMRPrimary, checkedTrackColor = CMRPrimary.copy(alpha = 0.3f))
+                        )
+                    }
+
+                    val localContext = LocalContext.current
+                    val notifPermissionLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        if (!granted) {
+                            viewModel.showToast("Izin notifikasi sistem belum aktif; pengingat hanya tampil di dalam aplikasi")
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Alarm & Notifikasi Pengingat", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Bunyikan notifikasi sesuai jadwal agenda & tugas", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = state.notificationsEnabled,
+                            onCheckedChange = { turningOn ->
+                                if (turningOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        localContext,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (!granted) {
+                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
+                                viewModel.toggleNotificationsEnabled()
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = CMRPrimary, checkedTrackColor = CMRPrimary.copy(alpha = 0.3f))
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Zona Waktu", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("WIB", "WITA", "WIT").forEach { tz ->
+                                FilterChip(
+                                    selected = state.timezone == tz,
+                                    onClick = { viewModel.setTimezone(tz) },
+                                    label = { Text(tz) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // App About & Version Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CMRAppLogo(size = 60.dp, shape = CircleShape, elevation = 4.dp)
+                    Text(
+                        text = "ChronoMemo",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Versi 2.0 · Student Rhythm & Focus OS",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.openIntro() },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Buka Panduan & Onboarding Aplikasi", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(80.dp))
+        }
+    }
+}

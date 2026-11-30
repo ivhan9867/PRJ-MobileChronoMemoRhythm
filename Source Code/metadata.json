@@ -1,0 +1,6 @@
+{
+  "name": "ChronoMemo",
+  "description": "Aplikasi produktivitas dan ritme hidup berbahasa Indonesia: agenda, tugas, catatan, kelas, musik fokus, jam tidur, dan belajar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
