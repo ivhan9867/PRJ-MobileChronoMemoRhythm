@@ -300,4 +300,22 @@ object RhythmEngine {
             hasActivityData = hasActivityData
         )
     }
+
+    fun buildWeeklyDigestText(
+        snapshot: DailyRhythmSnapshot,
+        userName: String,
+        dailyGoalMinutes: Int
+    ): String = buildString {
+        appendLine("Ringkasan Ritme Mingguan ChronoMemo — $userName")
+        appendLine("Skor Ritme Hari Ini: ${snapshot.overallScore}/100 (${snapshot.statusLabel})")
+        appendLine("- Keteraturan Tidur: ${snapshot.sleepScore}%")
+        appendLine("- Fokus Harian: ${snapshot.focusScore}% (${snapshot.todayFocusMinutes}/${dailyGoalMinutes} mnt)")
+        appendLine("- Kendali Tugas: ${snapshot.taskScore}%")
+        appendLine("- Keseimbangan Jadwal: ${snapshot.scheduleScore}%")
+        appendLine("Total Fokus 7 Hari: ${snapshot.weeklyFocusMinutes} menit · Streak: ${snapshot.focusStreakDays} hari")
+        snapshot.averageSleepQuality?.let {
+            appendLine(String.format(java.util.Locale.US, "Rata-rata Kualitas Tidur: %.1f / 5", it))
+        }
+        append("Catatan Ritme: ${snapshot.insight}")
+    }
 }

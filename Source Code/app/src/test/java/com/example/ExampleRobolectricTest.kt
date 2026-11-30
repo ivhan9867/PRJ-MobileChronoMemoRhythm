@@ -1281,4 +1281,51 @@ class ExampleRobolectricTest {
     vm.setZenFocusMode(false)
     assertEquals(false, vm.zenFocusMode.value)
   }
+
+  @Test
+  fun `verify QuickCaptureParser, DayTimelineHelper free slots, and Weekly Digest`() {
+    val today = java.util.Date()
+    val tomorrowKey = com.example.data.CMRDefaults.toDateKey(com.example.data.CMRDefaults.addDays(today, 1))
+
+    // Event capture with Indonesian date & time
+    val parsedEvent = com.example.util.QuickCaptureParser.parse("Presentasi IMK besok 10:00-11:30", today)
+    org.junit.Assert.assertNotNull(parsedEvent)
+    assertEquals(com.example.util.QuickCaptureType.EVENT, parsedEvent!!.type)
+    assertEquals("Presentasi IMK", parsedEvent.title)
+    assertEquals(tomorrowKey, parsedEvent.dateKey)
+    assertEquals("10:00", parsedEvent.startTime)
+    assertEquals("11:30", parsedEvent.endTime)
+    assertEquals("Kelas", parsedEvent.category)
+
+    // Task capture with priority & period
+    val parsedTask = com.example.util.QuickCaptureParser.parse("Kumpulkan tugas laporan besok jam 8 malam penting", today)
+    org.junit.Assert.assertNotNull(parsedTask)
+    assertEquals(com.example.util.QuickCaptureType.TASK, parsedTask!!.type)
+    assertEquals("20:00", parsedTask.startTime)
+    assertEquals("Tinggi", parsedTask.priority)
+    assertEquals(tomorrowKey, parsedTask.dateKey)
+
+    // Free slot computation on chronological day timeline
+    val dayItems = listOf(
+      com.example.ui.screens.CalendarCombinedItem(1L, "Kuliah Pagi", tomorrowKey, "08:00", "10:00", "R.101", "Kelas", false),
+      com.example.ui.screens.CalendarCombinedItem(2L, "Rapat Siang", tomorrowKey, "13:00", "14:00", "Lab", "Pribadi", false)
+    )
+    val freeSlots = com.example.ui.components.DayTimelineHelper.computeFreeSlots(dayItems)
+    assertEquals(1, freeSlots.size)
+    assertEquals(180, freeSlots[0]?.durationMinutes)
+    assertEquals("3j", com.example.ui.components.DayTimelineHelper.formatDurationIndonesian(180))
+
+    // Weekly digest text generation & ViewModel quick capture save
+    val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val vm = com.example.viewmodel.CMRViewModel(application)
+    vm.saveQuickCapture(parsedEvent)
+    vm.saveQuickCapture(parsedTask)
+    assertEquals(1, vm.state.value.events.count { it.title == "Presentasi IMK" })
+    assertEquals(1, vm.state.value.tasks.count { it.priority == "Tinggi" })
+
+    val snap = com.example.util.RhythmEngine.computeSnapshot(vm.state.value, today)
+    val digest = com.example.util.RhythmEngine.buildWeeklyDigestText(snap, "Tester", 120)
+    org.junit.Assert.assertTrue(digest.contains("Ringkasan Ritme Mingguan ChronoMemo"))
+    org.junit.Assert.assertTrue(digest.contains("Skor Ritme Hari Ini"))
+  }
 }

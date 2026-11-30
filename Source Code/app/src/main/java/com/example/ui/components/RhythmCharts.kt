@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.WbSunny
@@ -254,6 +255,7 @@ fun WeeklyRhythmChartCard(
     dailyGoalMinutes: Int,
     compact: Boolean,
     onCardClick: (() -> Unit)? = null,
+    onShareDigest: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val barColor = MaterialTheme.colorScheme.primary
@@ -325,18 +327,40 @@ fun WeeklyRhythmChartCard(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                } else if (snapshot.focusStreakDays > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = CMRMint.copy(alpha = 0.14f)
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "Streak ${snapshot.focusStreakDays} hari",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CMRMint,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        if (snapshot.focusStreakDays > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = CMRMint.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "Streak ${snapshot.focusStreakDays}h",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CMRMint,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        if (onShareDigest != null) {
+                            IconButton(
+                                onClick = onShareDigest,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .testTag("share_rhythm_digest_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Bagikan ringkasan ritme",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

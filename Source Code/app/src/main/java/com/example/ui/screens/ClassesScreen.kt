@@ -201,15 +201,6 @@ fun ClassesScreen(
             }
         }
 
-        // Session Tutorial Guide Card (shown once, dismissible)
-        item {
-            SessionTutorialCard(
-                sessionKey = "classes",
-                seenTutorials = state.seenTutorials,
-                onDismiss = { viewModel.dismissTutorial("classes") }
-            )
-        }
-
         if (selectedCourse == null) {
             if (!state.isLoggedIn) {
                 item {

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -31,6 +35,7 @@ import com.example.data.CMRDefaults
 import com.example.model.*
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.WeeklyRhythmChartCard
+import com.example.ui.theme.CMRMint
 import com.example.ui.theme.CMRPrimary
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
@@ -128,12 +133,14 @@ fun FocusHubScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UnifiedTasksSegment(
     state: CMRState,
     viewModel: CMRViewModel,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     var previewImageUri by remember { mutableStateOf<String?>(null) }
     var filterKey by remember { mutableStateOf("Semua") }
 
@@ -266,119 +273,166 @@ private fun UnifiedTasksSegment(
                     contentPadding = PaddingValues(bottom = 72.dp)
                 ) {
                     items(displayedTasks, key = { it.key }) { task ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (task.isClassAssignment && task.courseId != null) {
-                                        viewModel.setSelectedCourse(task.courseId)
-                                        viewModel.navigateToTab(MainTab.Kelas)
-                                    } else {
-                                        viewModel.openSheet(SheetType.Task, task.id)
-                                    }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            IconButton(
-                                onClick = {
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.StartToEnd) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     if (task.isClassAssignment) {
                                         viewModel.toggleClassAssignment(task.id)
                                     } else {
                                         viewModel.toggleTask(task.id)
                                     }
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (task.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                                    contentDescription = if (task.done) "Selesai" else "Belum selesai",
-                                    tint = if (task.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                }
+                                false
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromEndToStart = false,
+                            backgroundContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(CMRMint.copy(alpha = 0.16f))
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterStart
                                 ) {
-                                    Text(
-                                        text = task.title,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
-                                        color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    if (task.isClassAssignment) {
-                                        Surface(
-                                            shape = RoundedCornerShape(5.dp),
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                        ) {
-                                            Text(
-                                                text = "Kelas",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                            )
-                                        }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = CMRMint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = if (task.done) "Buka kembali" else "Tandai selesai",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CMRMint
+                                        )
                                     }
                                 }
-                                Text(
-                                    text = "${task.date} · ${task.time} · ${task.label}",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
-
-                            if (!task.done) {
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .clickable {
+                                        if (task.isClassAssignment && task.courseId != null) {
+                                            viewModel.setSelectedCourse(task.courseId)
+                                            viewModel.navigateToTab(MainTab.Kelas)
+                                        } else {
+                                            viewModel.openSheet(SheetType.Task, task.id)
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 IconButton(
-                                    onClick = { viewModel.startFocusForTask(task.title) },
-                                    modifier = Modifier.size(34.dp)
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (task.isClassAssignment) {
+                                            viewModel.toggleClassAssignment(task.id)
+                                        } else {
+                                            viewModel.toggleTask(task.id)
+                                        }
+                                    },
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.PlayCircleOutline,
-                                        contentDescription = "Fokus pada tugas ini",
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(20.dp)
+                                        imageVector = if (task.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                                        contentDescription = if (task.done) "Selesai" else "Belum selesai",
+                                        tint = if (task.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = task.title,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                                            color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (task.isClassAssignment) {
+                                            Surface(
+                                                shape = RoundedCornerShape(5.dp),
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            ) {
+                                                Text(
+                                                    text = "Kelas",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = "${task.date} · ${task.time} · ${task.label}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
 
-                            if (task.imageUri != null) {
-                                AsyncImage(
-                                    model = task.imageUri,
-                                    contentDescription = "Lihat Foto Tugas",
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { previewImageUri = task.imageUri }
-                                        .testTag("tasks_thumbnail_${task.id}"),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
+                                if (!task.done) {
+                                    IconButton(
+                                        onClick = { viewModel.startFocusForTask(task.title) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayCircleOutline,
+                                            contentDescription = "Fokus pada tugas ini",
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
 
-                            val prioColor = when (task.priority) {
-                                "Tinggi" -> MaterialTheme.colorScheme.error
-                                "Sedang" -> MaterialTheme.colorScheme.tertiary
-                                else -> MaterialTheme.colorScheme.secondary
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = prioColor.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = task.priority,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = prioColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                                if (task.imageUri != null) {
+                                    AsyncImage(
+                                        model = task.imageUri,
+                                        contentDescription = "Lihat Foto Tugas",
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { previewImageUri = task.imageUri }
+                                            .testTag("tasks_thumbnail_${task.id}"),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+
+                                val prioColor = when (task.priority) {
+                                    "Tinggi" -> MaterialTheme.colorScheme.error
+                                    "Sedang" -> MaterialTheme.colorScheme.tertiary
+                                    else -> MaterialTheme.colorScheme.secondary
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = prioColor.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = task.priority,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = prioColor,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
@@ -412,6 +466,8 @@ private fun IntegratedPomodoroSegment(
     val secondsLeft by viewModel.focusSecondsLeft.collectAsState()
     val isRunning by viewModel.focusRunning.collectAsState()
     val pomodoroPhase by viewModel.pomodoroPhase.collectAsState()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val today = CMRDefaults.toDateKey()
 
     val todayMinutes = state.studySessions.filter { it.date == today }.sumOf { it.minutes }
@@ -581,7 +637,10 @@ private fun IntegratedPomodoroSegment(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Button(
-                            onClick = { viewModel.toggleFocusRunning() },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.toggleFocusRunning()
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
@@ -737,12 +796,29 @@ private fun IntegratedPomodoroSegment(
             }
         }
 
-        // Detailed 7-Day Rhythm Telemetry & 4-Pillar Score Breakdown
+        // Detailed 7-Day Rhythm Telemetry & 4-Pillar Score Breakdown + Share Digest
         item {
             WeeklyRhythmChartCard(
                 snapshot = rhythmSnapshot,
                 dailyGoalMinutes = dailyGoal,
-                compact = false
+                compact = false,
+                onShareDigest = {
+                    val digest = RhythmEngine.buildWeeklyDigestText(
+                        snapshot = rhythmSnapshot,
+                        userName = state.userName,
+                        dailyGoalMinutes = dailyGoal
+                    )
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Ringkasan Ritme Mingguan ChronoMemo")
+                        putExtra(Intent.EXTRA_TEXT, digest)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(sendIntent, "Bagikan Ringkasan Ritme"))
+                    }.onFailure {
+                        viewModel.showToast("Tidak ada aplikasi berbagi yang tersedia")
+                    }
+                }
             )
         }
 

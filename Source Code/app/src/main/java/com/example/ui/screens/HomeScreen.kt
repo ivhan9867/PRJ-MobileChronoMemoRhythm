@@ -16,8 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -56,6 +58,7 @@ fun HomeScreen(
     val today = CMRDefaults.toDateKey(nowCal.time)
     val nowHHmm = String.format(Locale.US, "%02d:%02d", nowCal.get(Calendar.HOUR_OF_DAY), nowCal.get(Calendar.MINUTE))
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val hour = nowCal.get(Calendar.HOUR_OF_DAY)
     val greeting = when {
         hour < 11 -> "pagi"
@@ -406,8 +409,14 @@ fun HomeScreen(
             EnergyCheckInBar(
                 selectedMood = effectiveMood,
                 currentFocusMinutes = state.studySchedule.focusMinutes,
-                onSelectMood = { viewModel.setDailyMood(it) },
-                onApplyLightPreset = { viewModel.applyAdaptivePomodoroPreset(15, 5) }
+                onSelectMood = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.setDailyMood(it)
+                },
+                onApplyLightPreset = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.applyAdaptivePomodoroPreset(15, 5)
+                }
             )
         }
 
@@ -653,6 +662,7 @@ fun HomeScreen(
                                 ) {
                                     IconButton(
                                         onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             if (item.isClassAssignment) {
                                                 viewModel.toggleClassAssignment(item.id)
                                             } else {

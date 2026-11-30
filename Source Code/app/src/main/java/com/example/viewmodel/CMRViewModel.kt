@@ -28,6 +28,8 @@ import com.example.data.RemoteClassSchedule
 import com.example.data.UserFirestoreRepository
 import com.example.model.*
 import com.example.util.MusicScanner
+import com.example.util.ParsedQuickCapture
+import com.example.util.QuickCaptureType
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -300,6 +302,32 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         navigateToSub(SubRoute.AsistenAI)
         if (prompt.isNotBlank() && !_agentGenerating.value) {
             sendAgentPrompt(prompt)
+        }
+    }
+
+    fun saveQuickCapture(parsed: ParsedQuickCapture) {
+        _editingId.value = null
+        when (parsed.type) {
+            QuickCaptureType.EVENT -> {
+                saveEvent(
+                    title = parsed.title,
+                    date = parsed.dateKey,
+                    time = parsed.startTime,
+                    end = parsed.endTime,
+                    location = "",
+                    type = parsed.category
+                )
+            }
+            QuickCaptureType.TASK -> {
+                saveTask(
+                    title = parsed.title,
+                    description = "",
+                    label = parsed.category,
+                    time = parsed.startTime,
+                    priority = parsed.priority,
+                    date = parsed.dateKey
+                )
+            }
         }
     }
 

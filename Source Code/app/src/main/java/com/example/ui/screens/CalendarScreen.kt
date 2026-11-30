@@ -28,11 +28,15 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
 import com.example.model.CMRState
+import com.example.model.FocusHubTab
 import com.example.model.MainTab
 import com.example.model.SheetType
 import com.example.ui.components.CMRDatePickerDialog
+import com.example.ui.components.DayTimelineHelper
 import com.example.ui.components.FullScreenPhotoPreviewDialog
-import com.example.ui.components.SessionTutorialCard
+import com.example.ui.components.TimelineEventRow
+import com.example.ui.components.TimelineFreeSlotRow
+import com.example.ui.components.TimelineNowIndicator
 import com.example.ui.components.dateKeyToLocalDate
 import com.example.ui.components.openExternalUrl
 import com.example.ui.theme.CMRPrimary
@@ -216,15 +220,6 @@ fun CalendarScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-
-        // Session Tutorial Guide Card (shown once, dismissible)
-        item {
-            SessionTutorialCard(
-                sessionKey = "calendar",
-                seenTutorials = state.seenTutorials,
-                onDismiss = { viewModel.dismissTutorial("calendar") }
-            )
         }
 
         // View Tabs (Hari, Minggu, Bulan, Agenda)
@@ -538,32 +533,82 @@ fun CalendarScreen(
             }
 
             val dayItems = agendaGroups[selectedDateKey].orEmpty()
+            val freeSlots = DayTimelineHelper.computeFreeSlots(dayItems)
+            val isViewingToday = selectedDateKey == todayKey
+            val nowCal = Calendar.getInstance()
+            val nowHHmm = String.format(Locale.US, "%02d:%02d", nowCal.get(Calendar.HOUR_OF_DAY), nowCal.get(Calendar.MINUTE))
+            val nowMinutes = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
+            val nowInsertIndex = if (isViewingToday && dayItems.isNotEmpty()) {
+                val firstAfter = dayItems.indexOfFirst { (RhythmEngine.parseMinutesOfDay(it.time) ?: 0) >= nowMinutes }
+                if (firstAfter == -1) dayItems.size else firstAfter
+            } else -1
+
             if (dayItems.isEmpty()) {
                 item {
-                    Text(
-                        text = "Belum ada agenda pada hari ini.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isViewingToday) {
+                                TimelineNowIndicator(nowHHmm = nowHHmm)
+                            }
+                            Text(
+                                text = "Belum ada agenda terjadwal pada tanggal ini.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             } else {
-                items(dayItems) { item ->
-                    AgendaItemCard(
-                        item = item,
-                        timezone = state.timezone,
-                        hasConflict = !item.isTask && item.id in conflictingIds,
-                        onPreviewImage = { previewImageUri = it },
-                        onError = { viewModel.showToast(it) }
-                    ) {
-                        if (item.isClassAssignment) {
-                            viewModel.navigateToTab(MainTab.Kelas)
-                            item.courseId?.let { viewModel.setSelectedCourse(it) }
-                        } else if (item.isTask) {
-                            viewModel.openSheet(SheetType.Task, item.id)
-                        } else {
-                            viewModel.openSheet(SheetType.Event, item.id)
+                dayItems.forEachIndexed { idx, item ->
+                    if (isViewingToday && idx == nowInsertIndex) {
+                        item(key = "now_marker_before_$idx") {
+                            TimelineNowIndicator(nowHHmm = nowHHmm)
                         }
+                    }
+                    item(key = "timeline_${item.isTask}_${item.id}_${idx}") {
+                        TimelineEventRow(
+                            item = item,
+                            hasConflict = !item.isTask && item.id in conflictingIds,
+                            isFirst = idx == 0,
+                            isLast = idx == dayItems.lastIndex,
+                            onPreviewImage = { previewImageUri = it },
+                            onError = { viewModel.showToast(it) },
+                            onClick = {
+                                if (item.isClassAssignment) {
+                                    viewModel.navigateToTab(MainTab.Kelas)
+                                    item.courseId?.let { viewModel.setSelectedCourse(it) }
+                                } else if (item.isTask) {
+                                    viewModel.openSheet(SheetType.Task, item.id)
+                                } else {
+                                    viewModel.openSheet(SheetType.Event, item.id)
+                                }
+                            }
+                        )
+                    }
+                    freeSlots[idx]?.let { gap ->
+                        item(key = "free_slot_$idx") {
+                            TimelineFreeSlotRow(
+                                slot = gap,
+                                onFillWithFocus = {
+                                    viewModel.setFocusHubTab(FocusHubTab.POMODORO)
+                                    viewModel.navigateToTab(MainTab.Fokus)
+                                },
+                                onAddEvent = { viewModel.openSheet(SheetType.Event) }
+                            )
+                        }
+                    }
+                }
+                if (isViewingToday && nowInsertIndex == dayItems.size) {
+                    item(key = "now_marker_end") {
+                        TimelineNowIndicator(nowHHmm = nowHHmm)
                     }
                 }
             }

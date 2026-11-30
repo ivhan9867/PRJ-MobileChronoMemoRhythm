@@ -60,6 +60,8 @@ import com.example.data.CMRDefaults
 import com.example.data.ClassInviteLinkHelper
 import com.example.model.*
 import com.example.ui.theme.*
+import com.example.util.QuickCaptureParser
+import com.example.util.QuickCaptureType
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -126,71 +128,194 @@ fun CMRSheetContainer(
 
 @Composable
 fun QuickActionSheet(viewModel: CMRViewModel) {
+    var quickInput by remember { mutableStateOf("") }
+    var manualTypeOverride by remember { mutableStateOf<QuickCaptureType?>(null) }
+    val parsed = remember(quickInput, manualTypeOverride) {
+        QuickCaptureParser.parse(quickInput, overrideType = manualTypeOverride)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Apa rencanamu?",
+                text = "Tangkap Cepat",
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Beri ruang untuk hal yang penting.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Ketik 1 baris (mis. \"Presentasi IMK besok 10:00\") atau pilih formulir lengkap.",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        val items = listOf(
-            Triple("Acara", Icons.Outlined.CalendarMonth, SheetType.Event),
-            Triple("Tugas", Icons.Outlined.CheckCircle, SheetType.Task),
-            Triple("Catatan", Icons.Outlined.EditNote, SheetType.Note),
-            Triple("Sesi belajar", Icons.AutoMirrored.Outlined.MenuBook, SheetType.FocusSchedule)
-        )
-
-        items.forEach { (label, icon, target) ->
-            Surface(
-                onClick = { viewModel.openSheet(target) },
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("quick_action_${label.lowercase()}")
+        // Smart 1-Line Quick Capture
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(CMRPrimary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(icon, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(22.dp))
-                        }
+                OutlinedTextField(
+                    value = quickInput,
+                    onValueChange = { quickInput = it },
+                    placeholder = {
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "Contoh: Kumpulkan tugas IMK besok jam 20 penting",
+                            fontSize = 12.sp
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_capture_input")
+                )
+
+                if (parsed != null) {
+                    // Live parsed preview chips
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = true,
+                            onClick = {
+                                manualTypeOverride = if (parsed.type == QuickCaptureType.EVENT) {
+                                    QuickCaptureType.TASK
+                                } else {
+                                    QuickCaptureType.EVENT
+                                }
+                            },
+                            label = { Text(parsed.type.label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (parsed.type == QuickCaptureType.EVENT) Icons.Outlined.CalendarMonth else Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        )
+                        AssistChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = CMRDefaults.formatIndonesianDate(parsed.dateKey, "EEE, d MMM"),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        )
+                        AssistChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = if (parsed.type == QuickCaptureType.EVENT) {
+                                        "${parsed.startTime}–${parsed.endTime}"
+                                    } else {
+                                        parsed.startTime
+                                    },
+                                    fontSize = 11.sp
+                                )
+                            }
+                        )
+                        if (parsed.type == QuickCaptureType.TASK) {
+                            AssistChip(
+                                onClick = {},
+                                label = { Text(parsed.priority, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { viewModel.saveQuickCapture(parsed) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .testTag("quick_capture_save_button")
+                    ) {
+                        Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Simpan ${parsed.type.label}: \"${parsed.title.take(26)}\"",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                }
+            }
+        }
+
+        Text(
+            text = "ATAU BUKA FORMULIR LENGKAP",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 1.sp
+        )
+
+        val rows = listOf(
+            listOf(
+                Triple("Acara", Icons.Outlined.CalendarMonth, SheetType.Event),
+                Triple("Tugas", Icons.Outlined.CheckCircle, SheetType.Task)
+            ),
+            listOf(
+                Triple("Catatan", Icons.Outlined.EditNote, SheetType.Note),
+                Triple("Sesi belajar", Icons.AutoMirrored.Outlined.MenuBook, SheetType.FocusSchedule)
+            )
+        )
+
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowItems.forEach { (label, icon, target) ->
+                    Surface(
+                        onClick = { viewModel.openSheet(target) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_action_${label.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(CMRPrimary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(icon, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(20.dp))
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

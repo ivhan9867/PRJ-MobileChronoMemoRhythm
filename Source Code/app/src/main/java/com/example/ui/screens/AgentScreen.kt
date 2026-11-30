@@ -288,15 +288,6 @@ fun AgentScreen(
             contentPadding = PaddingValues(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Session Tutorial Guide Card (shown once, dismissible)
-            item {
-                SessionTutorialCard(
-                    sessionKey = "agent",
-                    seenTutorials = state.seenTutorials,
-                    onDismiss = { viewModel.dismissTutorial("agent") }
-                )
-            }
-
             // Welcome Card when empty
             if (state.agentMessages.isEmpty()) {
                 item {
