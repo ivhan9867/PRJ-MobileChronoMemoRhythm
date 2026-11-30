@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,16 +11,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,9 +54,34 @@ object DayTimelineHelper {
         }
     }
 
+    fun computeEventDurationLabel(item: CalendarCombinedItem): String? {
+        if (item.isTask) return null
+        val start = RhythmEngine.parseMinutesOfDay(item.time) ?: return null
+        val end = RhythmEngine.parseMinutesOfDay(item.end) ?: return null
+        val diff = end - start
+        return if (diff > 0) formatDurationIndonesian(diff) else null
+    }
+
     /**
-     * Computes free gaps (>= minGapMinutes) between chronologically sorted day items.
-     * Returned map key is the index of the item immediately preceding the free gap.
+     * Returns progress fraction (0f..1f) if an event is actively ongoing right now on today's date.
+     */
+    fun computeOngoingProgress(
+        item: CalendarCombinedItem,
+        isToday: Boolean,
+        nowMinutes: Int
+    ): Float? {
+        if (!isToday || item.isTask) return null
+        val start = RhythmEngine.parseMinutesOfDay(item.time) ?: return null
+        val end = RhythmEngine.parseMinutesOfDay(item.end) ?: return null
+        if (end <= start) return null
+        if (nowMinutes !in start until end) return null
+        return ((nowMinutes - start).toFloat() / (end - start).toFloat()).coerceIn(0.02f, 1f)
+    }
+
+    /**
+     * Computes free gaps (>= minGapMinutes) strictly between non-task time-blocked Events,
+     * ignoring point-in-time Tasks so deadlines never distort actual free time windows.
+     * Returned map key is the index in [sortedDayItems] immediately preceding the free gap.
      */
     fun computeFreeSlots(
         sortedDayItems: List<CalendarCombinedItem>,
@@ -56,17 +90,20 @@ object DayTimelineHelper {
         val result = mutableMapOf<Int, FreeTimeSlot>()
         if (sortedDayItems.size < 2) return result
 
+        var lastEventIdx = -1
         var runningEndMin = -1
         var runningEndStr = ""
+
         sortedDayItems.forEachIndexed { idx, item ->
+            if (item.isTask) return@forEachIndexed
             val startMin = RhythmEngine.parseMinutesOfDay(item.time) ?: return@forEachIndexed
             val parsedEnd = RhythmEngine.parseMinutesOfDay(item.end) ?: startMin
-            val effectiveEnd = if (!item.isTask && parsedEnd > startMin) parsedEnd else startMin
+            if (parsedEnd <= startMin) return@forEachIndexed // skip overnight / sleep
 
-            if (idx > 0 && runningEndMin in 0 until startMin) {
+            if (lastEventIdx >= 0 && runningEndMin in 0 until startMin) {
                 val gap = startMin - runningEndMin
                 if (gap >= minGapMinutes) {
-                    result[idx - 1] = FreeTimeSlot(
+                    result[lastEventIdx] = FreeTimeSlot(
                         startTime = runningEndStr,
                         endTime = item.time,
                         durationMinutes = gap
@@ -74,10 +111,11 @@ object DayTimelineHelper {
                 }
             }
 
-            if (effectiveEnd > runningEndMin) {
-                runningEndMin = effectiveEnd
-                runningEndStr = if (effectiveEnd == parsedEnd && parsedEnd > startMin) item.end else item.time
+            if (parsedEnd > runningEndMin) {
+                runningEndMin = parsedEnd
+                runningEndStr = item.end
             }
+            lastEventIdx = idx
         }
         return result
     }
@@ -88,6 +126,17 @@ fun TimelineNowIndicator(
     nowHHmm: String,
     modifier: Modifier = Modifier
 ) {
+    val pulseTransition = rememberInfiniteTransition(label = "now_dot_pulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "now_dot_scale"
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -112,6 +161,7 @@ fun TimelineNowIndicator(
         Box(
             modifier = Modifier
                 .size(8.dp)
+                .scale(pulseScale)
                 .clip(CircleShape)
                 .background(CMRDanger)
         )
@@ -161,7 +211,7 @@ fun TimelineFreeSlotRow(
         Spacer(modifier = Modifier.width(8.dp))
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
             modifier = Modifier.weight(1f)
         ) {
@@ -220,17 +270,21 @@ fun TimelineFreeSlotRow(
 fun TimelineEventRow(
     item: CalendarCombinedItem,
     hasConflict: Boolean,
+    ongoingProgress: Float?,
     isFirst: Boolean,
     isLast: Boolean,
+    onToggleTask: (() -> Unit)? = null,
+    onStartFocus: (() -> Unit)? = null,
     onPreviewImage: (String) -> Unit,
     onError: (String) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val nodeColor = when {
         hasConflict -> MaterialTheme.colorScheme.tertiary
-        item.isTask -> MaterialTheme.colorScheme.secondary
+        ongoingProgress != null -> CMRMint
+        item.isClassAssignment -> MaterialTheme.colorScheme.primary
+        item.isTask -> if (item.isDone) MaterialTheme.colorScheme.outline else CMRAmber
         item.type.equals("Kelas", ignoreCase = true) -> MaterialTheme.colorScheme.primary
         item.type.equals("Belajar", ignoreCase = true) -> CMRMint
         else -> CMRTeal
@@ -242,18 +296,18 @@ fun TimelineEventRow(
             .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.Top
     ) {
-        // Left Time Column
+        // Left Time Gutter
         Column(
             modifier = Modifier
                 .width(54.dp)
-                .padding(top = 10.dp),
+                .padding(top = 12.dp),
             horizontalAlignment = Alignment.End
         ) {
             Text(
                 text = item.time,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (item.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
             )
             if (!item.isTask && item.end.isNotBlank() && item.end != item.time) {
@@ -263,10 +317,17 @@ fun TimelineEventRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
                 )
+            } else if (item.isTask) {
+                Text(
+                    text = "Tenggat",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                )
             }
         }
 
-        // Center Timeline Rail & Node
+        // Center Timeline Rail & Distinct Node Shape (Square/Rounded for Tasks, Circle for Events)
         Box(
             modifier = Modifier
                 .width(18.dp)
@@ -284,7 +345,7 @@ fun TimelineEventRow(
             if (!isLast) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 20.dp)
+                        .padding(top = 22.dp)
                         .width(1.5.dp)
                         .fillMaxHeight()
                         .background(MaterialTheme.colorScheme.outlineVariant)
@@ -292,70 +353,355 @@ fun TimelineEventRow(
             }
             Box(
                 modifier = Modifier
-                    .padding(top = 12.dp)
-                    .size(10.dp)
-                    .clip(CircleShape)
+                    .padding(top = 13.dp)
+                    .size(if (ongoingProgress != null) 12.dp else 10.dp)
+                    .clip(if (item.isTask) RoundedCornerShape(3.dp) else CircleShape)
                     .background(nodeColor)
             )
         }
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // Event / Task Card
-        Surface(
+        CalendarDistinctCard(
+            item = item,
+            timezone = null,
+            hasConflict = hasConflict,
+            ongoingProgress = ongoingProgress,
+            onToggleTask = onToggleTask,
+            onStartFocus = onStartFocus,
+            onPreviewImage = onPreviewImage,
+            onError = onError,
             onClick = onClick,
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(
-                width = if (hasConflict) 1.3.dp else 1.dp,
-                color = if (hasConflict) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
-                else MaterialTheme.colorScheme.outlineVariant
-            ),
             modifier = Modifier
                 .weight(1f)
                 .padding(vertical = 4.dp)
-        ) {
+        )
+    }
+}
+
+/**
+ * Unified, visually distinct & animated Calendar card differentiating:
+ * 1. Time-blocked Events (left color bar, duration pill, live ongoing pulse + progress strip, conflict pulse)
+ * 2. Personal Tasks (tinted action card, interactive bounce checkbox, priority pill, 1-tap Focus)
+ * 3. Collaborative Class Assignments (indigo academic badge, School icon, interactive bounce checkbox)
+ */
+@Composable
+fun CalendarDistinctCard(
+    item: CalendarCombinedItem,
+    timezone: String? = null,
+    hasConflict: Boolean = false,
+    ongoingProgress: Float? = null,
+    onToggleTask: (() -> Unit)? = null,
+    onStartFocus: (() -> Unit)? = null,
+    onPreviewImage: (String) -> Unit = {},
+    onError: (String) -> Unit = {},
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+
+    val accentColor = when {
+        hasConflict -> MaterialTheme.colorScheme.tertiary
+        ongoingProgress != null -> CMRMint
+        item.isClassAssignment -> MaterialTheme.colorScheme.primary
+        item.isTask -> when (item.priority) {
+            "Tinggi" -> MaterialTheme.colorScheme.error
+            "Rendah" -> MaterialTheme.colorScheme.secondary
+            else -> CMRAmber
+        }
+        item.type.equals("Kelas", ignoreCase = true) -> MaterialTheme.colorScheme.primary
+        item.type.equals("Belajar", ignoreCase = true) -> CMRMint
+        item.type.equals("Tidur", ignoreCase = true) -> Color(0xFF6366F1)
+        else -> CMRTeal
+    }
+
+    // Subtle infinite pulse ONLY when card is actively ongoing or has a conflict (zero idle frame cost)
+    val livePulseAlpha: Float
+    val conflictBorderAlpha: Float
+    if (ongoingProgress != null || hasConflict) {
+        val infiniteTransition = rememberInfiniteTransition(label = "calendar_card_motion")
+        livePulseAlpha = infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1050, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "live_pulse_alpha"
+        ).value
+        conflictBorderAlpha = infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0.9f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1300, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "conflict_pulse_alpha"
+        ).value
+    } else {
+        livePulseAlpha = 1f
+        conflictBorderAlpha = 0.7f
+    }
+
+    val doneAlpha by animateFloatAsState(
+        targetValue = if (item.isTask && item.isDone) 0.64f else 1f,
+        animationSpec = tween(240),
+        label = "task_done_alpha"
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (item.isTask && item.isDone) 1.12f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "task_check_bounce"
+    )
+    val cardContainerColor by animateColorAsState(
+        targetValue = when {
+            ongoingProgress != null -> CMRMint.copy(alpha = 0.08f)
+            item.isClassAssignment && !item.isDone -> MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+            item.isTask && !item.isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+            item.isTask && item.isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
+            else -> MaterialTheme.colorScheme.surface
+        },
+        animationSpec = tween(250),
+        label = "card_container_color"
+    )
+
+    val borderStroke = when {
+        hasConflict -> BorderStroke(1.4.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = conflictBorderAlpha))
+        ongoingProgress != null -> BorderStroke(1.3.dp, CMRMint.copy(alpha = 0.7f))
+        item.isClassAssignment && !item.isDone -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+
+    val durationLabel = remember(item.time, item.end, item.isTask) {
+        DayTimelineHelper.computeEventDurationLabel(item)
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(15.dp),
+        color = cardContainerColor,
+        border = borderStroke,
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(doneAlpha)
+            .animateContentSize(
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+            )
+            .testTag(if (item.isTask) "calendar_task_card_${item.id}" else "calendar_event_card_${item.id}")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Distinct Leading Visual Anchor:
+                // - Tasks -> Interactive Animated Checkbox
+                // - Events -> Solid Colored Vertical Accent Bar (+ optional Time Column when outside timeline)
+                if (item.isTask) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleTask?.invoke()
+                        },
+                        enabled = onToggleTask != null,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .scale(checkScale)
+                            .testTag("calendar_task_toggle_${item.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (item.isDone) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                            contentDescription = if (item.isDone) "Tugas selesai" else "Tandai tugas selesai",
+                            tint = if (item.isDone) CMRMint else accentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(accentColor)
+                    )
+                }
+
+                // Optional Time Block (shown in Minggu & Agenda views where there's no left timeline gutter)
+                if (timezone != null) {
+                    Column(
+                        modifier = Modifier.width(54.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            text = item.time,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+                        )
+                        Text(
+                            text = if (!item.isTask && item.end != item.time) item.end else timezone,
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+
+                // Main Content
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    // Top Micro-Header Badges (Clearly distinguishes Event vs Personal Task vs Class Task)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = item.title,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
+                        val badgeText = when {
+                            item.isClassAssignment -> "Tugas Kelas"
+                            item.isTask -> "Tugas"
+                            else -> item.type
+                        }
+                        val badgeIcon = when {
+                            item.isClassAssignment -> Icons.Default.School
+                            item.isTask -> Icons.Default.TaskAlt
+                            item.type.equals("Belajar", ignoreCase = true) -> Icons.Default.MenuBook
+                            item.type.equals("Kelas", ignoreCase = true) -> Icons.Default.Class
+                            item.type.equals("Tidur", ignoreCase = true) -> Icons.Default.NightsStay
+                            else -> Icons.Default.Event
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = accentColor.copy(alpha = 0.14f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = badgeIcon,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = badgeText,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor
+                                )
+                            }
+                        }
+
+                        if (!item.isTask && durationLabel != null) {
+                            Text(
+                                text = durationLabel,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                            )
+                        }
+
+                        if (item.isTask && !item.priority.isNullOrBlank()) {
+                            Text(
+                                text = "· ${item.priority}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor
+                            )
+                        }
+
+                        if (ongoingProgress != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = CMRMint.copy(alpha = 0.18f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .alpha(livePulseAlpha)
+                                            .clip(CircleShape)
+                                            .background(CMRMint)
+                                    )
+                                    Text(
+                                        text = "Berlangsung",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = CMRMint
+                                    )
+                                }
+                            }
+                        }
+
                         if (hasConflict) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
                             ) {
-                                Text(
-                                    text = "Bentrok",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.WarningAmber,
+                                        contentDescription = "Bentrok",
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = "Bentrok",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
                             }
                         }
                     }
+
+                    // Title
                     Text(
-                        text = "${item.type} · ${item.location.ifBlank { if (item.isOnline) "Daring" else "Tatap Muka" }}",
+                        text = item.title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        textDecoration = if (item.isTask && item.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                        color = if (item.isTask && item.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    // Subtitle (Location / Description)
+                    val subtitle = if (item.isTask) {
+                        item.location.ifBlank { if (item.isDone) "Sudah diselesaikan" else "Ketuk centang untuk selesaikan" }
+                    } else {
+                        item.location.ifBlank { if (item.isOnline) "Daring (Online)" else "Tatap Muka" }
+                    }
+                    Text(
+                        text = subtitle,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+
                     if (item.recurrenceLabel != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -375,10 +721,11 @@ fun TimelineEventRow(
                             )
                         }
                     }
+
                     if (!item.onlineMeetingUrl.isNullOrBlank() || !item.mapsUrl.isNullOrBlank()) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 4.dp)
+                            modifier = Modifier.padding(top = 3.dp)
                         ) {
                             item.onlineMeetingUrl?.takeIf { it.isNotBlank() }?.let { meetUrl ->
                                 AssistChip(
@@ -398,17 +745,52 @@ fun TimelineEventRow(
                     }
                 }
 
+                // Right Trailing Actions: Quick Focus button for active tasks, or Photo Thumbnail
+                if (item.isTask && !item.isDone && onStartFocus != null) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onStartFocus()
+                        },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = "Fokus pada tugas ini",
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+
                 if (!item.imageUri.isNullOrBlank()) {
                     AsyncImage(
                         model = item.imageUri,
-                        contentDescription = "Foto acara",
+                        contentDescription = "Foto lampiran",
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { onPreviewImage(item.imageUri) },
                         contentScale = ContentScale.Crop
                     )
                 }
+            }
+
+            // Live Event Ongoing Progress Strip at bottom edge
+            if (ongoingProgress != null) {
+                val animatedProgress by animateFloatAsState(
+                    targetValue = ongoingProgress,
+                    animationSpec = tween(500),
+                    label = "ongoing_event_progress"
+                )
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = CMRMint,
+                    trackColor = CMRMint.copy(alpha = 0.16f)
+                )
             }
         }
     }

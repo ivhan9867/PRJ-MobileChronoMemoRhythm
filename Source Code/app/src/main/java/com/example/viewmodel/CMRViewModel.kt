@@ -47,6 +47,12 @@ import kotlinx.coroutines.withContext
 import java.util.*
 import kotlin.math.abs
 
+data class EventDraftPrefill(
+    val dateKey: String,
+    val startTime: String? = null,
+    val endTime: String? = null
+)
+
 class CMRViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CMRRepository(application)
     private val classRepository by lazy { ClassFirestoreRepository(application) }
@@ -63,6 +69,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _editingId = MutableStateFlow<Long?>(null)
     val editingId: StateFlow<Long?> = _editingId.asStateFlow()
+
+    private val _eventDraftPrefill = MutableStateFlow<EventDraftPrefill?>(null)
+    val eventDraftPrefill: StateFlow<EventDraftPrefill?> = _eventDraftPrefill.asStateFlow()
 
     private val _selectedCourseId = MutableStateFlow<Long?>(null)
     val selectedCourseId: StateFlow<Long?> = _selectedCourseId.asStateFlow()
@@ -379,13 +388,31 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         if (type == SheetType.Notifications) {
             syncNotificationsFromStorageAndDue()
         }
+        if (type != SheetType.Event || id != null) {
+            _eventDraftPrefill.value = null
+        }
         _editingId.value = id
         _activeSheet.value = type
+    }
+
+    fun openEventSheetWithPrefill(
+        dateKey: String,
+        startTime: String? = null,
+        endTime: String? = null
+    ) {
+        _eventDraftPrefill.value = EventDraftPrefill(
+            dateKey = dateKey,
+            startTime = startTime,
+            endTime = endTime
+        )
+        _editingId.value = null
+        _activeSheet.value = SheetType.Event
     }
 
     fun closeSheet() {
         _activeSheet.value = null
         _editingId.value = null
+        _eventDraftPrefill.value = null
     }
 
     fun setSelectedCourse(courseId: Long?) {

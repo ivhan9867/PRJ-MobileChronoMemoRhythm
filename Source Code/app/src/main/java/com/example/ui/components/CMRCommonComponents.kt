@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -313,6 +314,25 @@ fun CMRBottomNav(
                     MainTab.Lainnya -> if (selected) Icons.Filled.Widgets else Icons.Outlined.Widgets
                 }
 
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.12f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "nav_icon_scale_${tab.name}"
+                )
+                val pillColor by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+                    animationSpec = tween(200),
+                    label = "nav_pill_color_${tab.name}"
+                )
+                val contentTint by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(200),
+                    label = "nav_tint_${tab.name}"
+                )
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -328,18 +348,17 @@ fun CMRBottomNav(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    else Color.Transparent
-                                )
+                                .background(pillColor)
                                 .padding(horizontal = 12.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = tab.title,
-                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(21.dp)
+                                tint = contentTint,
+                                modifier = Modifier
+                                    .size(21.dp)
+                                    .scale(iconScale)
                             )
                         }
                         Text(
@@ -347,7 +366,7 @@ fun CMRBottomNav(
                             fontSize = 10.sp,
                             maxLines = 1,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = contentTint
                         )
                     }
                 }
@@ -422,12 +441,22 @@ fun CMRMiniPlayer(
                                 .background(trackCoverBrush(track.color)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.MusicNote,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Crossfade(
+                                targetState = music.isPlaying,
+                                animationSpec = tween(220),
+                                label = "mini_player_cover_state"
+                            ) { playing ->
+                                if (playing) {
+                                    MiniEqualizerBars()
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.MusicNote,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -439,7 +468,10 @@ fun CMRMiniPlayer(
                             )
                             Text(
                                 text = "${track.artist} · ${CMRDefaults.formatSecondsToTime(music.seekSeconds)}",
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 maxLines = 1,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -480,9 +512,14 @@ fun CMRMiniPlayer(
                 }
 
                 // Seek bar line
-                val progress = if (track.duration > 0) {
+                val targetProgress = if (track.duration > 0) {
                     (music.seekSeconds.toFloat() / track.duration.toFloat()).coerceIn(0f, 1f)
                 } else 0f
+                val animatedProgress by animateFloatAsState(
+                    targetValue = targetProgress,
+                    animationSpec = tween(durationMillis = 300),
+                    label = "mini_player_seek"
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -491,12 +528,60 @@ fun CMRMiniPlayer(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction = progress)
+                            .fillMaxWidth(fraction = animatedProgress)
                             .fillMaxHeight()
                             .background(MaterialTheme.colorScheme.primary)
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MiniEqualizerBars(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition(label = "mini_equalizer")
+    val bar1 by infiniteTransition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 440, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "eq_bar_1"
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "eq_bar_2"
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.90f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "eq_bar_3"
+    )
+
+    Row(
+        modifier = modifier.height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        listOf(bar1, bar2, bar3).forEach { fraction ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight(fraction.coerceIn(0.2f, 1f))
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White)
+            )
         }
     }
 }

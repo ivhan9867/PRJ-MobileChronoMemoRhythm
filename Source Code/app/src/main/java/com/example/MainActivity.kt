@@ -7,7 +7,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -184,8 +189,13 @@ class MainActivity : ComponentActivity() {
                                         .fillMaxSize()
                                         .padding(innerPadding)
                                 ) {
-                                    Crossfade(
+                                    AnimatedContent(
                                         targetState = destination,
+                                        transitionSpec = {
+                                            (fadeIn(animationSpec = tween(220)) +
+                                                slideInVertically(animationSpec = tween(220)) { it / 28 })
+                                                .togetherWith(fadeOut(animationSpec = tween(150)))
+                                        },
                                         label = "screen_transition"
                                     ) { target ->
                                         when (target) {

@@ -1,6 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -182,79 +187,86 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                         .testTag("quick_capture_input")
                 )
 
-                if (parsed != null) {
-                    // Live parsed preview chips
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = true,
-                            onClick = {
-                                manualTypeOverride = if (parsed.type == QuickCaptureType.EVENT) {
-                                    QuickCaptureType.TASK
-                                } else {
-                                    QuickCaptureType.EVENT
-                                }
-                            },
-                            label = { Text(parsed.type.label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (parsed.type == QuickCaptureType.EVENT) Icons.Outlined.CalendarMonth else Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        )
-                        AssistChip(
-                            onClick = {},
-                            label = {
-                                Text(
-                                    text = CMRDefaults.formatIndonesianDate(parsed.dateKey, "EEE, d MMM"),
-                                    fontSize = 11.sp
-                                )
-                            }
-                        )
-                        AssistChip(
-                            onClick = {},
-                            label = {
-                                Text(
-                                    text = if (parsed.type == QuickCaptureType.EVENT) {
-                                        "${parsed.startTime}–${parsed.endTime}"
+                AnimatedVisibility(
+                    visible = parsed != null,
+                    enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(140))
+                ) {
+                    val activeParsed = parsed ?: return@AnimatedVisibility
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Live parsed preview chips
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = true,
+                                onClick = {
+                                    manualTypeOverride = if (activeParsed.type == QuickCaptureType.EVENT) {
+                                        QuickCaptureType.TASK
                                     } else {
-                                        parsed.startTime
-                                    },
-                                    fontSize = 11.sp
-                                )
-                            }
-                        )
-                        if (parsed.type == QuickCaptureType.TASK) {
+                                        QuickCaptureType.EVENT
+                                    }
+                                },
+                                label = { Text(activeParsed.type.label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (activeParsed.type == QuickCaptureType.EVENT) Icons.Outlined.CalendarMonth else Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            )
                             AssistChip(
                                 onClick = {},
-                                label = { Text(parsed.priority, fontSize = 11.sp) }
+                                label = {
+                                    Text(
+                                        text = CMRDefaults.formatIndonesianDate(activeParsed.dateKey, "EEE, d MMM"),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            )
+                            AssistChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        text = if (activeParsed.type == QuickCaptureType.EVENT) {
+                                            "${activeParsed.startTime}–${activeParsed.endTime}"
+                                        } else {
+                                            activeParsed.startTime
+                                        },
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            )
+                            if (activeParsed.type == QuickCaptureType.TASK) {
+                                AssistChip(
+                                    onClick = {},
+                                    label = { Text(activeParsed.priority, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { viewModel.saveQuickCapture(activeParsed) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .testTag("quick_capture_save_button")
+                        ) {
+                            Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Simpan ${activeParsed.type.label}: \"${activeParsed.title.take(26)}\"",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1
                             )
                         }
-                    }
-
-                    Button(
-                        onClick = { viewModel.saveQuickCapture(parsed) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .testTag("quick_capture_save_button")
-                    ) {
-                        Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Simpan ${parsed.type.label}: \"${parsed.title.take(26)}\"",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1
-                        )
                     }
                 }
             }
@@ -1686,6 +1698,7 @@ private fun EventEditorContent(
 ) {
     val editingId = viewModel.editingId.collectAsState().value
     val selectedCourseId = viewModel.selectedCourseId.collectAsState().value
+    val draftPrefill = viewModel.eventDraftPrefill.collectAsState().value
     val event = remember(editingId, isClassMode) {
         if (!isClassMode) state.events.find { it.id == editingId } else null
     }
@@ -1700,15 +1713,19 @@ private fun EventEditorContent(
     val scope = rememberCoroutineScope()
 
     var title by remember(editingId, isClassMode) { mutableStateOf(event?.title ?: classSchedule?.title ?: "") }
-    var date by remember(editingId, isClassMode) {
+    var date by remember(editingId, isClassMode, draftPrefill) {
         mutableStateOf(
             event?.date ?: classSchedule?.dayOrDate?.takeIf {
                 Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it.trim())
-            } ?: CMRDefaults.toDateKey()
+            } ?: draftPrefill?.dateKey?.takeIf { !isClassMode } ?: CMRDefaults.toDateKey()
         )
     }
-    var time by remember(editingId, isClassMode) { mutableStateOf(event?.time ?: classSchedule?.startTime ?: "09:00") }
-    var end by remember(editingId, isClassMode) { mutableStateOf(event?.end ?: classSchedule?.endTime ?: "10:00") }
+    var time by remember(editingId, isClassMode, draftPrefill) {
+        mutableStateOf(event?.time ?: classSchedule?.startTime ?: draftPrefill?.startTime?.takeIf { !isClassMode } ?: "09:00")
+    }
+    var end by remember(editingId, isClassMode, draftPrefill) {
+        mutableStateOf(event?.end ?: classSchedule?.endTime ?: draftPrefill?.endTime?.takeIf { !isClassMode } ?: "10:00")
+    }
     var location by remember(editingId, isClassMode) { mutableStateOf(event?.location ?: classSchedule?.room ?: "") }
     var type by remember(editingId, isClassMode) {
         mutableStateOf(event?.type ?: classSchedule?.type ?: if (isClassMode) "Kelas" else "Pribadi")

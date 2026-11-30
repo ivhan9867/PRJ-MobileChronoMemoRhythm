@@ -1328,4 +1328,86 @@ class ExampleRobolectricTest {
     org.junit.Assert.assertTrue(digest.contains("Ringkasan Ritme Mingguan ChronoMemo"))
     org.junit.Assert.assertTrue(digest.contains("Skor Ritme Hari Ini"))
   }
+
+  @Test
+  fun `verify Calendar free slot ignores tasks, ongoing progress, and event prefill draft`() {
+    val dateKey = "2026-12-05"
+    val eventMorning = com.example.ui.screens.CalendarCombinedItem(
+      id = 101L,
+      title = "Kuliah IMK",
+      date = dateKey,
+      time = "08:00",
+      end = "10:00",
+      location = "R.204",
+      type = "Kelas",
+      isTask = false
+    )
+    val taskMidday = com.example.ui.screens.CalendarCombinedItem(
+      id = 102L,
+      title = "Kumpulkan Wireframe",
+      date = dateKey,
+      time = "10:30",
+      end = "10:30",
+      location = "Prioritas Tinggi",
+      type = "Kelas",
+      isTask = true,
+      isDone = false,
+      priority = "Tinggi"
+    )
+    val eventNoon = com.example.ui.screens.CalendarCombinedItem(
+      id = 103L,
+      title = "Rapat Kelompok",
+      date = dateKey,
+      time = "12:00",
+      end = "13:00",
+      location = "Lab AI",
+      type = "Pribadi",
+      isTask = false
+    )
+
+    // 1. Free slots strictly ignore tasks sandwiched between events
+    val slots = com.example.ui.components.DayTimelineHelper.computeFreeSlots(
+      listOf(eventMorning, taskMidday, eventNoon)
+    )
+    assertEquals(1, slots.size)
+    assertEquals("10:00", slots[0]?.startTime)
+    assertEquals("12:00", slots[0]?.endTime)
+    assertEquals(120, slots[0]?.durationMinutes)
+
+    // 2. Duration label & ongoing progress
+    assertEquals("2j", com.example.ui.components.DayTimelineHelper.computeEventDurationLabel(eventMorning))
+    org.junit.Assert.assertNull(com.example.ui.components.DayTimelineHelper.computeEventDurationLabel(taskMidday))
+
+    // Midpoint of 08:00-10:00 is 09:00 = 540 minutes
+    val midProgress = com.example.ui.components.DayTimelineHelper.computeOngoingProgress(
+      item = eventMorning,
+      isToday = true,
+      nowMinutes = 9 * 60
+    )
+    org.junit.Assert.assertNotNull(midProgress)
+    assertEquals(0.5f, midProgress!!, 0.01f)
+    org.junit.Assert.assertNull(
+      com.example.ui.components.DayTimelineHelper.computeOngoingProgress(eventMorning, isToday = false, nowMinutes = 9 * 60)
+    )
+    org.junit.Assert.assertNull(
+      com.example.ui.components.DayTimelineHelper.computeOngoingProgress(eventMorning, isToday = true, nowMinutes = 11 * 60)
+    )
+    org.junit.Assert.assertNull(
+      com.example.ui.components.DayTimelineHelper.computeOngoingProgress(taskMidday, isToday = true, nowMinutes = 10 * 60 + 30)
+    )
+
+    // 3. ViewModel event draft prefill lifecycle
+    val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val vm = com.example.viewmodel.CMRViewModel(application)
+    vm.openEventSheetWithPrefill(dateKey = dateKey, startTime = "10:00", endTime = "12:00")
+    assertEquals(com.example.model.SheetType.Event, vm.activeSheet.value)
+    org.junit.Assert.assertNull(vm.editingId.value)
+    assertEquals(dateKey, vm.eventDraftPrefill.value?.dateKey)
+    assertEquals("10:00", vm.eventDraftPrefill.value?.startTime)
+    assertEquals("12:00", vm.eventDraftPrefill.value?.endTime)
+
+    vm.closeSheet()
+    org.junit.Assert.assertNull(vm.activeSheet.value)
+    org.junit.Assert.assertNull(vm.eventDraftPrefill.value)
+  }
 }

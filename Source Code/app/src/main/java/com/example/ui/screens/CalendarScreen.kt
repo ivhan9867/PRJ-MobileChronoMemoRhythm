@@ -1,12 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,28 +26,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Intent
-import androidx.core.net.toUri
-import androidx.compose.ui.platform.LocalContext
-import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.FocusHubTab
 import com.example.model.MainTab
 import com.example.model.SheetType
 import com.example.ui.components.CMRDatePickerDialog
+import com.example.ui.components.CalendarDistinctCard
 import com.example.ui.components.DayTimelineHelper
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.TimelineEventRow
 import com.example.ui.components.TimelineFreeSlotRow
 import com.example.ui.components.TimelineNowIndicator
 import com.example.ui.components.dateKeyToLocalDate
-import com.example.ui.components.openExternalUrl
+import com.example.ui.theme.CMRAmber
 import com.example.ui.theme.CMRPrimary
-import com.example.ui.theme.CMRTeal
 import com.example.ui.theme.PrimaryGradient
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -62,7 +63,9 @@ data class CalendarCombinedItem(
     val mapsUrl: String? = null,
     val onlineMeetingUrl: String? = null,
     val imageUri: String? = null,
-    val recurrenceLabel: String? = null
+    val recurrenceLabel: String? = null,
+    val isDone: Boolean = false,
+    val priority: String? = null
 )
 
 @Composable
@@ -75,6 +78,26 @@ fun CalendarScreen(
     val calendarView by viewModel.calendarView.collectAsState()
     var previewImageUri by remember { mutableStateOf<String?>(null) }
     var showJumpDatePicker by remember { mutableStateOf(false) }
+    var typeFilter by remember { mutableStateOf("Semua") } // Semua, Acara, Tugas
+
+    // Live clock ticker every 30s so "Sekarang" line and "Berlangsung" badge stay real-time
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val nowCal = remember(nowMillis) {
+        Calendar.getInstance().apply { timeInMillis = nowMillis }
+    }
+    val todayKey = remember(nowMillis) { CMRDefaults.toDateKey(nowCal.time) }
+    val nowHHmm = remember(nowMillis) {
+        String.format(Locale.US, "%02d:%02d", nowCal.get(Calendar.HOUR_OF_DAY), nowCal.get(Calendar.MINUTE))
+    }
+    val nowMinutes = remember(nowMillis) {
+        nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
+    }
 
     previewImageUri?.let { uri ->
         FullScreenPhotoPreviewDialog(
@@ -86,7 +109,6 @@ fun CalendarScreen(
     }
 
     val selectedDateKey = remember(calendarDate) { CMRDefaults.toDateKey(calendarDate) }
-    val todayKey = CMRDefaults.toDateKey()
 
     if (showJumpDatePicker) {
         CMRDatePickerDialog(
@@ -102,9 +124,7 @@ fun CalendarScreen(
 
     // Prepare calendar computations
     val cal = remember(calendarDate) {
-        val c = Calendar.getInstance()
-        c.time = calendarDate
-        c
+        Calendar.getInstance().apply { time = calendarDate }
     }
     val year = cal.get(Calendar.YEAR)
     val month = cal.get(Calendar.MONTH)
@@ -113,23 +133,16 @@ fun CalendarScreen(
         SimpleDateFormat("MMMM yyyy", Locale.forLanguageTag("id-ID")).format(calendarDate)
     }
 
-    // Days in month
     val firstDayCal = remember(year, month) {
-        val c = Calendar.getInstance()
-        c.set(year, month, 1)
-        c
+        Calendar.getInstance().apply { set(year, month, 1) }
     }
     val dayOfWeekFirst = (firstDayCal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Monday = 0
     val daysInMonth = remember(year, month) {
-        val c = Calendar.getInstance()
-        c.set(year, month + 1, 0)
-        c.get(Calendar.DAY_OF_MONTH)
+        Calendar.getInstance().apply { set(year, month + 1, 0) }.get(Calendar.DAY_OF_MONTH)
     }
 
-    // Week days calculation around calendarDate
     val weekDays = remember(calendarDate) {
-        val c = Calendar.getInstance()
-        c.time = calendarDate
+        val c = Calendar.getInstance().apply { time = calendarDate }
         val dayOfWeek = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7
         c.add(Calendar.DAY_OF_YEAR, -dayOfWeek)
         (0 until 7).map {
@@ -139,8 +152,8 @@ fun CalendarScreen(
         }
     }
 
-    // Combined items (events + personal tasks + class assignments)
-    val combinedItems = remember(state.events, state.tasks, state.classAssignments, state.courses) {
+    // Combined items (events + personal tasks + class assignments) with complete status & priority
+    val allCombinedItems = remember(state.events, state.tasks, state.classAssignments, state.courses) {
         val courseNames = state.courses.associate { it.id to it.name }
         val evs = state.events.map {
             CalendarCombinedItem(
@@ -167,9 +180,11 @@ fun CalendarScreen(
                 time = it.time,
                 end = it.time,
                 location = it.description,
-                type = "Tugas (${it.priority})",
+                type = if (it.done) "Tugas (Selesai)" else "Tugas (${it.priority})",
                 isTask = true,
-                imageUri = it.imageUri
+                imageUri = it.imageUri,
+                isDone = it.done,
+                priority = it.priority
             )
         }
         val classTasks = state.classAssignments.map { a ->
@@ -185,18 +200,62 @@ fun CalendarScreen(
                 isTask = true,
                 isClassAssignment = true,
                 courseId = a.courseId,
-                imageUri = a.imageUri
+                imageUri = a.imageUri,
+                isDone = a.completed,
+                priority = a.priority
             )
         }
         (evs + tsks + classTasks).sortedBy { "${it.date}${it.time}" }
     }
 
-    val daysWithItems = remember(combinedItems) {
-        combinedItems.map { it.date }.toSet()
+    // Multi-dot indicators per date (Events vs Tasks)
+    val daysWithEvents = remember(allCombinedItems) {
+        allCombinedItems.filter { !it.isTask }.map { it.date }.toSet()
+    }
+    val daysWithTasks = remember(allCombinedItems) {
+        allCombinedItems.filter { it.isTask }.map { it.date }.toSet()
     }
 
-    val agendaGroups = remember(combinedItems) {
-        combinedItems.groupBy { it.date }
+    // Conflict lookup across ALL dates (so Hari, Minggu, & Agenda all display conflict indicators)
+    val conflictsByDate = remember(state.events) {
+        state.events
+            .map { it.date }
+            .distinct()
+            .associateWith { dk -> RhythmEngine.findConflicts(state.events, dk) }
+    }
+    val conflictingIdsByDate = remember(conflictsByDate) {
+        conflictsByDate.mapValues { (_, list) -> list.flatMap { listOf(it.first.id, it.second.id) }.toSet() }
+    }
+
+    val filteredItems = remember(allCombinedItems, typeFilter) {
+        when (typeFilter) {
+            "Acara" -> allCombinedItems.filter { !it.isTask }
+            "Tugas" -> allCombinedItems.filter { it.isTask }
+            else -> allCombinedItems
+        }
+    }
+
+    val agendaGroups = remember(filteredItems) {
+        filteredItems.groupBy { it.date }
+    }
+
+    val handleItemClick: (CalendarCombinedItem) -> Unit = { item ->
+        if (item.isClassAssignment) {
+            viewModel.navigateToTab(MainTab.Kelas)
+            item.courseId?.let { viewModel.setSelectedCourse(it) }
+        } else if (item.isTask) {
+            viewModel.openSheet(SheetType.Task, item.id)
+        } else {
+            viewModel.openSheet(SheetType.Event, item.id)
+        }
+    }
+
+    val handleToggleTask: (CalendarCombinedItem) -> Unit = { item ->
+        if (item.isClassAssignment) {
+            viewModel.toggleClassAssignment(item.id)
+        } else {
+            viewModel.toggleTask(item.id)
+        }
     }
 
     LazyColumn(
@@ -204,25 +263,25 @@ fun CalendarScreen(
             .fillMaxSize()
             .testTag("calendar_screen_scroll"),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Title
+        // Header
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "Kalender",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Ruang untuk setiap rencana.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Alur harian acara, deadline tugas, dan celah waktu luang.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // View Tabs (Hari, Minggu, Bulan, Agenda)
+        // View Tabs (Hari, Minggu, Bulan, Agenda) with animated selection
         item {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -232,12 +291,22 @@ fun CalendarScreen(
                 Row(modifier = Modifier.padding(4.dp)) {
                     listOf("Hari", "Minggu", "Bulan", "Agenda").forEach { viewName ->
                         val selected = calendarView == viewName
+                        val pillBg by animateColorAsState(
+                            targetValue = if (selected) CMRPrimary else Color.Transparent,
+                            animationSpec = tween(220),
+                            label = "calendar_tab_bg_$viewName"
+                        )
+                        val pillFg by animateColorAsState(
+                            targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = tween(220),
+                            label = "calendar_tab_fg_$viewName"
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) CMRPrimary else Color.Transparent)
+                                .background(pillBg)
                                 .clickable { viewModel.setCalendarView(viewName) }
                                 .testTag("calendar_tab_$viewName"),
                             contentAlignment = Alignment.Center
@@ -246,10 +315,39 @@ fun CalendarScreen(
                                 text = viewName,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = pillFg
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Quick Type Filter Chips (Semua | Acara | Tugas)
+        item {
+            val eventCount = allCombinedItems.count { !it.isTask }
+            val taskCount = allCombinedItems.count { it.isTask }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple("Semua", "Semua (${allCombinedItems.size})", Icons.Default.Dashboard),
+                    Triple("Acara", "Acara ($eventCount)", Icons.Default.Event),
+                    Triple("Tugas", "Tugas ($taskCount)", Icons.Default.TaskAlt)
+                ).forEach { (key, label, icon) ->
+                    FilterChip(
+                        selected = typeFilter == key,
+                        onClick = { typeFilter = key },
+                        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        leadingIcon = {
+                            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(15.dp))
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.testTag("calendar_filter_${key.lowercase(Locale.US)}")
+                    )
                 }
             }
         }
@@ -316,7 +414,7 @@ fun CalendarScreen(
             }
         }
 
-        // Week strip (for Hari & Minggu views)
+        // Week strip with Multi-Dot indicators (Primary = Acara, Amber = Tugas)
         if (calendarView == "Hari" || calendarView == "Minggu") {
             item {
                 Row(
@@ -328,12 +426,14 @@ fun CalendarScreen(
                         val key = CMRDefaults.toDateKey(d)
                         val isSelected = key == selectedDateKey
                         val isToday = key == todayKey
+                        val hasEv = key in daysWithEvents
+                        val hasTsk = key in daysWithTasks
                         val calDay = Calendar.getInstance().apply { time = d }.get(Calendar.DAY_OF_MONTH)
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(64.dp)
+                                .height(66.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .then(
                                     if (isSelected) Modifier.background(PrimaryGradient)
@@ -363,15 +463,27 @@ fun CalendarScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = if (isSelected) Color.White else if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
-                                if (daysWithItems.contains(key)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(5.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSelected) Color.White else MaterialTheme.colorScheme.secondary)
-                                    )
-                                } else {
-                                    Spacer(modifier = Modifier.size(5.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.height(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (hasEv) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) Color.White else MaterialTheme.colorScheme.primary)
+                                        )
+                                    }
+                                    if (hasTsk) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) Color(0xFFFDE68A) else CMRAmber)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -380,13 +492,13 @@ fun CalendarScreen(
             }
         }
 
-        // Month Grid view
+        // Month Grid view with Multi-Dot indicators
         if (calendarView == "Bulan") {
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -413,18 +525,18 @@ fun CalendarScreen(
                                     val slotIndex = r * 7 + c
                                     val dayNum = slotIndex - dayOfWeekFirst + 1
                                     if (dayNum in 1..daysInMonth) {
-                                        val dayCal = Calendar.getInstance().apply {
-                                            set(year, month, dayNum)
-                                        }
+                                        val dayCal = Calendar.getInstance().apply { set(year, month, dayNum) }
                                         val d = dayCal.time
                                         val key = CMRDefaults.toDateKey(d)
                                         val isSelected = key == selectedDateKey
                                         val isToday = key == todayKey
+                                        val hasEv = key in daysWithEvents
+                                        val hasTsk = key in daysWithTasks
 
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(42.dp)
+                                                .height(44.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(if (isSelected) CMRPrimary else Color.Transparent)
                                                 .then(
@@ -438,20 +550,36 @@ fun CalendarScreen(
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
                                                 Text(
                                                     text = "$dayNum",
                                                     fontSize = 12.sp,
                                                     fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
                                                     color = if (isSelected) Color.White else if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                                 )
-                                                if (daysWithItems.contains(key)) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(4.dp)
-                                                            .clip(CircleShape)
-                                                            .background(if (isSelected) Color.White else MaterialTheme.colorScheme.secondary)
-                                                    )
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                    modifier = Modifier.height(4.dp)
+                                                ) {
+                                                    if (hasEv) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(4.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (isSelected) Color.White else MaterialTheme.colorScheme.primary)
+                                                        )
+                                                    }
+                                                    if (hasTsk) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(4.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (isSelected) Color(0xFFFDE68A) else CMRAmber)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -461,15 +589,31 @@ fun CalendarScreen(
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                                Text("Acara", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(CMRAmber))
+                                Text("Tugas", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Hari view items
+        // Hari view (Visual Day Timeline)
         if (calendarView == "Hari") {
-            val dayConflicts = RhythmEngine.findConflicts(state.events, selectedDateKey)
-            val conflictingIds = dayConflicts.flatMap { listOf(it.first.id, it.second.id) }.toSet()
+            val dayConflicts = conflictsByDate[selectedDateKey].orEmpty()
+            val conflictingIds = conflictingIdsByDate[selectedDateKey].orEmpty()
 
             item {
                 Text(
@@ -479,7 +623,7 @@ fun CalendarScreen(
                 )
             }
 
-            if (dayConflicts.isNotEmpty()) {
+            if (dayConflicts.isNotEmpty() && typeFilter != "Tugas") {
                 item {
                     val sample = dayConflicts.first()
                     Surface(
@@ -533,11 +677,8 @@ fun CalendarScreen(
             }
 
             val dayItems = agendaGroups[selectedDateKey].orEmpty()
-            val freeSlots = DayTimelineHelper.computeFreeSlots(dayItems)
+            val freeSlots = if (typeFilter != "Tugas") DayTimelineHelper.computeFreeSlots(dayItems) else emptyMap()
             val isViewingToday = selectedDateKey == todayKey
-            val nowCal = Calendar.getInstance()
-            val nowHHmm = String.format(Locale.US, "%02d:%02d", nowCal.get(Calendar.HOUR_OF_DAY), nowCal.get(Calendar.MINUTE))
-            val nowMinutes = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
             val nowInsertIndex = if (isViewingToday && dayItems.isNotEmpty()) {
                 val firstAfter = dayItems.indexOfFirst { (RhythmEngine.parseMinutesOfDay(it.time) ?: 0) >= nowMinutes }
                 if (firstAfter == -1) dayItems.size else firstAfter
@@ -559,7 +700,11 @@ fun CalendarScreen(
                                 TimelineNowIndicator(nowHHmm = nowHHmm)
                             }
                             Text(
-                                text = "Belum ada agenda terjadwal pada tanggal ini.",
+                                text = when (typeFilter) {
+                                    "Acara" -> "Belum ada acara terjadwal pada tanggal ini."
+                                    "Tugas" -> "Tidak ada deadline tugas pada tanggal ini."
+                                    else -> "Belum ada agenda atau tugas pada tanggal ini."
+                                },
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -573,24 +718,18 @@ fun CalendarScreen(
                             TimelineNowIndicator(nowHHmm = nowHHmm)
                         }
                     }
-                    item(key = "timeline_${item.isTask}_${item.id}_${idx}") {
+                    item(key = "timeline_${item.isTask}_${item.isClassAssignment}_${item.id}_${idx}") {
                         TimelineEventRow(
                             item = item,
                             hasConflict = !item.isTask && item.id in conflictingIds,
+                            ongoingProgress = DayTimelineHelper.computeOngoingProgress(item, isViewingToday, nowMinutes),
                             isFirst = idx == 0,
                             isLast = idx == dayItems.lastIndex,
+                            onToggleTask = if (item.isTask) ({ handleToggleTask(item) }) else null,
+                            onStartFocus = if (item.isTask && !item.isDone) ({ viewModel.startFocusForTask(item.title) }) else null,
                             onPreviewImage = { previewImageUri = it },
                             onError = { viewModel.showToast(it) },
-                            onClick = {
-                                if (item.isClassAssignment) {
-                                    viewModel.navigateToTab(MainTab.Kelas)
-                                    item.courseId?.let { viewModel.setSelectedCourse(it) }
-                                } else if (item.isTask) {
-                                    viewModel.openSheet(SheetType.Task, item.id)
-                                } else {
-                                    viewModel.openSheet(SheetType.Event, item.id)
-                                }
-                            }
+                            onClick = { handleItemClick(item) }
                         )
                     }
                     freeSlots[idx]?.let { gap ->
@@ -601,7 +740,13 @@ fun CalendarScreen(
                                     viewModel.setFocusHubTab(FocusHubTab.POMODORO)
                                     viewModel.navigateToTab(MainTab.Fokus)
                                 },
-                                onAddEvent = { viewModel.openSheet(SheetType.Event) }
+                                onAddEvent = {
+                                    viewModel.openEventSheetWithPrefill(
+                                        dateKey = selectedDateKey,
+                                        startTime = gap.startTime,
+                                        endTime = gap.endTime
+                                    )
+                                }
                             )
                         }
                     }
@@ -614,91 +759,89 @@ fun CalendarScreen(
             }
         }
 
-        // Minggu view items
+        // Minggu view items (with distinct Event vs Task cards + conflicts + inline task toggle)
         if (calendarView == "Minggu") {
             weekDays.forEach { d ->
                 val key = CMRDefaults.toDateKey(d)
                 val items = agendaGroups[key].orEmpty()
+                val dayConflictIds = conflictingIdsByDate[key].orEmpty()
+                val isDayToday = key == todayKey
 
-                item {
+                item(key = "week_header_$key") {
                     Text(
                         text = CMRDefaults.formatIndonesianDate(key),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
+                        color = if (isDayToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isDayToday) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
                 if (items.isEmpty()) {
-                    item {
+                    item(key = "week_empty_$key") {
                         Text(
-                            text = "Belum ada agenda.",
+                            text = "Kosong.",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                         )
                     }
                 } else {
-                    items(items) { item ->
+                    items(items, key = { "week_${it.isTask}_${it.isClassAssignment}_${it.id}_$key" }) { item ->
                         AgendaItemCard(
                             item = item,
                             timezone = state.timezone,
+                            hasConflict = !item.isTask && item.id in dayConflictIds,
+                            ongoingProgress = DayTimelineHelper.computeOngoingProgress(item, isDayToday, nowMinutes),
+                            onToggleTask = if (item.isTask) ({ handleToggleTask(item) }) else null,
+                            onStartFocus = if (item.isTask && !item.isDone) ({ viewModel.startFocusForTask(item.title) }) else null,
                             onPreviewImage = { previewImageUri = it },
-                            onError = { viewModel.showToast(it) }
-                        ) {
-                            if (item.isClassAssignment) {
-                                viewModel.navigateToTab(MainTab.Kelas)
-                                item.courseId?.let { viewModel.setSelectedCourse(it) }
-                            } else if (item.isTask) {
-                                viewModel.openSheet(SheetType.Task, item.id)
-                            } else {
-                                viewModel.openSheet(SheetType.Event, item.id)
-                            }
-                        }
+                            onError = { viewModel.showToast(it) },
+                            onClick = { handleItemClick(item) }
+                        )
                     }
                 }
             }
         }
 
-        // Agenda view (all grouped by date)
+        // Agenda view (all grouped by date with distinct Event vs Task cards + conflicts)
         if (calendarView == "Agenda") {
             if (agendaGroups.isEmpty()) {
                 item {
-                    Text("Belum ada agenda.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Belum ada agenda atau tugas.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 agendaGroups.forEach { (dateKey, items) ->
-                    item {
+                    val dayConflictIds = conflictingIdsByDate[dateKey].orEmpty()
+                    val isDayToday = dateKey == todayKey
+                    item(key = "agenda_header_$dateKey") {
                         Text(
                             text = CMRDefaults.formatIndonesianDate(dateKey),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 10.dp)
+                            color = if (isDayToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (isDayToday) FontWeight.Bold else FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp)
                         )
                     }
-                    items(items) { item ->
+                    items(items, key = { "agenda_${it.isTask}_${it.isClassAssignment}_${it.id}_$dateKey" }) { item ->
                         AgendaItemCard(
                             item = item,
                             timezone = state.timezone,
+                            hasConflict = !item.isTask && item.id in dayConflictIds,
+                            ongoingProgress = DayTimelineHelper.computeOngoingProgress(item, isDayToday, nowMinutes),
+                            onToggleTask = if (item.isTask) ({ handleToggleTask(item) }) else null,
+                            onStartFocus = if (item.isTask && !item.isDone) ({ viewModel.startFocusForTask(item.title) }) else null,
                             onPreviewImage = { previewImageUri = it },
-                            onError = { viewModel.showToast(it) }
-                        ) {
-                            if (item.isClassAssignment) {
-                                viewModel.navigateToTab(MainTab.Kelas)
-                                item.courseId?.let { viewModel.setSelectedCourse(it) }
-                            } else if (item.isTask) {
-                                viewModel.openSheet(SheetType.Task, item.id)
-                            } else {
-                                viewModel.openSheet(SheetType.Event, item.id)
-                            }
-                        }
+                            onError = { viewModel.showToast(it) },
+                            onClick = { handleItemClick(item) }
+                        )
                     }
                 }
             }
         }
 
-        // Add event button
+        // Add event button (prefills the currently viewed calendar date!)
         item {
             Button(
-                onClick = { viewModel.openSheet(SheetType.Event) },
+                onClick = { viewModel.openEventSheetWithPrefill(dateKey = selectedDateKey) },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -708,7 +851,10 @@ fun CalendarScreen(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Tambah acara", fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (selectedDateKey == todayKey) "Tambah acara hari ini" else "Tambah acara (${CMRDefaults.formatIndonesianDate(selectedDateKey, "d MMM")})",
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
@@ -723,150 +869,22 @@ fun AgendaItemCard(
     item: CalendarCombinedItem,
     timezone: String,
     hasConflict: Boolean = false,
+    ongoingProgress: Float? = null,
+    onToggleTask: (() -> Unit)? = null,
+    onStartFocus: (() -> Unit)? = null,
     onPreviewImage: (String) -> Unit = {},
     onError: (String) -> Unit = {},
     onClick: () -> Unit
 ) {
-    val context = LocalContext.current
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (hasConflict) 1.3.dp else 1.dp,
-            color = if (hasConflict) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Column(
-                modifier = Modifier.width(68.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = item.time,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = timezone,
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = item.title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (hasConflict) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.WarningAmber,
-                                    contentDescription = "Bentrok",
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Text(
-                                    text = "Bentrok",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.tertiary
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = "${item.type} · ${item.location.ifBlank { if (item.isOnline) "Daring (Online)" else "Tatap Muka" }}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (item.recurrenceLabel != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Repeat,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = item.recurrenceLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                if (!item.onlineMeetingUrl.isNullOrBlank() || !item.mapsUrl.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        item.onlineMeetingUrl?.takeIf { it.isNotBlank() }?.let { meetUrl ->
-                            AssistChip(
-                                onClick = {
-                                    openExternalUrl(context, meetUrl, onError)
-                                },
-                                label = { Text("🎥 Link Rapat", fontSize = 11.sp) }
-                            )
-                        }
-                        item.mapsUrl?.takeIf { it.isNotBlank() }?.let { mapUrl ->
-                            AssistChip(
-                                onClick = {
-                                    openExternalUrl(context, mapUrl, onError)
-                                },
-                                label = { Text("📍 Maps", fontSize = 11.sp) }
-                            )
-                        }
-                    }
-                }
-            }
-            if (item.imageUri != null) {
-                AsyncImage(
-                    model = item.imageUri,
-                    contentDescription = "Lihat Foto",
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onPreviewImage(item.imageUri) },
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
-            }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
+    CalendarDistinctCard(
+        item = item,
+        timezone = timezone,
+        hasConflict = hasConflict,
+        ongoingProgress = ongoingProgress,
+        onToggleTask = onToggleTask,
+        onStartFocus = onStartFocus,
+        onPreviewImage = onPreviewImage,
+        onError = onError,
+        onClick = onClick
+    )
 }
