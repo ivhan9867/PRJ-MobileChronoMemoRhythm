@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -164,15 +165,20 @@ fun CapybaraMascot(
     }
 }
 
-private val FurMain = Color(0xFFC08657)
-private val FurLight = Color(0xFFD7A274)
-private val FurShadow = Color(0xFF9C663D)
+private val FurHighlight3D = Color(0xFFF3CFA6)
+private val FurLight = Color(0xFFDFAD7E)
+private val FurMain = Color(0xFFC48A5A)
+private val FurShadow = Color(0xFF8C5832)
+private val FurDeepAO = Color(0xFF5D371D)
+private val BellyCreamLight = Color(0xFFFFF1DF)
 private val BellyCream = Color(0xFFF0D4B4)
-private val SnoutDark = Color(0xFF6B442A)
-private val FeatureDark = Color(0xFF3A2316)
-private val CheekBlush = Color(0xFFF48FB1)
-private val YuzuOrange = Color(0xFFFFA726)
-private val YuzuHighlight = Color(0xFFFFD54F)
+private val SnoutLight = Color(0xFF8E5D3D)
+private val SnoutDark = Color(0xFF5E3A22)
+private val FeatureDark = Color(0xFF2B180E)
+private val CheekBlush = Color(0xFFFF8BB3)
+private val YuzuOrange = Color(0xFFFF981A)
+private val YuzuHighlight = Color(0xFFFFE57F)
+private val YuzuShadow = Color(0xFFD96B08)
 private val YuzuLeaf = Color(0xFF10B981)
 
 private fun DrawScope.drawChillFloatScene(
@@ -664,41 +670,95 @@ private fun DrawScope.drawCapybaraBody(
     tiltDeg: Float = 0f,
     showPaws: Boolean = false
 ) {
-    val bw = u * 0.44f * scale
-    val bh = u * 0.34f * scale
+    val bw = u * 0.45f * scale
+    val bh = u * 0.35f * scale
 
     rotate(degrees = tiltDeg, pivot = Offset(cx, cy)) {
-        // Main plump capybara body
+        // Soft 3D contact shadow under body
         drawOval(
-            brush = Brush.verticalGradient(
-                colors = listOf(FurLight, FurMain, FurShadow),
-                startY = cy - bh * 0.5f,
-                endY = cy + bh * 0.5f
+            brush = Brush.radialGradient(
+                colors = listOf(FurDeepAO.copy(alpha = 0.34f), Color.Transparent),
+                center = Offset(cx, cy + bh * 0.48f),
+                radius = bw * 0.56f
+            ),
+            topLeft = Offset(cx - bw * 0.52f, cy + bh * 0.34f),
+            size = Size(bw * 1.04f, bh * 0.28f)
+        )
+
+        // Plump 3D spherical-shaded body
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(FurHighlight3D, FurLight, FurMain, FurShadow),
+                center = Offset(cx - bw * 0.16f, cy - bh * 0.22f),
+                radius = bw * 0.72f
             ),
             topLeft = Offset(cx - bw * 0.5f, cy - bh * 0.45f),
             size = Size(bw, bh)
         )
-        // Soft cream belly patch
+
+        // Subtle warm top-left specular clay sheen on shoulder/back
         drawOval(
-            color = BellyCream.copy(alpha = 0.85f),
-            topLeft = Offset(cx - bw * 0.28f, cy - bh * 0.18f),
-            size = Size(bw * 0.56f, bh * 0.62f)
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                center = Offset(cx - bw * 0.18f, cy - bh * 0.24f),
+                radius = bw * 0.28f
+            ),
+            topLeft = Offset(cx - bw * 0.42f, cy - bh * 0.40f),
+            size = Size(bw * 0.48f, bh * 0.34f)
+        )
+
+        // Soft 3D plush cream belly with radial highlight
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(BellyCreamLight, BellyCream, FurLight.copy(alpha = 0.85f)),
+                center = Offset(cx - bw * 0.05f, cy + bh * 0.04f),
+                radius = bw * 0.36f
+            ),
+            topLeft = Offset(cx - bw * 0.29f, cy - bh * 0.16f),
+            size = Size(bw * 0.58f, bh * 0.62f)
+        )
+
+        // Ambient occlusion shadow directly under head/chin on top of torso
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(FurDeepAO.copy(alpha = 0.32f), Color.Transparent),
+                center = Offset(cx, cy - bh * 0.22f),
+                radius = bw * 0.36f
+            ),
+            topLeft = Offset(cx - bw * 0.34f, cy - bh * 0.36f),
+            size = Size(bw * 0.68f, bh * 0.28f)
+        )
+
+        // Soft rim light along lower edge for 3D bounce light
+        drawArc(
+            color = Color.White.copy(alpha = 0.22f),
+            startAngle = 20f,
+            sweepAngle = 140f,
+            useCenter = false,
+            topLeft = Offset(cx - bw * 0.47f, cy - bh * 0.42f),
+            size = Size(bw * 0.94f, bh * 0.94f),
+            style = Stroke(width = u * 0.011f, cap = StrokeCap.Round)
         )
 
         if (showPaws) {
-            // Cute stubby front paws
-            drawRoundRect(
-                color = SnoutDark,
-                topLeft = Offset(cx - bw * 0.32f, cy + bh * 0.30f),
-                size = Size(bw * 0.20f, bh * 0.28f),
-                cornerRadius = CornerRadius(u * 0.03f)
-            )
-            drawRoundRect(
-                color = SnoutDark,
-                topLeft = Offset(cx + bw * 0.12f, cy + bh * 0.30f),
-                size = Size(bw * 0.20f, bh * 0.28f),
-                cornerRadius = CornerRadius(u * 0.03f)
-            )
+            // 3D rounded stubby front paws with specular highlight
+            listOf(cx - bw * 0.32f, cx + bw * 0.12f).forEach { pawLeft ->
+                drawRoundRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(SnoutLight, SnoutDark, FeatureDark),
+                        center = Offset(pawLeft + bw * 0.08f, cy + bh * 0.36f),
+                        radius = bw * 0.20f
+                    ),
+                    topLeft = Offset(pawLeft, cy + bh * 0.30f),
+                    size = Size(bw * 0.20f, bh * 0.28f),
+                    cornerRadius = CornerRadius(u * 0.04f)
+                )
+                drawOval(
+                    color = Color.White.copy(alpha = 0.22f),
+                    topLeft = Offset(pawLeft + bw * 0.04f, cy + bh * 0.33f),
+                    size = Size(bw * 0.09f, bh * 0.07f)
+                )
+            }
         }
     }
 }
@@ -714,86 +774,136 @@ private fun DrawScope.drawCapybaraHead(
     withGlasses: Boolean = false,
     bigSmile: Boolean = false
 ) {
-    val hw = u * 0.36f * scale
-    val hh = u * 0.27f * scale
+    val hw = u * 0.37f * scale
+    val hh = u * 0.28f * scale
 
-    // Left & right rounded capybara ears (with subtle animated wiggle)
+    // 3D shaded left & right rounded ears
     rotate(degrees = -14f + earTilt, pivot = Offset(cx - hw * 0.38f, cy - hh * 0.36f)) {
         drawOval(
-            color = SnoutDark,
+            brush = Brush.radialGradient(
+                colors = listOf(SnoutLight, SnoutDark, FeatureDark),
+                center = Offset(cx - hw * 0.39f, cy - hh * 0.46f),
+                radius = hw * 0.18f
+            ),
             topLeft = Offset(cx - hw * 0.46f, cy - hh * 0.56f),
             size = Size(hw * 0.20f, hh * 0.32f)
         )
         drawOval(
-            color = FurLight.copy(alpha = 0.55f),
-            topLeft = Offset(cx - hw * 0.42f, cy - hh * 0.50f),
-            size = Size(hw * 0.11f, hh * 0.18f)
+            color = FurHighlight3D.copy(alpha = 0.55f),
+            topLeft = Offset(cx - hw * 0.42f, cy - hh * 0.49f),
+            size = Size(hw * 0.10f, hh * 0.17f)
         )
     }
     rotate(degrees = 14f - earTilt, pivot = Offset(cx + hw * 0.38f, cy - hh * 0.36f)) {
         drawOval(
-            color = SnoutDark,
+            brush = Brush.radialGradient(
+                colors = listOf(SnoutLight, SnoutDark, FeatureDark),
+                center = Offset(cx + hw * 0.33f, cy - hh * 0.46f),
+                radius = hw * 0.18f
+            ),
             topLeft = Offset(cx + hw * 0.26f, cy - hh * 0.56f),
             size = Size(hw * 0.20f, hh * 0.32f)
         )
         drawOval(
-            color = FurLight.copy(alpha = 0.55f),
-            topLeft = Offset(cx + hw * 0.31f, cy - hh * 0.50f),
-            size = Size(hw * 0.11f, hh * 0.18f)
+            color = FurHighlight3D.copy(alpha = 0.55f),
+            topLeft = Offset(cx + hw * 0.32f, cy - hh * 0.49f),
+            size = Size(hw * 0.10f, hh * 0.17f)
         )
     }
 
-    // Iconic friendly boxy-rounded capybara head
+    // 3D Clay-Shaded Iconic Boxy-Rounded Capybara Head
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(FurLight, FurMain),
-            startY = cy - hh * 0.5f,
-            endY = cy + hh * 0.5f
+        brush = Brush.radialGradient(
+            colors = listOf(FurHighlight3D, FurLight, FurMain, FurShadow),
+            center = Offset(cx - hw * 0.14f, cy - hh * 0.26f),
+            radius = hw * 0.78f
         ),
         topLeft = Offset(cx - hw * 0.5f, cy - hh * 0.5f),
         size = Size(hw, hh),
-        cornerRadius = CornerRadius(hh * 0.46f, hh * 0.46f)
+        cornerRadius = CornerRadius(hh * 0.48f, hh * 0.48f)
     )
 
-    // Soft muzzle / snout oval
+    // Soft glossy forehead clay specular sheen
     drawOval(
-        color = Color(0xFFB3784C),
-        topLeft = Offset(cx - hw * 0.26f, cy - hh * 0.02f),
-        size = Size(hw * 0.52f, hh * 0.46f)
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+            center = Offset(cx - hw * 0.12f, cy - hh * 0.30f),
+            radius = hw * 0.26f
+        ),
+        topLeft = Offset(cx - hw * 0.34f, cy - hh * 0.45f),
+        size = Size(hw * 0.48f, hh * 0.28f)
     )
 
-    // Cute rosy cheeks
+    // 3D plush protruding snout/muzzle with soft shadow underneath
     drawOval(
-        color = CheekBlush.copy(alpha = 0.48f),
-        topLeft = Offset(cx - hw * 0.40f, cy + hh * 0.06f),
-        size = Size(hw * 0.16f, hh * 0.14f)
+        brush = Brush.radialGradient(
+            colors = listOf(FurDeepAO.copy(alpha = 0.26f), Color.Transparent),
+            center = Offset(cx, cy + hh * 0.26f),
+            radius = hw * 0.32f
+        ),
+        topLeft = Offset(cx - hw * 0.30f, cy + hh * 0.08f),
+        size = Size(hw * 0.60f, hh * 0.42f)
     )
     drawOval(
-        color = CheekBlush.copy(alpha = 0.48f),
-        topLeft = Offset(cx + hw * 0.24f, cy + hh * 0.06f),
-        size = Size(hw * 0.16f, hh * 0.14f)
+        brush = Brush.radialGradient(
+            colors = listOf(FurLight, Color(0xFFB77B4F), FurShadow),
+            center = Offset(cx - hw * 0.06f, cy + hh * 0.12f),
+            radius = hw * 0.34f
+        ),
+        topLeft = Offset(cx - hw * 0.27f, cy - hh * 0.02f),
+        size = Size(hw * 0.54f, hh * 0.46f)
     )
 
-    // Nose (soft dark rounded triangle/oval)
+    // Soft 3D radial rosy cheeks
     drawOval(
-        color = SnoutDark,
-        topLeft = Offset(cx - hw * 0.12f, cy + hh * 0.03f),
-        size = Size(hw * 0.24f, hh * 0.16f)
+        brush = Brush.radialGradient(
+            colors = listOf(CheekBlush.copy(alpha = 0.60f), Color.Transparent),
+            center = Offset(cx - hw * 0.32f, cy + hh * 0.14f),
+            radius = hw * 0.12f
+        ),
+        topLeft = Offset(cx - hw * 0.44f, cy + hh * 0.03f),
+        size = Size(hw * 0.24f, hh * 0.22f)
+    )
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(CheekBlush.copy(alpha = 0.60f), Color.Transparent),
+            center = Offset(cx + hw * 0.32f, cy + hh * 0.14f),
+            radius = hw * 0.12f
+        ),
+        topLeft = Offset(cx + hw * 0.20f, cy + hh * 0.03f),
+        size = Size(hw * 0.24f, hh * 0.22f)
+    )
+
+    // 3D glossy nose button
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(SnoutLight, SnoutDark, FeatureDark),
+            center = Offset(cx - hw * 0.03f, cy + hh * 0.07f),
+            radius = hw * 0.16f
+        ),
+        topLeft = Offset(cx - hw * 0.125f, cy + hh * 0.025f),
+        size = Size(hw * 0.25f, hh * 0.165f)
+    )
+    // Specular shine on nose tip
+    drawOval(
+        color = Color.White.copy(alpha = 0.42f),
+        topLeft = Offset(cx - hw * 0.06f, cy + hh * 0.045f),
+        size = Size(hw * 0.09f, hh * 0.045f)
     )
     // Nostril dots
     drawCircle(
         color = FeatureDark,
-        radius = u * 0.009f,
+        radius = u * 0.0085f,
         center = Offset(cx - hw * 0.055f, cy + hh * 0.105f)
     )
     drawCircle(
         color = FeatureDark,
-        radius = u * 0.009f,
+        radius = u * 0.0085f,
         center = Offset(cx + hw * 0.055f, cy + hh * 0.105f)
     )
 
     // Friendly "w" smile beneath nose
-    val mouthY = cy + hh * 0.22f
+    val mouthY = cy + hh * 0.225f
     val smileDepth = if (bigSmile) hh * 0.13f else hh * 0.08f
     val mouthPath = Path().apply {
         moveTo(cx - hw * 0.10f, mouthY)
@@ -806,7 +916,7 @@ private fun DrawScope.drawCapybaraHead(
         style = Stroke(width = u * 0.013f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
 
-    // Eyes (either relaxed happy arcs, blinking, or bright sparkling eyes)
+    // 3D Glassy Eyes (relaxed arcs or twin-catchlight spheres)
     val leftEye = Offset(cx - hw * 0.25f, cy - hh * 0.08f)
     val rightEye = Offset(cx + hw * 0.25f, cy - hh * 0.08f)
     val isBlinking = blink > 0.45f
@@ -833,48 +943,52 @@ private fun DrawScope.drawCapybaraHead(
             style = Stroke(width = u * 0.016f, cap = StrokeCap.Round)
         )
     } else {
-        val eyeRadius = u * 0.023f * scale
-        drawCircle(color = FeatureDark, radius = eyeRadius, center = leftEye)
-        drawCircle(color = FeatureDark, radius = eyeRadius, center = rightEye)
-        // Bright white catchlights
-        drawCircle(
-            color = Color.White,
-            radius = eyeRadius * 0.36f,
-            center = Offset(leftEye.x - eyeRadius * 0.25f, leftEye.y - eyeRadius * 0.28f)
-        )
-        drawCircle(
-            color = Color.White,
-            radius = eyeRadius * 0.36f,
-            center = Offset(rightEye.x - eyeRadius * 0.25f, rightEye.y - eyeRadius * 0.28f)
-        )
+        val eyeRadius = u * 0.025f * scale
+        listOf(leftEye, rightEye).forEach { eye ->
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF4B2E1E), FeatureDark, Color(0xFF140B06)),
+                    center = Offset(eye.x - eyeRadius * 0.25f, eye.y - eyeRadius * 0.25f),
+                    radius = eyeRadius * 1.3f
+                ),
+                radius = eyeRadius,
+                center = eye
+            )
+            // Primary glossy catchlight
+            drawCircle(
+                color = Color.White,
+                radius = eyeRadius * 0.38f,
+                center = Offset(eye.x - eyeRadius * 0.26f, eye.y - eyeRadius * 0.28f)
+            )
+            // Secondary subtle bounce catchlight
+            drawCircle(
+                color = Color.White.copy(alpha = 0.65f),
+                radius = eyeRadius * 0.16f,
+                center = Offset(eye.x + eyeRadius * 0.26f, eye.y + eyeRadius * 0.24f)
+            )
+        }
     }
 
     // Optional smart round student glasses
     if (withGlasses) {
         val glassRadius = u * 0.056f * scale
-        drawCircle(
-            color = Color.White.copy(alpha = 0.22f),
-            radius = glassRadius,
-            center = leftEye
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.22f),
-            radius = glassRadius,
-            center = rightEye
-        )
-        drawCircle(
-            color = CMRPrimary,
-            radius = glassRadius,
-            center = leftEye,
-            style = Stroke(width = u * 0.015f)
-        )
-        drawCircle(
-            color = CMRPrimary,
-            radius = glassRadius,
-            center = rightEye,
-            style = Stroke(width = u * 0.015f)
-        )
-        // Bridge between glasses
+        listOf(leftEye, rightEye).forEach { eye ->
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f)),
+                    start = Offset(eye.x - glassRadius, eye.y - glassRadius),
+                    end = Offset(eye.x + glassRadius, eye.y + glassRadius)
+                ),
+                radius = glassRadius,
+                center = eye
+            )
+            drawCircle(
+                color = CMRPrimary,
+                radius = glassRadius,
+                center = eye,
+                style = Stroke(width = u * 0.015f)
+            )
+        }
         drawLine(
             color = CMRPrimary,
             start = Offset(leftEye.x + glassRadius, leftEye.y),
@@ -883,17 +997,41 @@ private fun DrawScope.drawCapybaraHead(
             cap = StrokeCap.Round
         )
     }
+
+    // Subtle luminous rim highlight along top of head
+    drawArc(
+        color = Color.White.copy(alpha = 0.30f),
+        startAngle = 215f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(cx - hw * 0.45f, cy - hh * 0.47f),
+        size = Size(hw * 0.90f, hh * 0.50f),
+        style = Stroke(width = u * 0.010f, cap = StrokeCap.Round)
+    )
 }
 
 private fun DrawScope.drawYuzuFruit(center: Offset, radius: Float) {
+    // Contact shadow on head under yuzu
+    drawOval(
+        color = FurDeepAO.copy(alpha = 0.28f),
+        topLeft = Offset(center.x - radius * 0.85f, center.y + radius * 0.65f),
+        size = Size(radius * 1.7f, radius * 0.42f)
+    )
+    // 3D spherical glossy yuzu fruit
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(YuzuHighlight, YuzuOrange),
-            center = Offset(center.x - radius * 0.25f, center.y - radius * 0.25f),
-            radius = radius * 1.2f
+            colors = listOf(YuzuHighlight, YuzuOrange, YuzuShadow),
+            center = Offset(center.x - radius * 0.30f, center.y - radius * 0.30f),
+            radius = radius * 1.35f
         ),
         radius = radius,
         center = center
+    )
+    // Specular glossy dot on yuzu
+    drawOval(
+        color = Color.White.copy(alpha = 0.55f),
+        topLeft = Offset(center.x - radius * 0.50f, center.y - radius * 0.52f),
+        size = Size(radius * 0.42f, radius * 0.24f)
     )
     // Cute green leaf on top
     val leafPath = Path().apply {
@@ -1006,6 +1144,14 @@ fun CapybaraWelcomeTransitionOverlay(
     }
 
     val safeName = userName.trim().ifBlank { "Teman" }
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val welcomeGradient = if (isDark) {
+        SoftDayPomodoroDarkGradient
+    } else {
+        Brush.linearGradient(listOf(Color(0xFFFFF4E6), Color(0xFFF3ECFF), Color(0xFFE7F5FF)))
+    }
+    val inkPrimary = if (isDark) Color.White else CMRObsidian
+    val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.68f)
 
     Box(
         modifier = modifier
@@ -1020,9 +1166,12 @@ fun CapybaraWelcomeTransitionOverlay(
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(30.dp),
                     color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (isDark) Color.White.copy(alpha = 0.16f) else Color.White
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
@@ -1031,100 +1180,112 @@ fun CapybaraWelcomeTransitionOverlay(
                             scaleY = cardScale.value
                             translationY = cardOffsetY.value
                         }
-                        .shadow(22.dp, RoundedCornerShape(28.dp))
+                        .shadow(20.dp, RoundedCornerShape(30.dp), spotColor = CMRPrimary.copy(alpha = 0.22f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ObsidianHeroGradient)
-                            .padding(horizontal = 22.dp, vertical = 22.dp)
+                            .background(welcomeGradient)
+                            .padding(horizontal = 24.dp, vertical = 26.dp)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            // Radiant 3D pedestal halo framing 3D Capi
+                            Box(
+                                modifier = Modifier.size(132.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                // Capi framed cleanly inside luminous mint-indigo obsidian badge
                                 Box(
                                     modifier = Modifier
-                                        .size(92.dp)
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(Color.White.copy(alpha = 0.08f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CapybaraMascot(
-                                        mood = CapybaraMood.HERO_WAVE,
-                                        size = 88.dp
-                                    )
-                                }
-
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = CMRLimeMint.copy(alpha = 0.16f)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(CMRLimeMint)
+                                        .size(126.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                colors = listOf(
+                                                    (if (isDark) CMRPrimary else SunnyYellowAccent).copy(alpha = 0.35f),
+                                                    Color.Transparent
+                                                )
                                             )
-                                            Text(
-                                                text = if (isGoogleAccount) tr("GOOGLE TERSINKRON", "GOOGLE SYNCED") else tr("RUANG RITME SIAP", "RHYTHM SPACE READY"),
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.9.sp,
-                                                color = CMRLimeMint
-                                            )
-                                        }
+                                        )
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.85f),
+                                    border = BorderStroke(2.dp, Color.White),
+                                    shadowElevation = 8.dp,
+                                    modifier = Modifier.size(112.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        CapybaraMascot(
+                                            mood = CapybaraMood.HERO_WAVE,
+                                            size = 104.dp
+                                        )
                                     }
+                                }
+                            }
 
-                                    Text(
-                                        text = "${tr("Halo", "Hi")}, $safeName!",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isDark) CMRLimeMint.copy(alpha = 0.18f) else CMRPrimary.copy(alpha = 0.12f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isDark) CMRLimeMint else CMRPrimary)
                                     )
-
                                     Text(
-                                        text = tr(
-                                            "Capi menyiapkan jadwal & ritme terbaikmu hari ini.",
-                                            "Capi is preparing your schedule & best rhythm today."
-                                        ),
-                                        fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.74f),
-                                        lineHeight = 17.sp
+                                        text = if (isGoogleAccount) tr("AKUN TERHUBUNG", "ACCOUNT SYNCED") else tr("SIAP MEMULAI", "READY TO GO"),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.9.sp,
+                                        color = if (isDark) CMRLimeMint else CMRPrimary
                                     )
                                 }
                             }
 
-                            // Sleek filling mint-lime readiness bar morphing into dashboard
+                            Text(
+                                text = "${tr("Halo", "Hi")}, $safeName!",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = inkPrimary,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Text(
+                                text = tr(
+                                    "Capi menyiapkan harimu agar tetap tenang dan teratur.",
+                                    "Capi is getting your day calm and organized."
+                                ),
+                                fontSize = 12.5.sp,
+                                color = inkMuted,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 18.sp
+                            )
+
+                            // Sleek filling pastel-indigo readiness bar
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
+                                    .fillMaxWidth(0.75f)
+                                    .height(6.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .background(if (isDark) Color.White.copy(alpha = 0.14f) else Color.White)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(readyBarProgress.value.coerceIn(0.05f, 1f))
+                                        .fillMaxWidth(readyBarProgress.value.coerceIn(0.06f, 1f))
                                         .fillMaxHeight()
                                         .clip(CircleShape)
                                         .background(
-                                            Brush.horizontalGradient(listOf(CMRLimeMint, Color(0xFF34D399), Color(0xFF60A5FA)))
+                                            Brush.horizontalGradient(listOf(CMRPrimary, CMRPrimaryPurple, SunnyYellowAccent))
                                         )
                                 )
                             }

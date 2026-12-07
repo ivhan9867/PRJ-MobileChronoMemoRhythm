@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -35,9 +36,9 @@ import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.i18n.tr
-import com.example.ui.theme.CMRLimeMint
+import com.example.ui.theme.CMRObsidian
 import com.example.ui.theme.CMRPrimary
-import com.example.ui.theme.ObsidianHeroGradient
+import com.example.ui.theme.DarkBg
 import com.example.ui.theme.PrimaryGradient
 import com.example.viewmodel.CMRViewModel
 
@@ -134,12 +135,26 @@ fun MoreScreen(
             }
         }
 
-        // Featured Capi AI Assistant Banner in Menu Pilihan
+        // Featured Capi AI Assistant Banner in Menu Pilihan (Bright Pastel Hero)
         item {
+            val isDark = MaterialTheme.colorScheme.background == DarkBg
+            val bannerBrush = if (isDark) {
+                Brush.linearGradient(listOf(Color(0xFF212952), Color(0xFF2F2359)))
+            } else {
+                Brush.linearGradient(listOf(Color(0xFFEDF0FF), Color(0xFFFFF2E8), Color(0xFFF3ECFF)))
+            }
+            val titleInk = if (isDark) Color.White else CMRObsidian
+            val subInk = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.65f)
+
             Surface(
                 onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
                 shape = RoundedCornerShape(24.dp),
                 color = Color.Transparent,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.90f)
+                ),
+                shadowElevation = if (isDark) 4.dp else 6.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("more_capi_ai_card")
@@ -147,7 +162,7 @@ fun MoreScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianHeroGradient)
+                        .background(bannerBrush)
                         .padding(18.dp)
                 ) {
                     Row(
@@ -156,54 +171,37 @@ fun MoreScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White.copy(alpha = 0.10f)),
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.85f)),
                             contentAlignment = Alignment.Center
                         ) {
                             CapybaraMascot(
                                 mood = CapybaraMood.HERO_WAVE,
-                                size = 50.dp
+                                size = 52.dp
                             )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = tr("Capi AI · Asisten Ritme", "Capi AI · Rhythm Assistant"),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = Color.White
-                                )
-                                Surface(
-                                    shape = CircleShape,
-                                    color = CMRLimeMint.copy(alpha = 0.2f)
-                                ) {
-                                    Text(
-                                        text = "Gemini",
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = CMRLimeMint,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = tr("Capi AI", "Capi AI"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.5.sp,
+                                color = titleInk
+                            )
                             Text(
                                 text = tr(
-                                    "Minta Capi susun jadwal belajar, rapikan bentrok, & jaga waktu sholatmu.",
-                                    "Ask Capi to plan study blocks, fix conflicts & respect prayer times."
+                                    "Atur jadwal belajar, rapikan bentrok, dan sesuaikan waktu ibadah.",
+                                    "Plan study blocks, resolve overlaps, and align with prayer times."
                                 ),
                                 fontSize = 11.5.sp,
-                                color = Color.White.copy(alpha = 0.74f),
+                                color = subInk,
                                 lineHeight = 16.sp
                             )
                         }
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
-                            tint = CMRLimeMint
+                            tint = if (isDark) Color.White else CMRPrimary
                         )
                     }
                 }
@@ -231,6 +229,20 @@ fun MoreScreen(
             MenuGroupCard(
                 title = tr("RITME & PEMULIHAN", "RHYTHM & RECOVERY"),
                 items = listOf(
+                    MenuItemData(
+                        tr("Air Minum", "Drink"),
+                        "${state.waterMlToday} / ${state.waterGoalMl} ml · ${tr("target & tren 7 hari", "goal & 7-day trends")}",
+                        Icons.Default.WaterDrop
+                    ) {
+                        viewModel.navigateToSub(SubRoute.Hidrasi)
+                    },
+                    MenuItemData(
+                        tr("Jadwal Ibadah", "Prayer Times"),
+                        "${state.prayerCity} · ${tr("otomatis sesuai lokasi", "synced to your location")}",
+                        Icons.Default.Mosque
+                    ) {
+                        viewModel.navigateToSub(SubRoute.Ibadah)
+                    },
                     MenuItemData(
                         tr("Musik Fokus", "Focus Music"),
                         if (state.music.isStarted && track != null) track.title

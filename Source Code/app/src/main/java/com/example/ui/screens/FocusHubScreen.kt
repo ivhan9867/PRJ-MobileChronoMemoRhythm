@@ -577,10 +577,18 @@ private fun IntegratedPomodoroSegment(
                 ?: state.studySchedule.subject
             val waterToday = if (state.waterDate == today) state.waterGlassesToday else 0
             val waterGoal = state.waterGoalGlasses.coerceIn(4, 16)
-            val nextPrayerLabel = remember(state.prayerReminderEnabled, state.prayerCity, state.timezone, lang) {
+            val nextPrayerLabel = remember(
+                state.prayerReminderEnabled,
+                state.prayerCity,
+                state.prayerLatitude,
+                state.prayerLongitude,
+                state.prayerUtcOffset,
+                state.timezone,
+                lang
+            ) {
                 if (!state.prayerReminderEnabled) null
                 else {
-                    val sched = PrayerTimesCalculator.calculate(state.prayerCity, java.util.Date(), state.timezone)
+                    val sched = PrayerTimesCalculator.calculateForState(state, java.util.Date())
                     val np = PrayerTimesCalculator.getNextPrayer(sched)
                     "${CMRLang.prayerName(np.name, lang)} ${np.timeHHmm}"
                 }

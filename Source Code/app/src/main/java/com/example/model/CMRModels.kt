@@ -22,7 +22,9 @@ enum class SubRoute(val title: String) {
     JamTidur("Jam Tidur"),
     JamBelajar("Jam Belajar"),
     AsistenAI("Capi AI"),
-    Profil("Profil & Pengaturan")
+    Profil("Profil & Pengaturan"),
+    Hidrasi("Hidrasi"),
+    Ibadah("Jadwal Ibadah")
 }
 
 sealed class ScreenDestination {
@@ -230,6 +232,12 @@ data class SleepLogRecord(
 )
 
 @Immutable
+data class WaterLogRecord(
+    val date: String,
+    val totalMl: Int
+)
+
+@Immutable
 data class MusicPlayerState(
     val trackIndex: Int = 0,
     val isPlaying: Boolean = false,
@@ -298,7 +306,15 @@ data class CMRState(
     val waterGlassesToday: Int = 0,
     val waterGoalGlasses: Int = 8,
     val waterDate: String = "",
+    val waterMlToday: Int = 0,
+    val waterGoalMl: Int = 2000,
+    val waterLogs: List<WaterLogRecord> = emptyList(),
     val prayerReminderEnabled: Boolean = true,
     val prayerCity: String = "Jakarta",
-    val language: String = "id" // "id" = Bahasa Indonesia, "en" = English
+    val prayerLatitude: Double? = null,
+    val prayerLongitude: Double? = null,
+    val prayerUtcOffset: Double? = null,
+    val prayerAutoLocation: Boolean = true,
+    val language: String = "id", // "id" = Bahasa Indonesia, "en" = English
+    val languageManuallySet: Boolean = false
 )

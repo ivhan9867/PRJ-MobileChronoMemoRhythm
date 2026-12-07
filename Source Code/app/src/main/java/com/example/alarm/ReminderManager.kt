@@ -164,7 +164,7 @@ object ReminderScheduler {
         val leadLabel = if (minutesBefore == 0) "Sekarang (${task.time})" else "$minutesBefore menit lagi (${task.time})"
         val msg = buildString {
             append("Tugas: ${task.title} · $leadLabel")
-            if (task.description.isNotBlank()) append(" — ${task.description}")
+            if (task.description.isNotBlank()) append(" · ${task.description}")
         }
 
         scheduleAlarm(
@@ -189,7 +189,7 @@ object ReminderScheduler {
         val leadLabel = if (minutesBefore == 0) "Sekarang (${assignment.dueTime})" else "$minutesBefore menit lagi (${assignment.dueTime})"
         val msg = buildString {
             append("Tugas Kelas: ${assignment.title} · $leadLabel")
-            if (assignment.description.isNotBlank()) append(" — ${assignment.description}")
+            if (assignment.description.isNotBlank()) append(" · ${assignment.description}")
         }
 
         scheduleAlarm(
@@ -237,7 +237,7 @@ object ReminderScheduler {
 
         val titleText = note.title.ifBlank { "Catatan" }
         val snippet = note.body.trim().replace("\n", " ").take(100)
-        val msg = if (snippet.isNotBlank()) "$titleText ($noteTime) — $snippet" else "$titleText ($noteTime)"
+        val msg = if (snippet.isNotBlank()) "$titleText ($noteTime) · $snippet" else "$titleText ($noteTime)"
 
         scheduleAlarm(
             context = context,

@@ -57,6 +57,8 @@ object CMRLang {
             SubRoute.JamBelajar -> "Study Focus"
             SubRoute.AsistenAI -> "Capi AI"
             SubRoute.Profil -> "Profile & Settings"
+            SubRoute.Hidrasi -> "Drink"
+            SubRoute.Ibadah -> "Prayer Times"
         }
     } else {
         route.title

@@ -98,12 +98,55 @@ object PrayerTimesCalculator {
         fallbackTimezone: String = "WIB"
     ): DailyPrayerSchedule {
         val city = resolveCity(cityName, fallbackTimezone)
+        return calculateForCoordinates(
+            cityName = city.name,
+            latitude = city.latitude,
+            longitude = city.longitude,
+            utcOffsetHours = city.utcOffsetHours,
+            timezoneLabel = city.timezoneLabel,
+            date = date
+        )
+    }
+
+    fun calculateForState(
+        state: com.example.model.CMRState,
+        date: Date = Date()
+    ): DailyPrayerSchedule {
+        val lat = state.prayerLatitude
+        val lon = state.prayerLongitude
+        if (lat != null && lon != null) {
+            val utc = state.prayerUtcOffset ?: LocationHelper.currentUtcOffsetHours()
+            val tzLabel = LocationHelper.currentTimezoneLabel(utc)
+            return calculateForCoordinates(
+                cityName = state.prayerCity.ifBlank { "Jakarta" },
+                latitude = lat,
+                longitude = lon,
+                utcOffsetHours = utc,
+                timezoneLabel = tzLabel,
+                date = date
+            )
+        }
+        return calculate(
+            cityName = state.prayerCity,
+            date = date,
+            fallbackTimezone = state.timezone
+        )
+    }
+
+    fun calculateForCoordinates(
+        cityName: String,
+        latitude: Double,
+        longitude: Double,
+        utcOffsetHours: Double,
+        timezoneLabel: String,
+        date: Date = Date()
+    ): DailyPrayerSchedule {
         val cal = Calendar.getInstance().apply { time = date }
         val year = cal.get(Calendar.YEAR)
         val month = cal.get(Calendar.MONTH) + 1
         val day = cal.get(Calendar.DAY_OF_MONTH)
 
-        val jd = julianDate(year, month, day) - city.longitude / (15.0 * 24.0)
+        val jd = julianDate(year, month, day) - longitude / (15.0 * 24.0)
         val d = jd - 2451545.0
 
         val g = fixAngle(357.529 + 0.98560028 * d)
@@ -115,19 +158,19 @@ object PrayerTimesCalculator {
         val decl = asinD(sinD(e) * sinD(l))
         val eqT = q / 15.0 - fixHour(ra)
 
-        val midDay = fixHour(12.0 - eqT) + city.utcOffsetHours - city.longitude / 15.0
+        val midDay = fixHour(12.0 - eqT) + utcOffsetHours - longitude / 15.0
 
-        val subuhHours = midDay - hourAngleForDepression(20.0, city.latitude, decl)
+        val subuhHours = midDay - hourAngleForDepression(20.0, latitude, decl)
         val dzuhurHours = midDay
-        val asrAltitude = atanD(1.0 / (1.0 + tanD(abs(city.latitude - decl))))
-        val asharHours = midDay + hourAngleForAltitude(asrAltitude, city.latitude, decl)
-        val maghribHours = midDay + hourAngleForDepression(0.833, city.latitude, decl)
-        val isyaHours = midDay + hourAngleForDepression(18.0, city.latitude, decl)
+        val asrAltitude = atanD(1.0 / (1.0 + tanD(abs(latitude - decl))))
+        val asharHours = midDay + hourAngleForAltitude(asrAltitude, latitude, decl)
+        val maghribHours = midDay + hourAngleForDepression(0.833, latitude, decl)
+        val isyaHours = midDay + hourAngleForDepression(18.0, latitude, decl)
 
         // Apply Kemenag RI ihtiyat safety margins (+2m, Dzuhur +3m)
         return DailyPrayerSchedule(
-            cityName = city.name,
-            timezoneLabel = city.timezoneLabel,
+            cityName = cityName,
+            timezoneLabel = timezoneLabel,
             subuh = toSlot("Subuh", subuhHours, ihtiyatMinutes = 2),
             dzuhur = toSlot("Dzuhur", dzuhurHours, ihtiyatMinutes = 3),
             ashar = toSlot("Ashar", asharHours, ihtiyatMinutes = 2),

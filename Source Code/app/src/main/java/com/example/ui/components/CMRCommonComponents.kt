@@ -130,7 +130,7 @@ fun CMRTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Crisp circular white notification button (Ref 1 + Ref 2 style — uncluttered header)
+            // Crisp circular white notification button (uncluttered header)
             Box {
                 Surface(
                     onClick = onNotificationClick,

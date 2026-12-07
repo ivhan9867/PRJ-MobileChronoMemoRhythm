@@ -522,9 +522,24 @@ class CMRRepository(private val context: Context) {
             val waterGlassesToday = root.optInt("waterGlassesToday", 0).coerceAtLeast(0)
             val waterGoalGlasses = root.optInt("waterGoalGlasses", 8).coerceIn(4, 16)
             val waterDate = root.optString("waterDate", "")
+            val waterMlToday = root.optInt("waterMlToday", waterGlassesToday * 250).coerceAtLeast(0)
+            val waterGoalMl = root.optInt("waterGoalMl", waterGoalGlasses * 250).coerceIn(1000, 5000)
+            val waterLogsArr = root.optJSONArray("waterLogs")
+            val waterLogs = if (waterLogsArr != null) {
+                (0 until waterLogsArr.length()).mapNotNull { idx ->
+                    val wObj = waterLogsArr.optJSONObject(idx) ?: return@mapNotNull null
+                    val d = wObj.optString("date", "")
+                    if (d.isBlank()) null else WaterLogRecord(d, wObj.optInt("totalMl", 0).coerceAtLeast(0))
+                }
+            } else emptyList()
             val prayerReminderEnabled = root.optBoolean("prayerReminderEnabled", true)
             val prayerCity = root.optString("prayerCity", "Jakarta").ifBlank { "Jakarta" }
+            val prayerLatitude = if (root.has("prayerLatitude") && !root.isNull("prayerLatitude")) root.optDouble("prayerLatitude") else null
+            val prayerLongitude = if (root.has("prayerLongitude") && !root.isNull("prayerLongitude")) root.optDouble("prayerLongitude") else null
+            val prayerUtcOffset = if (root.has("prayerUtcOffset") && !root.isNull("prayerUtcOffset")) root.optDouble("prayerUtcOffset") else null
+            val prayerAutoLocation = root.optBoolean("prayerAutoLocation", true)
             val language = root.optString("language", "id").let { if (it == "en") "en" else "id" }
+            val languageManuallySet = root.optBoolean("languageManuallySet", false)
 
             val dismissedKeysArray = root.optJSONArray("dismissedReminderKeys")
             val dismissedReminderKeys = if (dismissedKeysArray != null) {
@@ -590,9 +605,17 @@ class CMRRepository(private val context: Context) {
                 waterGlassesToday = waterGlassesToday,
                 waterGoalGlasses = waterGoalGlasses,
                 waterDate = waterDate,
+                waterMlToday = waterMlToday,
+                waterGoalMl = waterGoalMl,
+                waterLogs = waterLogs,
                 prayerReminderEnabled = prayerReminderEnabled,
                 prayerCity = prayerCity,
-                language = language
+                prayerLatitude = prayerLatitude,
+                prayerLongitude = prayerLongitude,
+                prayerUtcOffset = prayerUtcOffset,
+                prayerAutoLocation = prayerAutoLocation,
+                language = language,
+                languageManuallySet = languageManuallySet
             )
         } catch (_: Exception) {
             CMRDefaults.createInitialState()
@@ -891,9 +914,24 @@ class CMRRepository(private val context: Context) {
             root.put("waterGlassesToday", state.waterGlassesToday)
             root.put("waterGoalGlasses", state.waterGoalGlasses)
             root.put("waterDate", state.waterDate)
+            root.put("waterMlToday", state.waterMlToday)
+            root.put("waterGoalMl", state.waterGoalMl)
+            val waterLogsArray = JSONArray()
+            state.waterLogs.takeLast(30).forEach { w ->
+                val wObj = JSONObject()
+                wObj.put("date", w.date)
+                wObj.put("totalMl", w.totalMl)
+                waterLogsArray.put(wObj)
+            }
+            root.put("waterLogs", waterLogsArray)
             root.put("prayerReminderEnabled", state.prayerReminderEnabled)
             root.put("prayerCity", state.prayerCity)
+            if (state.prayerLatitude != null) root.put("prayerLatitude", state.prayerLatitude)
+            if (state.prayerLongitude != null) root.put("prayerLongitude", state.prayerLongitude)
+            if (state.prayerUtcOffset != null) root.put("prayerUtcOffset", state.prayerUtcOffset)
+            root.put("prayerAutoLocation", state.prayerAutoLocation)
             root.put("language", state.language)
+            root.put("languageManuallySet", state.languageManuallySet)
 
             val dismissedKeysArray = JSONArray()
             state.dismissedReminderKeys.takeLast(250).forEach { dismissedKeysArray.put(it) }

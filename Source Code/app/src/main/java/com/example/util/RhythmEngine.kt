@@ -253,13 +253,13 @@ object RhythmEngine {
             !hasActivityData ->
                 "Tambahkan agenda atau mulai satu sesi fokus untuk memetakan ritme harianmu."
             effectiveMood == "Lelah" && activeHighPriority > 0 ->
-                "Energi sedang rendah dengan $activeHighPriority tugas prioritas tinggi — gunakan sesi pendek 15 menit."
+                "Energi sedang rendah dengan $activeHighPriority tugas prioritas tinggi. Coba sesi pendek 15 menit."
             sleepMins < 360 ->
-                "Target tidur kurang dari 6 jam. Pertimbangkan tidur lebih awal malam ini."
+                "Target tidur kurang dari 6 jam. Coba tidur lebih awal malam ini."
             todayFocusMinutes >= dailyGoal ->
                 "Target fokus harian ${dailyGoal} menit sudah tercapai. Jaga waktu istirahatmu."
             totalRelevantTasks > 0 && completedRelevantTasks < totalRelevantTasks ->
-                "${totalRelevantTasks - completedRelevantTasks} tugas tenggat hari ini menunggu — mulai dari yang terpenting."
+                "${totalRelevantTasks - completedRelevantTasks} tugas tenggat hari ini menunggu. Mulai dari yang terpenting."
             else ->
                 "Ritme jadwal, fokus, dan istirahatmu berada di jalur yang sehat."
         }
@@ -310,7 +310,7 @@ object RhythmEngine {
         userName: String,
         dailyGoalMinutes: Int
     ): String = buildString {
-        appendLine("Ringkasan Ritme Mingguan ChronoMemo — $userName")
+        appendLine("Ringkasan Ritme Mingguan ChronoMemo ($userName)")
         appendLine("Skor Ritme Hari Ini: ${snapshot.overallScore}/100 (${snapshot.statusLabel})")
         appendLine("- Keteraturan Tidur: ${snapshot.sleepScore}%")
         appendLine("- Fokus Harian: ${snapshot.focusScore}% (${snapshot.todayFocusMinutes}/${dailyGoalMinutes} mnt)")

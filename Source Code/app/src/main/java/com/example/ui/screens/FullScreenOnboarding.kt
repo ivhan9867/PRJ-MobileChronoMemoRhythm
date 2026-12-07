@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.auth.AuthManager
-import com.example.ui.components.CMRAppLogo
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.i18n.LocalAppLanguage
@@ -103,24 +102,24 @@ fun FullScreenOnboarding(
             listOf(
                 WaveOnboardingSlide(
                     badge = "Daily Rhythm",
-                    title = "Stay Balanced Without Stress",
-                    subtitle = "Unite classes, healthy sleep, hydration, and daily energy with Capi the chill capybara.",
+                    title = "Stay Balanced, Zero Stress",
+                    subtitle = "Classes, sleep, hydration, and daily prayer times in one calm rhythm with Capi.",
                     mood = CapybaraMood.CHILL_FLOAT,
                     accentColor = CMRPrimary,
-                    chips = listOf("Rhythm Score 0–100", "Hydration & Prayer")
+                    chips = listOf("Rhythm Score", "Drink & Prayer")
                 ),
                 WaveOnboardingSlide(
                     badge = "Calendar & Circles",
-                    title = "Unified Schedule & Classes",
-                    subtitle = "Track personal tasks, real-time class circles, and smart schedule conflict resolution.",
+                    title = "Classes & Tasks in Sync",
+                    subtitle = "Keep personal tasks, class circles, and conflict alerts organized without clutter.",
                     mood = CapybaraMood.ORGANIZER,
                     accentColor = CMRTeal,
-                    chips = listOf("Conflict Detector", "Class Circles")
+                    chips = listOf("Smart Agenda", "Class Circles")
                 ),
                 WaveOnboardingSlide(
                     badge = "Focus & Music",
-                    title = "Calm Focus, Goals Achieved",
-                    subtitle = "Start calming Pomodoro sessions accompanied by Capi and your local study soundtrack.",
+                    title = "Calm Focus, Real Progress",
+                    subtitle = "Run gentle Pomodoro blocks with Capi and your own study soundtrack.",
                     mood = CapybaraMood.FOCUS_MUSIC,
                     accentColor = CMRPrimaryPurple,
                     chips = listOf("Soft Pomodoro", "Local Music")
@@ -130,24 +129,24 @@ fun FullScreenOnboarding(
             listOf(
                 WaveOnboardingSlide(
                     badge = "Ritme Harian",
-                    title = "Atur Ritme Tanpa Stres",
-                    subtitle = "Satukan jadwal kuliah, target tidur sehat, hidrasi, dan energi harianmu bersama Capi si kapibara santai.",
+                    title = "Atur Hari Tanpa Stres",
+                    subtitle = "Kuliah, tidur, minum air, dan jadwal ibadah dalam satu ritme tenang bareng Capi.",
                     mood = CapybaraMood.CHILL_FLOAT,
                     accentColor = CMRPrimary,
-                    chips = listOf("Skor Ritme 0–100", "Hidrasi & Sholat")
+                    chips = listOf("Skor Ritme", "Air & Ibadah")
                 ),
                 WaveOnboardingSlide(
                     badge = "Agenda & Kelas",
-                    title = "Jadwal & Circle Kelas Terpadu",
-                    subtitle = "Pantau tugas pribadi, kolaborasi circle kelas real-time, dan deteksi bentrok jadwal otomatis.",
+                    title = "Jadwal & Kelas Serba Rapi",
+                    subtitle = "Kelola tugas, circle kelas bareng teman, dan deteksi jam bentrok otomatis.",
                     mood = CapybaraMood.ORGANIZER,
                     accentColor = CMRTeal,
-                    chips = listOf("Deteksi Bentrok", "Circle Kelas")
+                    chips = listOf("Agenda Pintar", "Circle Kelas")
                 ),
                 WaveOnboardingSlide(
                     badge = "Fokus & Musik",
-                    title = "Fokus Mengalir, Target Tuntas",
-                    subtitle = "Nyalakan sesi Pomodoro tenang ditemani Capi dan playlist musik lokal perangkatmu.",
+                    title = "Fokus Tenang, Target Tuntas",
+                    subtitle = "Mulai sesi Pomodoro santai ditemani Capi dan musik lokal favoritmu.",
                     mood = CapybaraMood.FOCUS_MUSIC,
                     accentColor = CMRPrimaryPurple,
                     chips = listOf("Pomodoro Tenang", "Musik Lokal")
@@ -346,72 +345,32 @@ fun FullScreenOnboarding(
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
-                // Clean Minimal Header Pill
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CMRAppLogo(size = 24.dp, shape = CircleShape, elevation = 0.dp)
-                            Text(
-                                text = "ChronoMemo",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
+                // Clean uncluttered top area (only shows Close button when reopened from Settings)
+                if (canDismiss) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Crisp ID | EN language toggle right on Onboarding!
                         Surface(
-                            onClick = { viewModel.setLanguage(if (isEn) "id" else "en") },
-                            shape = CircleShape,
+                            onClick = onDismissReopened,
+                            shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                            modifier = Modifier.testTag("onboarding_lang_toggle")
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                         ) {
                             Text(
-                                text = if (isEn) "EN · ID" else "ID · EN",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = tr("Tutup", "Close"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
-                        if (canDismiss) {
-                            Surface(
-                                onClick = onDismissReopened,
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                            ) {
-                                Text(
-                                    text = tr("Tutup", "Close"),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
                     }
+                } else {
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
                 // Seamless Horizontal Pager with Smooth Page-Offset Parallax
@@ -575,7 +534,7 @@ fun FullScreenOnboarding(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
-                                            text = "Masuk dengan Akun Google",
+                                            text = tr("Masuk dengan Akun Google", "Sign In with Google"),
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp
                                         )
@@ -601,7 +560,7 @@ fun FullScreenOnboarding(
                                         contentColor = MaterialTheme.colorScheme.onSurface
                                     )
                                 ) {
-                                    Text("Mulai Tanpa Akun", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                    Text(tr("Mulai Tanpa Akun", "Continue Without Account"), fontWeight = FontWeight.Medium, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -628,16 +587,55 @@ private fun EditorialWaveSlideBody(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Upper visual stage framing Capi cleanly over the continuous wave ribbon
+        // Upper 3D studio stage framing 3D Capi cleanly over the continuous wave ribbon
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.57f),
             contentAlignment = Alignment.Center
         ) {
+            // Soft 3D halo ring & glass pedestal spotlight behind 3D Capi
+            Canvas(
+                modifier = Modifier
+                    .size(236.dp)
+                    .graphicsLayer {
+                        val s = 1f - absOffset * 0.10f
+                        scaleX = s
+                        scaleY = s
+                        alpha = (1f - absOffset * 0.45f).coerceIn(0.15f, 1f)
+                    }
+            ) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.34f),
+                            Color.White.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        center = c,
+                        radius = size.minDimension * 0.50f
+                    ),
+                    radius = size.minDimension * 0.50f,
+                    center = c
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.24f),
+                    radius = size.minDimension * 0.39f,
+                    center = c,
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.14f),
+                    radius = size.minDimension * 0.46f,
+                    center = c,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+
             CapybaraMascot(
                 mood = slide.mood,
-                size = 216.dp,
+                size = 224.dp,
                 modifier = Modifier.graphicsLayer {
                     val s = 1f - absOffset * 0.14f
                     scaleX = s
@@ -803,7 +801,7 @@ private fun HeroPortalFinalSlideBody(
                 verticalArrangement = Arrangement.Bottom
             ) {
                 Text("09:00", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
-                Text("Kuliah", fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
+                Text(tr("Kuliah", "Class"), fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
             }
         }
 
@@ -825,12 +823,12 @@ private fun HeroPortalFinalSlideBody(
                 modifier = Modifier.padding(10.dp),
                 verticalArrangement = Arrangement.Bottom
             ) {
-                Text("Fokus", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
-                Text("25 mnt", fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
+                Text(tr("Fokus", "Focus"), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
+                Text(tr("25 mnt", "25 min"), fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
             }
         }
 
-        // Centered Layered Tilted Hero Composition
+        // Centered Layered Tilted Hero Composition with 3D Spotlight
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -844,7 +842,7 @@ private fun HeroPortalFinalSlideBody(
                 },
             contentAlignment = Alignment.TopCenter
         ) {
-            // Back Tall Tilted Gradient Card
+            // Back Tall Tilted Gradient Card with 3D spotlight halo
             Surface(
                 shape = RoundedCornerShape(30.dp),
                 color = Color.Transparent,
@@ -856,7 +854,7 @@ private fun HeroPortalFinalSlideBody(
                         rotationZ = -3.8f
                         translationY = cardFloat * 0.6f
                     }
-                    .shadow(14.dp, RoundedCornerShape(30.dp))
+                    .shadow(16.dp, RoundedCornerShape(30.dp))
             ) {
                 Box(
                     modifier = Modifier
@@ -864,22 +862,38 @@ private fun HeroPortalFinalSlideBody(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color(0xFF5B6DF6),
+                                    Color(0xFF6376FF),
                                     CMRPrimary,
                                     CMRPrimaryPurple
                                 )
                             )
                         )
-                )
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.34f),
+                                    Color.White.copy(alpha = 0.06f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.5f, size.height * 0.36f),
+                                radius = size.width * 0.52f
+                            ),
+                            radius = size.width * 0.52f,
+                            center = Offset(size.width * 0.5f, size.height * 0.36f)
+                        )
+                    }
+                }
             }
 
-            // Hero Capybara popping cheerfully out over the tilted card!
+            // 3D Hero Capybara popping cheerfully out over the tilted card!
             CapybaraMascot(
                 mood = CapybaraMood.HERO_WAVE,
-                size = 198.dp,
+                size = 210.dp,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-4).dp)
+                    .offset(y = (-8).dp)
             )
 
             // Foreground Deep-Indigo Glass Card ("Masuk ke ChronoMemo" + Glowing Ring)
@@ -901,43 +915,19 @@ private fun HeroPortalFinalSlideBody(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color(0xFF1E2A8A).copy(alpha = 0.95f),
+                                    Color(0xFF2837A8).copy(alpha = 0.94f),
                                     CMRPrimary.copy(alpha = 0.96f),
-                                    Color(0xFF6D28D9).copy(alpha = 0.96f)
+                                    Color(0xFF7C3AED).copy(alpha = 0.95f)
                                 )
                             )
                         )
-                        .padding(horizontal = 22.dp, vertical = 18.dp)
+                        .padding(horizontal = 22.dp, vertical = 20.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color.White.copy(alpha = 0.16f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFDE68A),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = tr("Ditenagai Capi AI · Gemini", "Powered by Capi AI · Gemini"),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = tr("Masuk ke", "Dive Into"),
@@ -957,11 +947,11 @@ private fun HeroPortalFinalSlideBody(
 
                         Text(
                             text = tr(
-                                "Sinkronkan agenda, circle kelas, ibadah, dan ritme belajar lintas perangkat bersama Capi AI.",
-                                "Sync your schedule, class circles, wellness, and study rhythm across devices with Capi AI."
+                                "Simpan jadwal kuliah, target minum, waktu ibadah, dan ritme belajarmu di satu tempat.",
+                                "Keep classes, hydration, prayer times, and study sessions synced in one place."
                             ),
-                            fontSize = 11.5.sp,
-                            color = Color.White.copy(alpha = 0.86f),
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.88f),
                             textAlign = TextAlign.Center,
                             lineHeight = 17.sp
                         )

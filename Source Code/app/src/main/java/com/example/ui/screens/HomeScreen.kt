@@ -1,12 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,8 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -38,13 +40,13 @@ import com.example.ui.i18n.CMRLang
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.tr
 import com.example.ui.theme.*
-import com.example.util.DailyPrayerSchedule
-import com.example.util.NextPrayerInfo
 import com.example.util.PrayerTimesCalculator
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.delay
 import java.util.*
+import kotlin.math.PI
+import kotlin.math.sin
 
 private data class HomeUnifiedTask(
     val id: Long,
@@ -196,48 +198,37 @@ fun HomeScreen(
     val latestSleepQuality = state.sleepLogs.lastOrNull()?.quality
     val waterToday = if (state.waterDate == today) state.waterGlassesToday else 0
     val waterGoal = state.waterGoalGlasses.coerceIn(4, 16)
+    val waterMlToday = if (state.waterDate == today) state.waterMlToday else 0
+    val waterGoalMl = state.waterGoalMl.coerceIn(500, 6000)
 
-    val prayerSchedule = remember(state.prayerCity, state.timezone, today) {
-        PrayerTimesCalculator.calculate(
-            cityName = state.prayerCity,
-            date = nowCal.time,
-            fallbackTimezone = state.timezone
-        )
+    val prayerSchedule = remember(
+        state.prayerCity,
+        state.prayerLatitude,
+        state.prayerLongitude,
+        state.prayerUtcOffset,
+        state.timezone,
+        today
+    ) {
+        PrayerTimesCalculator.calculateForState(state, nowCal.time)
     }
     val nextPrayer = remember(prayerSchedule, nowMillis) {
         PrayerTimesCalculator.getNextPrayer(prayerSchedule, nowCal.time)
     }
-    var showPrayerScheduleDialog by remember { mutableStateOf(false) }
     var previewImageUri by remember { mutableStateOf<String?>(null) }
-
-    if (showPrayerScheduleDialog) {
-        PrayerScheduleDialog(
-            schedule = prayerSchedule,
-            nextPrayer = nextPrayer,
-            onSelectCity = { city -> viewModel.setPrayerCity(city) },
-            onAskCapiPlan = {
-                showPrayerScheduleDialog = false
-                viewModel.openAgentWithPrompt(
-                    "Susun jadwal belajar hari ini yang rapi tanpa bentrok dengan waktu sholat (${prayerSchedule.toPromptSummary()})."
-                )
-            },
-            onDismiss = { showPrayerScheduleDialog = false }
-        )
-    }
 
     previewImageUri?.let { uri ->
         FullScreenPhotoPreviewDialog(
             imageUri = uri,
-            title = "Pratinjau Foto",
+            title = tr("Pratinjau Foto", "Photo Preview"),
             onDismiss = { previewImageUri = null },
             onError = { viewModel.showToast(it) }
         )
     }
 
-    // Living Capi Companion dynamic mood & reactive student coaching message
+    // Living Capi Companion dynamic mood & short natural message
     val (capiMood, capiTitle, capiMessage) = remember(
-        waterToday,
-        waterGoal,
+        waterMlToday,
+        waterGoalMl,
         hour,
         effectiveMood,
         rhythm.overallScore,
@@ -249,33 +240,33 @@ fun HomeScreen(
         when {
             rhythm.todayConflicts.isNotEmpty() -> Triple(
                 CapybaraMood.ORGANIZER,
-                if (isEn) "Schedule conflict detected!" else "Ada bentrok jadwal nih!",
-                if (isEn) "Tap here so Capi AI can move your events cleanly." else "Ketuk di sini biar Capi AI bantu geser jadwalmu dengan rapi."
+                if (isEn) "Schedule overlap found" else "Ada jadwal yang bentrok",
+                if (isEn) "Tap so Capi can shift your slots cleanly." else "Ketuk agar Capi bantu geser jamnya."
             )
-            waterToday < (waterGoal / 2).coerceAtLeast(2) && hour >= 12 -> Triple(
+            waterMlToday < (waterGoalMl / 2) && hour >= 12 -> Triple(
                 CapybaraMood.CHILL_FLOAT,
-                if (isEn) "Capi says stay hydrated!" else "Capi ingetin minum air!",
-                if (isEn) "Only $waterToday/$waterGoal cups today. Grab a glass to stay sharp." else "Baru $waterToday/$waterGoal gelas hari ini. Yuk minum segelas biar tetap fokus."
+                if (isEn) "Time for water!" else "Waktunya minum air!",
+                if (isEn) "$waterMlToday / $waterGoalMl ml logged today." else "Baru $waterMlToday / $waterGoalMl ml hari ini."
             )
             effectiveMood == "Lelah" -> Triple(
                 CapybaraMood.CHILL_FLOAT,
-                if (isEn) "Take it gentle today" else "Pelan-pelan aja hari ini",
-                if (isEn) "Energy is low. Try a light 15m focus block and rest with Capi." else "Energi lagi rendah. Coba fokus ringan 15 menit lalu istirahat bareng Capi."
+                if (isEn) "Take it easy today" else "Pelan-pelan aja hari ini",
+                if (isEn) "Try a short 15m focus block, then rest." else "Coba fokus ringan 15 menit, lalu istirahat."
             )
             rhythm.overallScore >= 75 -> Triple(
                 CapybaraMood.HERO_WAVE,
-                if (isEn) "Your rhythm is on fire!" else "Ritme harimu on fire!",
-                if (isEn) "Score ${rhythm.overallScore}% is going strong. Keep the flow!" else "Skor ${rhythm.overallScore}% terjaga bagus. Pertahankan momentum fokusmu!"
+                if (isEn) "Great pace today!" else "Ritme hari ini mantap!",
+                if (isEn) "Score ${rhythm.overallScore}% is steady. Keep going." else "Skor ${rhythm.overallScore}% stabil. Pertahankan."
             )
             rhythm.todayFocusMinutes > 0 -> Triple(
                 CapybaraMood.FOCUS_MUSIC,
-                if (isEn) "Great momentum!" else "Keren, terus lanjut!",
-                if (isEn) "${rhythm.todayFocusMinutes} focus minutes logged today." else "Sudah ${rhythm.todayFocusMinutes} menit fokus tercatat hari ini."
+                if (isEn) "Nice focus streak" else "Fokus berjalan bagus",
+                if (isEn) "${rhythm.todayFocusMinutes} min logged today." else "${rhythm.todayFocusMinutes} menit tercatat hari ini."
             )
             else -> Triple(
                 CapybaraMood.HERO_WAVE,
-                if (isEn) "Ready to start with Capi?" else "Siap mulai bareng Capi?",
-                if (isEn) "Tap to plan classes, tasks, & prayer-friendly study blocks." else "Ketuk untuk susun jadwal kuliah, tugas, & waktu ibadah otomatis."
+                if (isEn) "Hey, ready to plan?" else "Halo, siap atur hari ini?",
+                if (isEn) "Tap to plan classes and study blocks with Capi." else "Ketuk untuk susun jadwal bareng Capi."
             )
         }
     }
@@ -369,23 +360,105 @@ fun HomeScreen(
             }
         }
 
-        // 2. High-Contrast Obsidian Rhythm Hero Card (Reference 1 Signature Layout)
+        // 2. Bright Ornamented Rhythm Hero Card (Clean, Luminous & Non-Slop)
         item {
+            val isDark = MaterialTheme.colorScheme.background == DarkBg
+            val heroBrush = if (isDark) {
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF1F274D), Color(0xFF2B2252), Color(0xFF1A2F4A))
+                )
+            } else {
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFFEBEFFF), Color(0xFFFFF1E6), Color(0xFFF3ECFF))
+                )
+            }
+            val heroTextPrimary = if (isDark) Color.White else CMRObsidian
+            val heroTextMuted = if (isDark) Color.White.copy(alpha = 0.72f) else CMRObsidian.copy(alpha = 0.62f)
+            val heroBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.92f)
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(14.dp, RoundedCornerShape(26.dp)),
-                shape = RoundedCornerShape(26.dp),
+                    .shadow(
+                        elevation = if (isDark) 8.dp else 10.dp,
+                        shape = RoundedCornerShape(28.dp),
+                        ambientColor = CMRPrimary.copy(alpha = 0.14f),
+                        spotColor = CMRPrimary.copy(alpha = 0.16f)
+                    ),
+                shape = RoundedCornerShape(28.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                border = BorderStroke(1.2.dp, heroBorder)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianHeroGradient)
-                        .padding(20.dp)
+                        .background(heroBrush)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Decorative luminous rings, gentle wave ribbon & sparkle stars ornament
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val w = size.width
+                        val h = size.height
+                        val ringTint = if (isDark) Color.White.copy(alpha = 0.08f) else CMRPrimary.copy(alpha = 0.09f)
+                        val orbTint = if (isDark) CMRPrimaryLight.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f)
+                        val peachTint = if (isDark) CMRAmber.copy(alpha = 0.10f) else Color(0xFFFFD6B8).copy(alpha = 0.45f)
+
+                        // Top-right soft halo & concentric ring
+                        drawCircle(
+                            color = orbTint,
+                            radius = w * 0.28f,
+                            center = Offset(w * 0.92f, h * 0.10f)
+                        )
+                        drawCircle(
+                            color = ringTint,
+                            radius = w * 0.36f,
+                            center = Offset(w * 0.92f, h * 0.10f),
+                            style = Stroke(width = 1.6.dp.toPx())
+                        )
+                        // Bottom-left warm pastel glow
+                        drawCircle(
+                            color = peachTint,
+                            radius = w * 0.24f,
+                            center = Offset(w * 0.08f, h * 0.88f)
+                        )
+                        // Soft translucent curved ribbon across lower card
+                        val ribbon = Path().apply {
+                            moveTo(0f, h * 0.78f)
+                            quadraticTo(w * 0.38f, h * 0.64f, w * 0.72f, h * 0.80f)
+                            quadraticTo(w * 0.88f, h * 0.87f, w, h * 0.75f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                        drawPath(
+                            path = ribbon,
+                            color = if (isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.42f)
+                        )
+                        // Subtle 4-point sparkle stars
+                        val starPositions = listOf(
+                            Triple(w * 0.78f, h * 0.18f, 5.5.dp.toPx()),
+                            Triple(w * 0.86f, h * 0.36f, 3.8.dp.toPx()),
+                            Triple(w * 0.14f, h * 0.22f, 4.2.dp.toPx())
+                        )
+                        starPositions.forEach { (sx, sy, sr) ->
+                            val star = Path().apply {
+                                moveTo(sx, sy - sr)
+                                quadraticTo(sx + sr * 0.22f, sy - sr * 0.22f, sx + sr, sy)
+                                quadraticTo(sx + sr * 0.22f, sy + sr * 0.22f, sx, sy + sr)
+                                quadraticTo(sx - sr * 0.22f, sy + sr * 0.22f, sx - sr, sy)
+                                quadraticTo(sx - sr * 0.22f, sy - sr * 0.22f, sx, sy - sr)
+                                close()
+                            }
+                            drawPath(
+                                path = star,
+                                color = if (isDark) Color(0xFFFDE68A).copy(alpha = 0.65f) else CMRPrimary.copy(alpha = 0.30f)
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
                         // Top status & streak row
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -393,10 +466,10 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = tr("Progres Ritme Hari Ini", "Today's Rhythm Progress"),
-                                color = Color.White.copy(alpha = 0.90f),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                                text = tr("Ritme Hari Ini", "Today's Rhythm"),
+                                color = heroTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -404,10 +477,11 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = CMRLimeMint.copy(alpha = 0.18f)
+                                    color = if (isDark) CMRLimeMint.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.86f),
+                                    border = if (isDark) null else BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.16f))
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -415,34 +489,34 @@ fun HomeScreen(
                                             modifier = Modifier
                                                 .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(CMRLimeMint)
+                                                .background(if (isDark) CMRLimeMint else CMRMint)
                                         )
                                         Text(
                                             text = rhythm.statusLabel,
-                                            color = CMRLimeMint,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold
+                                            color = if (isDark) CMRLimeMint else CMRPrimary,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
                                 if (rhythm.focusStreakDays > 0) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color.White.copy(alpha = 0.14f)
+                                        color = if (isDark) CMRAmber.copy(alpha = 0.20f) else Color(0xFFFFF4E0)
                                     ) {
                                         Text(
-                                            text = "Streak ${rhythm.focusStreakDays}h",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            text = "${rhythm.focusStreakDays}d",
+                                            color = if (isDark) Color(0xFFFDE68A) else CMRAmber,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
                                 }
                             }
                         }
 
-                        // Center split: Thick Luminous Ring on Left + 3 Clean Stacked Metrics on Right (Ref 1!)
+                        // Center split: Luminous Ring on Left + 3 Airy Stat Rows on Right
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -450,42 +524,46 @@ fun HomeScreen(
                         ) {
                             RhythmRingGauge(
                                 score = rhythm.overallScore,
-                                size = 96.dp,
+                                size = 94.dp,
                                 strokeWidth = 10.dp,
-                                onDarkSurface = true
+                                onDarkSurface = isDark
                             )
 
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                ObsidianHeroStatRow(
+                                BrightHeroStatRow(
                                     icon = Icons.Default.Event,
+                                    accent = CMRPrimary,
                                     value = "${todayEvents.size}",
-                                    label = tr("Agenda Hari Ini", "Today's Events")
+                                    label = tr("Agenda", "Events"),
+                                    primaryInk = heroTextPrimary,
+                                    mutedInk = heroTextMuted,
+                                    isDark = isDark
                                 )
-                                ObsidianHeroStatRow(
+                                BrightHeroStatRow(
                                     icon = Icons.Default.TaskAlt,
+                                    accent = CMRTeal,
                                     value = "$totalActiveTasks",
-                                    label = tr("Tugas Aktif", "Active Tasks")
+                                    label = tr("Tugas Aktif", "Active Tasks"),
+                                    primaryInk = heroTextPrimary,
+                                    mutedInk = heroTextMuted,
+                                    isDark = isDark
                                 )
-                                ObsidianHeroStatRow(
+                                BrightHeroStatRow(
                                     icon = Icons.Default.Timer,
+                                    accent = CMRPrimaryPurple,
                                     value = "${rhythm.todayFocusMinutes}/${dailyGoalMinutes}m",
-                                    label = tr("Fokus Harian", "Daily Focus")
+                                    label = tr("Fokus", "Focus"),
+                                    primaryInk = heroTextPrimary,
+                                    mutedInk = heroTextMuted,
+                                    isDark = isDark
                                 )
                             }
                         }
 
-                        // Empathic rhythm insight caption
-                        Text(
-                            text = rhythm.insight,
-                            color = Color.White.copy(alpha = 0.76f),
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp
-                        )
-
-                        // 2 Crisp High-Contrast Action Pills
+                        // 2 Crisp Action Pills
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -493,8 +571,8 @@ fun HomeScreen(
                             Button(
                                 onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = CMRObsidian
+                                    containerColor = if (isDark) Color.White else CMRPrimary,
+                                    contentColor = if (isDark) CMRObsidian else Color.White
                                 ),
                                 shape = CircleShape,
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -513,8 +591,8 @@ fun HomeScreen(
                                     viewModel.navigateToTab(MainTab.Fokus)
                                 },
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.14f),
-                                    contentColor = Color.White
+                                    containerColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.90f),
+                                    contentColor = heroTextPrimary
                                 ),
                                 shape = CircleShape,
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -530,216 +608,349 @@ fun HomeScreen(
             }
         }
 
-        // 2a. Wellness & Ibadah 2-Column Bento Strip (Hydration 1-Tap + Daily Prayer Times / Sleep)
+        // 2a. Ornamented Wellness & Ibadah 2-Column Bento Strip (Hydration -> HydrationScreen, Prayer -> PrayerScreen)
         item {
+            val isDark = MaterialTheme.colorScheme.background == DarkBg
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Left: 1-Tap Hydration Tracker (Bright Sky Pastel Card)
-                val waterRatio = (waterToday.toFloat() / waterGoal.toFloat()).coerceIn(0f, 1f)
+                // Left: Ornamented Hydration Card -> opens dedicated HydrationScreen
+                val waterRatio = (waterMlToday.toFloat() / waterGoalMl.toFloat()).coerceIn(0f, 1f)
+                val waterPct = ((waterMlToday.toFloat() / waterGoalMl.toFloat()) * 100f).toInt().coerceAtMost(999)
+                val formattedMl = if (waterMlToday >= 1000) {
+                    "${waterMlToday / 1000} ${String.format(Locale.US, "%03d", waterMlToday % 1000)}"
+                } else {
+                    "$waterMlToday"
+                }
+
                 CMRBentoCard(
-                    shape = RoundedCornerShape(22.dp),
+                    onClick = { viewModel.navigateToSub(SubRoute.Hidrasi) },
+                    shape = RoundedCornerShape(24.dp),
                     containerColor = cmrTintedCardColor(CMRCardTone.SKY),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("home_water_card")
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        // Flowing Water Wave & Bubbles Canvas Ornament
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val w = size.width
+                            val h = size.height
+                            val waveY = h * (0.82f - waterRatio * 0.24f)
+                            val backWave = Path().apply {
+                                moveTo(0f, waveY + 6.dp.toPx())
+                                var x = 0f
+                                while (x <= w + 12f) {
+                                    val y = waveY + 4.dp.toPx() + sin((x / w) * 2f * PI + 1.1).toFloat() * 5.dp.toPx()
+                                    lineTo(x, y)
+                                    x += 12f
+                                }
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
+                            }
+                            drawPath(
+                                path = backWave,
+                                color = CMRSky.copy(alpha = if (isDark) 0.14f else 0.13f)
+                            )
+                            val frontWave = Path().apply {
+                                moveTo(0f, waveY)
+                                var x = 0f
+                                while (x <= w + 12f) {
+                                    val y = waveY + sin((x / w) * 2f * PI).toFloat() * 4.5.dp.toPx()
+                                    lineTo(x, y)
+                                    x += 12f
+                                }
+                                lineTo(w, h)
+                                lineTo(0f, h)
+                                close()
+                            }
+                            drawPath(
+                                path = frontWave,
+                                color = CMRSky.copy(alpha = if (isDark) 0.20f else 0.20f)
+                            )
+                            // Floating water bubbles
+                            drawCircle(
+                                color = Color.White.copy(alpha = if (isDark) 0.16f else 0.65f),
+                                radius = 5.dp.toPx(),
+                                center = Offset(w * 0.84f, h * 0.26f)
+                            )
+                            drawCircle(
+                                color = CMRSky.copy(alpha = 0.24f),
+                                radius = 3.dp.toPx(),
+                                center = Offset(w * 0.74f, h * 0.44f)
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = if (isDark) 0.14f else 0.55f),
+                                radius = 2.5.dp.toPx(),
+                                center = Offset(w * 0.89f, h * 0.48f)
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(CMRSky.copy(alpha = 0.18f)),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.WaterDrop,
-                                        contentDescription = null,
-                                        tint = CMRSky,
-                                        modifier = Modifier.size(15.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(CMRSky.copy(alpha = 0.20f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.WaterDrop,
+                                            contentDescription = null,
+                                            tint = CMRSky,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = tr("Air Minum", "Drink"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = CMRSky.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = "$waterPct%",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CMRSky,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = formattedMl,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "ml",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 2.dp)
                                     )
                                 }
                                 Text(
-                                    text = tr("Air Minum", "Hydration"),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    text = "${tr("Target", "Goal")} $waterGoalMl ml",
+                                    fontSize = 10.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
 
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "$waterToday",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "/ $waterGoal ${tr("gelas", "cups")}",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 3.dp)
-                            )
-                        }
-
-                        LinearProgressIndicator(
-                            progress = { waterRatio },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape),
-                            color = if (waterToday >= waterGoal) CMRMint else CMRSky,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (waterToday > 0) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Surface(
                                     onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.removeWaterGlass()
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.addWaterMl(250)
                                     },
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    color = if (isDark) CMRSky else Color.White.copy(alpha = 0.94f),
+                                    shadowElevation = 2.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(32.dp)
+                                        .testTag("home_add_water_button")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            tint = if (isDark) Color.White else CMRSky,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(3.dp))
+                                        Text(
+                                            text = "250ml",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark) Color.White else CMRObsidian
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { viewModel.navigateToSub(SubRoute.Hidrasi) },
+                                    shape = CircleShape,
+                                    color = CMRSky.copy(alpha = 0.18f),
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Default.Remove,
-                                            contentDescription = "Kurangi gelas air",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = tr("Buka Hidrasi", "Open Drink"),
+                                            tint = CMRSky,
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
-                                }
-                            }
-                            Surface(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.addWaterGlass()
-                                },
-                                shape = CircleShape,
-                                color = cmrActivePillContainerColor(),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(32.dp)
-                                    .testTag("home_add_water_button")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        tint = CMRLimeMint,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(3.dp))
-                                    Text(
-                                        text = "250ml",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                // Right: Daily Prayer Countdown (Bright Fresh Mint Pastel Card)
+                // Right: Ornamented Atmospheric Prayer Card -> opens dedicated PrayerScreen
                 if (state.prayerReminderEnabled) {
                     CMRBentoCard(
-                        onClick = { showPrayerScheduleDialog = true },
-                        shape = RoundedCornerShape(22.dp),
+                        onClick = { viewModel.navigateToSub(SubRoute.Ibadah) },
+                        shape = RoundedCornerShape(24.dp),
                         containerColor = cmrTintedCardColor(CMRCardTone.MINT),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("home_prayer_card")
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            // Subtle Mosque Dome Silhouette & Crescent Halo Canvas Ornament
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val w = size.width
+                                val h = size.height
+                                val domeColor = CMRMint.copy(alpha = if (isDark) 0.16f else 0.15f)
+                                val glowColor = CMRMint.copy(alpha = if (isDark) 0.14f else 0.12f)
+
+                                // Soft glowing moon/sun halo top-right
+                                drawCircle(
+                                    color = glowColor,
+                                    radius = w * 0.24f,
+                                    center = Offset(w * 0.84f, h * 0.24f)
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = if (isDark) 0.18f else 0.65f),
+                                    radius = w * 0.11f,
+                                    center = Offset(w * 0.84f, h * 0.24f)
+                                )
+                                // Silhouette Mosque Dome & Minaret in bottom-right corner
+                                val domePath = Path().apply {
+                                    moveTo(w * 0.48f, h)
+                                    lineTo(w * 0.48f, h * 0.86f)
+                                    // Small minaret
+                                    lineTo(w * 0.56f, h * 0.86f)
+                                    lineTo(w * 0.56f, h * 0.68f)
+                                    lineTo(w * 0.59f, h * 0.62f)
+                                    lineTo(w * 0.62f, h * 0.68f)
+                                    lineTo(w * 0.62f, h * 0.82f)
+                                    // Main dome curve
+                                    lineTo(w * 0.67f, h * 0.82f)
+                                    quadraticTo(w * 0.67f, h * 0.62f, w * 0.82f, h * 0.54f)
+                                    quadraticTo(w * 0.97f, h * 0.62f, w * 0.97f, h * 0.82f)
+                                    lineTo(w, h * 0.82f)
+                                    lineTo(w, h)
+                                    close()
+                                }
+                                drawPath(path = domePath, color = domeColor)
+                                // Tiny spire above dome
+                                drawLine(
+                                    color = domeColor,
+                                    start = Offset(w * 0.82f, h * 0.54f),
+                                    end = Offset(w * 0.82f, h * 0.47f),
+                                    strokeWidth = 1.6.dp.toPx()
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(CMRMint.copy(alpha = 0.18f)),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(CMRMint.copy(alpha = 0.20f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Mosque,
+                                                contentDescription = null,
+                                                tint = CMRMint,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = prayerSchedule.cityName,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Icon(
-                                        imageVector = Icons.Default.Mosque,
+                                        imageVector = Icons.Default.ChevronRight,
                                         contentDescription = null,
                                         tint = CMRMint,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
-                                Text(
-                                    text = prayerSchedule.cityName,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = CMRLang.prayerName(nextPrayer.name, lang),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = nextPrayer.timeHHmm,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = CMRLang.prayerName(nextPrayer.name, lang),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = nextPrayer.timeHHmm,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
 
-                            Surface(
-                                shape = CircleShape,
-                                color = CMRMint.copy(alpha = 0.16f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = CMRLang.prayerCountdown(nextPrayer.minutesRemaining, lang),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CMRMint,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isDark) CMRMint.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.88f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = CMRLang.prayerCountdown(nextPrayer.minutesRemaining, lang),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CMRMint,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1333,138 +1544,14 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PrayerScheduleDialog(
-    schedule: DailyPrayerSchedule,
-    nextPrayer: NextPrayerInfo,
-    onSelectCity: (String) -> Unit,
-    onAskCapiPlan: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val activePillBg = cmrActivePillContainerColor()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(26.dp),
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = tr("Jadwal Sholat Hari Ini", "Today's Prayer Times"),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp
-                )
-                Text(
-                    text = "${schedule.cityName} (${schedule.timezoneLabel}) · ${tr("Standar Kemenag RI", "Kemenag RI Standard")}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Quick city chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PrayerTimesCalculator.PRESET_CITIES.forEach { city ->
-                        val isSelected = city.name.equals(schedule.cityName, ignoreCase = true)
-                        Surface(
-                            onClick = { onSelectCity(city.name) },
-                            shape = CircleShape,
-                            color = if (isSelected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                        ) {
-                            Text(
-                                text = city.name,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-
-                // 5 Prayer Time Slots
-                val lang = LocalAppLanguage.current
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    schedule.allSlots.forEach { slot ->
-                        val isNext = !nextPrayer.isTomorrow && nextPrayer.name == slot.name
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isNext) CMRMint.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = if (isNext) BorderStroke(1.dp, CMRMint.copy(alpha = 0.6f)) else null,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = CMRLang.prayerName(slot.name, lang),
-                                        fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isNext) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = CMRMint
-                                        ) {
-                                            Text(
-                                                text = tr("Berikutnya", "Next"),
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(
-                                    text = slot.timeHHmm,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = if (isNext) CMRMint else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Button(
-                    onClick = onAskCapiPlan,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = activePillBg,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = CMRLimeMint, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(tr("Susun Jadwal Anti-Bentrok Sholat", "Plan Prayer-Friendly Schedule"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(tr("Tutup", "Close"), fontWeight = FontWeight.Bold)
-            }
-        }
-    )
-}
-
-@Composable
-private fun ObsidianHeroStatRow(
+private fun BrightHeroStatRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
     value: String,
-    label: String
+    label: String,
+    primaryInk: Color,
+    mutedInk: Color,
+    isDark: Boolean
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1472,31 +1559,35 @@ private fun ObsidianHeroStatRow(
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(Color.White.copy(alpha = 0.10f)),
+                .size(30.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isDark) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.86f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = CMRLimeMint,
+                tint = if (isDark) CMRLimeMint else accent,
                 modifier = Modifier.size(15.dp)
             )
         }
-        Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Text(
                 text = value,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                color = primaryInk,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.5.sp,
                 maxLines = 1,
                 style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
             )
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.65f),
-                fontSize = 10.sp,
+                color = mutedInk,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

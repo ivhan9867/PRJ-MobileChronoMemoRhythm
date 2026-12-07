@@ -539,8 +539,54 @@ fun ProfileScreen(
                     }
 
                     if (state.prayerReminderEnabled) {
+                        val locPermLauncher = rememberLauncherForActivityResult(
+                            contract = ActivityResultContracts.RequestMultiplePermissions()
+                        ) { grants ->
+                            val granted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+                                grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+                            if (granted) {
+                                viewModel.detectAndApplyUserLocation(silent = false)
+                            } else {
+                                viewModel.showToast(
+                                    if (state.language == "en") "Location permission denied, using timezone estimate"
+                                    else "Izin lokasi ditolak, memakai estimasi zona waktu"
+                                )
+                                viewModel.detectAndApplyUserLocation(silent = true)
+                            }
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${tr("Kota Jadwal Sholat", "Prayer Times City")} (${state.prayerCity})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${tr("Lokasi Ibadah", "Prayer Location")} (${state.prayerCity})",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        if (com.example.util.LocationHelper.hasLocationPermission(localContext)) {
+                                            viewModel.detectAndApplyUserLocation(silent = false)
+                                        } else {
+                                            locPermLauncher.launch(
+                                                arrayOf(
+                                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                                )
+                                            )
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(tr("Deteksi GPS", "Use GPS"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -568,24 +614,24 @@ fun ProfileScreen(
                         }
                     }
 
-                    // Daily Water Goal Selector
+                    // Daily Water Goal Selector (ml)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Target Minum Air Harian", "Daily Hydration Goal"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(tr("Target Minum Harian", "Daily Drink Goal"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(6, 8, 10).forEach { goal ->
-                                val selected = state.waterGoalGlasses == goal
+                            listOf(1500, 2000, 2500).forEach { goalMl ->
+                                val selected = state.waterGoalMl == goalMl
                                 Surface(
-                                    onClick = { viewModel.setWaterGoal(goal) },
+                                    onClick = { viewModel.setWaterGoalMl(goalMl) },
                                     shape = CircleShape,
                                     color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                     border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
                                     Text(
-                                        text = "$goal ${tr("gelas", "cups")} (${goal * 250}ml)",
-                                        fontSize = 11.5.sp,
+                                        text = "$goalMl ml",
+                                        fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                     )
                                 }
                             }

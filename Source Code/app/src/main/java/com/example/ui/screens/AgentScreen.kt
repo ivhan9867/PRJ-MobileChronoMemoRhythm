@@ -217,7 +217,7 @@ fun AgentScreen(
                             text = if (isApiKeyActive) {
                                 tr("Capi AI · Gemini API Key Aktif", "Capi AI · Gemini API Key Active")
                             } else {
-                                tr("Teman Ritme & Jadwal · Ditenagai Gemini", "Rhythm & Schedule Buddy · Powered by Gemini")
+                                tr("Teman Ritme & Jadwal", "Rhythm & Schedule Buddy")
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -379,8 +379,8 @@ fun AgentScreen(
                             )
                             Text(
                                 text = tr(
-                                    "Asisten AI sekaligus teman ritme harianmu di ChronoMemo. Ceritakan jadwal kuliah, ujian, atau tugasmu — Capi bantu susun jadwal rapi tanpa bentrok jam tidur & sholat!",
-                                    "Your AI assistant & daily rhythm buddy in ChronoMemo. Share your classes, exams, or tasks — Capi builds a clean schedule respecting your sleep & prayer times!"
+                                    "Ceritakan jadwal kuliah, ujian, atau tugasmu. Capi bantu susun jadwal rapi tanpa bentrok jam tidur dan ibadah.",
+                                    "Share your classes, exams, or tasks. Capi builds a clean schedule around your sleep and prayer times."
                                 ),
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

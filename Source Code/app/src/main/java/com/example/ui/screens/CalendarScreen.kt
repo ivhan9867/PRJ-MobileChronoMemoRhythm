@@ -657,7 +657,7 @@ fun CalendarScreen(
                 val dayEvents = state.events.filter { it.date == selectedDateKey }.sortedBy { it.time }
                 val studyEvent = dayEvents.firstOrNull { it.type == "Belajar" || it.type == "Kelas" }
                 val nextPrayerText = if (state.prayerReminderEnabled) {
-                    val sched = PrayerTimesCalculator.calculate(state.prayerCity, nowCal.time, state.timezone)
+                    val sched = PrayerTimesCalculator.calculateForState(state, nowCal.time)
                     val np = PrayerTimesCalculator.getNextPrayer(sched, nowCal.time)
                     "${CMRLang.prayerName(np.name, lang)} ${np.timeHHmm}"
                 } else null
@@ -1212,9 +1212,18 @@ private fun CalendarEventActionDialog(
     val activePillBg = cmrActivePillContainerColor()
 
     // Check nearby prayer time relative to this event
-    val nearbyPrayerNote = remember(event, state.prayerReminderEnabled, state.prayerCity, state.timezone, lang) {
+    val nearbyPrayerNote = remember(
+        event,
+        state.prayerReminderEnabled,
+        state.prayerCity,
+        state.prayerLatitude,
+        state.prayerLongitude,
+        state.prayerUtcOffset,
+        state.timezone,
+        lang
+    ) {
         if (!state.prayerReminderEnabled) return@remember null
-        val sched = PrayerTimesCalculator.calculate(state.prayerCity, Date(), state.timezone)
+        val sched = PrayerTimesCalculator.calculateForState(state, Date())
         val evStart = RhythmEngine.parseMinutesOfDay(event.time) ?: return@remember null
         val evEnd = RhythmEngine.parseMinutesOfDay(event.end) ?: (evStart + 60)
         val nearby = sched.allSlots.firstOrNull { slot ->
@@ -1224,8 +1233,8 @@ private fun CalendarEventActionDialog(
             val pName = CMRLang.prayerName(nearby.name, lang)
             CMRLang.tr(
                 lang,
-                "Berdekatan dengan $pName (${nearby.timeHHmm}) — sisakan jeda ibadah 15 mnt.",
-                "Close to $pName (${nearby.timeHHmm}) — keep a 15m prayer break."
+                "Dekat waktu $pName (${nearby.timeHHmm}), sisakan jeda ibadah 15 mnt.",
+                "Close to $pName (${nearby.timeHHmm}), keep a 15m prayer break."
             )
         } else {
             val next = PrayerTimesCalculator.getNextPrayer(sched)

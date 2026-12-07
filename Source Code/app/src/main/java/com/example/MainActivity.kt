@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
         // Firebase App Check initialization
         configureAppCheck(this, intent)
 
+        // Auto-detect language from user region (Indonesia -> ID, outside -> EN) & sync location for prayer times
+        viewModel.syncAutoLocaleAndLocationIfNeeded()
+
         // Silent auto sign-in attempt once per ViewModel lifecycle (avoids redundant writes on rotation / dark mode toggle)
         if (viewModel.shouldAttemptAutoSignIn()) {
             val credentialManager = CredentialManager.create(this)
@@ -75,7 +78,11 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalAppLanguage provides state.language) {
             CMRTheme(darkTheme = state.darkTheme) {
-                val isAgentFullScreen = state.introSeen && destination == ScreenDestination.Sub(SubRoute.AsistenAI)
+                val isFullScreenSub = state.introSeen && destination in listOf(
+                    ScreenDestination.Sub(SubRoute.AsistenAI),
+                    ScreenDestination.Sub(SubRoute.Hidrasi),
+                    ScreenDestination.Sub(SubRoute.Ibadah)
+                )
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     // If intro has not been seen (or opened from settings), display full-screen onboarding
@@ -123,12 +130,25 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        if (isAgentFullScreen) {
-                            AgentScreen(
-                                state = state,
-                                viewModel = viewModel,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        if (isFullScreenSub) {
+                            when ((destination as ScreenDestination.Sub).route) {
+                                SubRoute.AsistenAI -> AgentScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                SubRoute.Hidrasi -> HydrationScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                SubRoute.Ibadah -> PrayerScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                else -> Unit
+                            }
                         } else {
                             CMRAuroraBackground(modifier = Modifier.fillMaxSize()) {
                                 Scaffold(
@@ -226,6 +246,8 @@ class MainActivity : ComponentActivity() {
                                                     SubRoute.JamBelajar -> FocusHubScreen(state = state, viewModel = viewModel)
                                                     SubRoute.Profil -> ProfileScreen(state = state, viewModel = viewModel)
                                                     SubRoute.AsistenAI -> AgentScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.Hidrasi -> HydrationScreen(state = state, viewModel = viewModel)
+                                                    SubRoute.Ibadah -> PrayerScreen(state = state, viewModel = viewModel)
                                                 }
                                             }
                                         }
@@ -265,7 +287,8 @@ class MainActivity : ComponentActivity() {
                                 .padding(
                                     bottom = when {
                                         !state.introSeen -> 24.dp
-                                        isAgentFullScreen -> 120.dp
+                                        destination == ScreenDestination.Sub(SubRoute.AsistenAI) -> 120.dp
+                                        isFullScreenSub -> 32.dp
                                         state.music.isStarted && state.tracks.isNotEmpty() && activeSheet == null -> 140.dp
                                         else -> 80.dp
                                     }

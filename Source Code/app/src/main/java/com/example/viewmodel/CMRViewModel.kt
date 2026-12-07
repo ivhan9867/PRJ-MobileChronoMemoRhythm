@@ -318,42 +318,108 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addWaterGlass() {
-        val today = CMRDefaults.toDateKey()
-        var newCount = 1
-        var goal = 8
-        _state.update { s ->
-            val current = if (s.waterDate == today) s.waterGlassesToday else 0
-            goal = s.waterGoalGlasses.coerceIn(4, 16)
-            newCount = (current + 1).coerceAtMost(20)
-            s.copy(waterGlassesToday = newCount, waterDate = today)
-        }
-        persist()
-        if (newCount == goal) {
-            showToast("Target hidrasi tercapai ($newCount/$goal gelas)! Capi ikut segar")
-        }
+        addWaterMl(250)
     }
 
     fun removeWaterGlass() {
+        removeWaterMl(250)
+    }
+
+    fun addWaterMl(ml: Int, targetDateKey: String = CMRDefaults.toDateKey()) {
+        val amount = ml.coerceIn(50, 2000)
+        val today = CMRDefaults.toDateKey()
+        var reachedGoal = false
+        var newTotal = 0
+        var goalMl = 2000
+        _state.update { s ->
+            goalMl = s.waterGoalMl.coerceIn(1000, 5000)
+            val existingForDate = if (targetDateKey == today) {
+                if (s.waterDate == today) s.waterMlToday else 0
+            } else {
+                s.waterLogs.find { it.date == targetDateKey }?.totalMl ?: 0
+            }
+            newTotal = (existingForDate + amount).coerceAtMost(8000)
+            reachedGoal = existingForDate < goalMl && newTotal >= goalMl && targetDateKey == today
+            val updatedLogs = upsertWaterLog(s.waterLogs, targetDateKey, newTotal)
+            if (targetDateKey == today) {
+                s.copy(
+                    waterMlToday = newTotal,
+                    waterGlassesToday = (newTotal / 250).coerceAtLeast(if (newTotal > 0) 1 else 0),
+                    waterDate = today,
+                    waterLogs = updatedLogs
+                )
+            } else {
+                s.copy(waterLogs = updatedLogs)
+            }
+        }
+        persist()
+        if (reachedGoal) {
+            val isEn = _state.value.language == "en"
+            showToast(
+                if (isEn) "Daily hydration goal reached ($newTotal ml)!"
+                else "Target minum air tercapai ($newTotal ml)!"
+            )
+        }
+    }
+
+    fun removeWaterMl(ml: Int, targetDateKey: String = CMRDefaults.toDateKey()) {
+        val amount = ml.coerceIn(50, 2000)
         val today = CMRDefaults.toDateKey()
         _state.update { s ->
-            val current = if (s.waterDate == today) s.waterGlassesToday else 0
-            s.copy(waterGlassesToday = (current - 1).coerceAtLeast(0), waterDate = today)
+            val existingForDate = if (targetDateKey == today) {
+                if (s.waterDate == today) s.waterMlToday else 0
+            } else {
+                s.waterLogs.find { it.date == targetDateKey }?.totalMl ?: 0
+            }
+            val newTotal = (existingForDate - amount).coerceAtLeast(0)
+            val updatedLogs = upsertWaterLog(s.waterLogs, targetDateKey, newTotal)
+            if (targetDateKey == today) {
+                s.copy(
+                    waterMlToday = newTotal,
+                    waterGlassesToday = newTotal / 250,
+                    waterDate = today,
+                    waterLogs = updatedLogs
+                )
+            } else {
+                s.copy(waterLogs = updatedLogs)
+            }
         }
         persist()
     }
 
+    private fun upsertWaterLog(logs: List<WaterLogRecord>, dateKey: String, totalMl: Int): List<WaterLogRecord> {
+        val filtered = logs.filterNot { it.date == dateKey }
+        return (filtered + WaterLogRecord(dateKey, totalMl)).sortedBy { it.date }.takeLast(30)
+    }
+
     fun setWaterGoal(goalGlasses: Int) {
-        val safeGoal = goalGlasses.coerceIn(4, 16)
-        _state.update { it.copy(waterGoalGlasses = safeGoal) }
+        setWaterGoalMl(goalGlasses.coerceIn(4, 16) * 250)
+    }
+
+    fun setWaterGoalMl(goalMl: Int) {
+        val safeMl = goalMl.coerceIn(1000, 5000)
+        val safeGlasses = (safeMl / 250).coerceIn(4, 20)
+        _state.update { it.copy(waterGoalMl = safeMl, waterGoalGlasses = safeGlasses) }
         persist()
-        showToast("Target minum air diatur ke $safeGoal gelas (${safeGoal * 250} ml)")
+        val isEn = _state.value.language == "en"
+        showToast(
+            if (isEn) "Daily water target set to $safeMl ml"
+            else "Target minum air diatur ke $safeMl ml"
+        )
     }
 
     fun togglePrayerReminder() {
         val next = !_state.value.prayerReminderEnabled
         _state.update { it.copy(prayerReminderEnabled = next) }
         persist()
-        showToast(if (next) "Jadwal & pengingat sholat harian aktif" else "Jadwal sholat harian disembunyikan")
+        val isEn = _state.value.language == "en"
+        showToast(
+            if (next) {
+                if (isEn) "Daily prayer schedule enabled" else "Jadwal sholat harian aktif"
+            } else {
+                if (isEn) "Daily prayer schedule hidden" else "Jadwal sholat harian disembunyikan"
+            }
+        )
     }
 
     fun setPrayerCity(cityName: String) {
@@ -361,16 +427,67 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 prayerCity = city.name,
+                prayerLatitude = city.latitude,
+                prayerLongitude = city.longitude,
+                prayerUtcOffset = city.utcOffsetHours,
+                prayerAutoLocation = false,
                 timezone = city.timezoneLabel
             )
         }
         persist()
-        showToast("Kota jadwal sholat diatur ke ${city.name} (${city.timezoneLabel})")
+        val isEn = _state.value.language == "en"
+        showToast(
+            if (isEn) "Prayer city set to ${city.name} (${city.timezoneLabel})"
+            else "Kota jadwal sholat diatur ke ${city.name} (${city.timezoneLabel})"
+        )
+    }
+
+    fun detectAndApplyUserLocation(silent: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val detected = com.example.util.LocationHelper.resolveBestLocation(getApplication())
+            _state.update {
+                it.copy(
+                    prayerCity = detected.cityName,
+                    prayerLatitude = detected.latitude,
+                    prayerLongitude = detected.longitude,
+                    prayerUtcOffset = detected.utcOffsetHours,
+                    prayerAutoLocation = true,
+                    timezone = detected.timezoneLabel
+                )
+            }
+            persist()
+            if (!silent) {
+                val isEn = _state.value.language == "en"
+                showToast(
+                    if (detected.isFromGps) {
+                        if (isEn) "Prayer times updated for ${detected.cityName}"
+                        else "Jadwal sholat disesuaikan ke ${detected.cityName}"
+                    } else {
+                        if (isEn) "Estimated region: ${detected.cityName} (${detected.timezoneLabel})"
+                        else "Estimasi wilayah: ${detected.cityName} (${detected.timezoneLabel})"
+                    }
+                )
+            }
+        }
+    }
+
+    fun syncAutoLocaleAndLocationIfNeeded() {
+        val current = _state.value
+        if (!current.languageManuallySet) {
+            val autoLang = com.example.util.LocationHelper.detectDefaultLanguageFromRegion()
+            if (autoLang != current.language) {
+                _state.update { it.copy(language = autoLang) }
+                persist()
+            }
+        }
+        if (current.prayerAutoLocation) {
+            detectAndApplyUserLocation(silent = true)
+        }
     }
 
     fun setLanguage(lang: String) {
         val safeLang = if (lang.equals("en", ignoreCase = true)) "en" else "id"
-        _state.update { it.copy(language = safeLang) }
+        _state.update { it.copy(language = safeLang, languageManuallySet = true) }
         persist()
         showToast(
             if (safeLang == "en") "Language switched to English"
@@ -393,10 +510,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             if (current.prayerReminderEnabled) {
-                val schedule = com.example.util.PrayerTimesCalculator.calculate(
-                    cityName = current.prayerCity,
-                    fallbackTimezone = current.timezone
-                )
+                val schedule = com.example.util.PrayerTimesCalculator.calculateForState(current)
                 val nextPrayer = com.example.util.PrayerTimesCalculator.getNextPrayer(schedule)
                 val prayerLabel = com.example.ui.i18n.CMRLang.prayerName(nextPrayer.name, current.language)
                 append(
@@ -476,8 +590,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         _focusHubTab.value = FocusHubTab.POMODORO
         navigateToTab(MainTab.Fokus)
         showToast(
-            if (isEn) "Pomodoro ready for \"${event.title}\" (${eventDuration}m) — remember to drink water!"
-            else "Pomodoro siap untuk \"${event.title}\" (${eventDuration}m) — jangan lupa minum air!"
+            if (isEn) "Pomodoro ready for \"${event.title}\" (${eventDuration}m). Remember to drink water!"
+            else "Pomodoro siap untuk \"${event.title}\" (${eventDuration}m). Jangan lupa minum air!"
         )
     }
 
@@ -2893,7 +3007,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     current.notifications.any { it.type == "task" && it.targetId == task.id && it.dateKey == task.date } ||
                     newlyAdded.any { it.type == "task" && it.targetId == task.id && it.dateKey == task.date }
                 if (!exists) {
-                    val descSuffix = task.description.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""
+                    val descSuffix = task.description.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
                     val notif = NotificationItem(
                         id = ++seed,
                         title = "Pengingat Tugas",
@@ -2924,7 +3038,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     current.notifications.any { it.type == "class_assignment" && it.targetId == assignment.id && it.dateKey == assignment.dueDate } ||
                     newlyAdded.any { it.type == "class_assignment" && it.targetId == assignment.id && it.dateKey == assignment.dueDate }
                 if (!exists) {
-                    val descSuffix = assignment.description.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""
+                    val descSuffix = assignment.description.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
                     val notif = NotificationItem(
                         id = ++seed,
                         title = "Pengingat Tugas Kelas",
@@ -2957,7 +3071,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     newlyAdded.any { it.type == "note" && it.targetId == note.id && it.dateKey == noteDate }
                 if (!exists) {
                     val noteTitle = note.title.ifBlank { "Catatan" }
-                    val descSuffix = note.body.trim().takeIf { it.isNotBlank() }?.replace("\n", " ")?.take(80)?.let { " — $it" } ?: ""
+                    val descSuffix = note.body.trim().takeIf { it.isNotBlank() }?.replace("\n", " ")?.take(80)?.let { " · $it" } ?: ""
                     val notif = NotificationItem(
                         id = ++seed,
                         title = "Pengingat Catatan",
@@ -3218,10 +3332,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             val todayKey = CMRDefaults.toDateKey()
             val effectiveMood = if (snapshot.dailyMoodDate == todayKey) snapshot.dailyMood else "Stabil"
             val prayerContext = if (snapshot.prayerReminderEnabled) {
-                com.example.util.PrayerTimesCalculator.calculate(
-                    cityName = snapshot.prayerCity,
-                    fallbackTimezone = snapshot.timezone
-                ).toPromptSummary()
+                com.example.util.PrayerTimesCalculator.calculateForState(snapshot).toPromptSummary()
             } else {
                 ""
             }
@@ -3364,9 +3475,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         AgendaAgentService.saveRuntimeApiKey(getApplication(), cleaned)
         _customGeminiApiKeyActive.value = agentService.isDirectApiKeyConfigured()
         if (cleaned.isNotBlank()) {
-            showToast("Gemini API Key tersimpan — Capi AI menggunakan Direct API")
+            showToast("Gemini API Key tersimpan. Capi AI menggunakan Direct API.")
         } else {
-            showToast("Gemini API Key dihapus — Capi AI memakai fallback Firebase AI Logic")
+            showToast("Gemini API Key dihapus. Capi AI memakai fallback Firebase AI Logic.")
         }
     }
 
