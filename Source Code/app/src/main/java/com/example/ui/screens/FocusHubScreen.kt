@@ -39,15 +39,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
 import com.example.model.*
-import com.example.ui.components.CMRBentoCard
-import com.example.ui.components.CMRCardTone
-import com.example.ui.components.CapybaraMascot
-import com.example.ui.components.CapybaraMood
-import com.example.ui.components.FullScreenPhotoPreviewDialog
-import com.example.ui.components.WeeklyRhythmChartCard
-import com.example.ui.components.cmrActivePillContainerColor
-import com.example.ui.components.cmrPriorityColors
-import com.example.ui.components.cmrTintedCardColor
+import com.example.ui.components.*
 import com.example.ui.i18n.CMRLang
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.tr
@@ -226,255 +218,281 @@ private fun UnifiedTasksSegment(
         )
     }
 
-    Column(
+    val lang = LocalAppLanguage.current
+
+    LazyColumn(
         modifier = modifier
             .fillMaxWidth()
             .testTag("tasks_screen_container"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 96.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val activeCount = allEntries.count { !it.done }
-            val classCount = allEntries.count { it.isClassAssignment }
-            val personalCount = allEntries.count { !it.isClassAssignment }
-            val doneCount = allEntries.count { it.done }
-            val filterActiveBg = cmrActivePillContainerColor()
-            listOf(
-                "Semua" to "${tr("Semua", "All")} (${allEntries.size})",
-                "Aktif" to "${tr("Aktif", "Active")} ($activeCount)",
-                "Pribadi" to "${tr("Pribadi", "Personal")} ($personalCount)",
-                "Kelas" to "${tr("Kelas", "Class")} ($classCount)",
-                "Selesai" to "${tr("Selesai", "Done")} ($doneCount)"
-            ).forEach { (key, label) ->
-                val isSelected = filterKey == key
-                Surface(
-                    onClick = { filterKey = key },
-                    shape = CircleShape,
-                    color = if (isSelected) filterActiveBg else MaterialTheme.colorScheme.surface,
-                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+        item(key = "task_filters") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val activeCount = allEntries.count { !it.done }
+                val classCount = allEntries.count { it.isClassAssignment }
+                val personalCount = allEntries.count { !it.isClassAssignment }
+                val doneCount = allEntries.count { it.done }
+                val filterActiveBg = cmrActivePillContainerColor()
+                listOf(
+                    "Semua" to "${tr("Semua", "All")} (${allEntries.size})",
+                    "Aktif" to "${tr("Aktif", "Active")} ($activeCount)",
+                    "Pribadi" to "${tr("Pribadi", "Personal")} ($personalCount)",
+                    "Kelas" to "${tr("Kelas", "Class")} ($classCount)",
+                    "Selesai" to "${tr("Selesai", "Done")} ($doneCount)"
+                ).forEach { (key, label) ->
+                    val isSelected = filterKey == key
+                    Surface(
+                        onClick = { filterKey = key },
+                        shape = CircleShape,
+                        color = if (isSelected) filterActiveBg else MaterialTheme.colorScheme.surface,
+                        border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }
 
-        CMRBentoCard(
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            if (displayedTasks.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (displayedTasks.isEmpty()) {
+            item(key = "tasks_empty") {
+                CMRBentoCard(
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(24.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 22.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.TaskAlt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(36.dp)
+                        CapybaraMascot(
+                            mood = CapybaraMood.PEEK_HI,
+                            size = 76.dp
                         )
                         Text(
-                            text = if (allEntries.isEmpty()) tr("Belum ada tugas pribadi maupun tugas kelas.", "No personal or class tasks yet.") else tr("Tidak ada tugas pada filter ini.", "No tasks match this filter."),
+                            text = if (allEntries.isEmpty()) {
+                                tr("Belum ada tugas tercatat", "No tasks listed yet")
+                            } else {
+                                tr("Filter ini masih kosong", "No tasks in this filter")
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (allEntries.isEmpty()) {
+                                tr("Tambahkan tugas pribadi atau dari tab Kelas agar ritme belajarmu rapi.", "Add a personal task or check your Class tab to keep your study flow organized.")
+                            } else {
+                                tr("Coba pilih filter lain atau tambahkan tugas baru di bawah.", "Try another filter or add a new task below.")
+                            },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp
+                            fontSize = 12.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            lineHeight = 17.sp
                         )
                     }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 72.dp)
+            }
+        } else {
+            items(displayedTasks, key = { it.key }) { task ->
+                val dismissState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = { value ->
+                        if (value == SwipeToDismissBoxValue.StartToEnd) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (task.isClassAssignment) {
+                                viewModel.toggleClassAssignment(task.id)
+                            } else {
+                                viewModel.toggleTask(task.id)
+                            }
+                        }
+                        false
+                    }
+                )
+                CMRBentoCard(
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(displayedTasks, key = { it.key }) { task ->
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.StartToEnd) {
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromEndToStart = false,
+                        backgroundContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(cmrMintAccent().copy(alpha = 0.16f))
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = cmrMintAccent(),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = if (task.done) tr("Buka kembali", "Reopen") else tr("Tandai selesai", "Mark done"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cmrMintAccent()
+                                    )
+                                }
+                            }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .clickable {
+                                    if (task.isClassAssignment && task.courseId != null) {
+                                        viewModel.setSelectedCourse(task.courseId)
+                                        viewModel.navigateToTab(MainTab.Kelas)
+                                    } else {
+                                        viewModel.openSheet(SheetType.Task, task.id)
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     if (task.isClassAssignment) {
                                         viewModel.toggleClassAssignment(task.id)
                                     } else {
                                         viewModel.toggleTask(task.id)
                                     }
-                                }
-                                false
-                            }
-                        )
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromEndToStart = false,
-                            backgroundContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(CMRMint.copy(alpha = 0.16f))
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            tint = CMRMint,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            text = if (task.done) tr("Buka kembali", "Reopen") else tr("Tandai selesai", "Mark done"),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CMRMint
-                                        )
-                                    }
-                                }
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .clickable {
-                                        if (task.isClassAssignment && task.courseId != null) {
-                                            viewModel.setSelectedCourse(task.courseId)
-                                            viewModel.navigateToTab(MainTab.Kelas)
-                                        } else {
-                                            viewModel.openSheet(SheetType.Task, task.id)
-                                        }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                },
+                                modifier = Modifier.size(34.dp)
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        if (task.isClassAssignment) {
-                                            viewModel.toggleClassAssignment(task.id)
-                                        } else {
-                                            viewModel.toggleTask(task.id)
+                                Icon(
+                                    imageVector = if (task.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                                    contentDescription = if (task.done) "Selesai" else "Belum selesai",
+                                    tint = if (task.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = task.title,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                                        color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (task.isClassAssignment) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                        ) {
+                                            Text(
+                                                text = tr("Kelas", "Class"),
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.size(36.dp)
+                                    }
+                                }
+                                Text(
+                                    text = "${task.date} · ${task.time} · ${task.label}",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (!task.done) {
+                                IconButton(
+                                    onClick = { viewModel.startFocusForTask(task.title) },
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (task.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                                        contentDescription = if (task.done) "Selesai" else "Belum selesai",
-                                        tint = if (task.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = task.title,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
-                                            color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        if (task.isClassAssignment) {
-                                            Surface(
-                                                shape = RoundedCornerShape(5.dp),
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                            ) {
-                                                Text(
-                                                    text = "Kelas",
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Text(
-                                        text = "${task.date} · ${task.time} · ${task.label}",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                if (!task.done) {
-                                    IconButton(
-                                        onClick = { viewModel.startFocusForTask(task.title) },
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PlayCircleOutline,
-                                            contentDescription = "Fokus pada tugas ini",
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-
-                                if (task.imageUri != null) {
-                                    AsyncImage(
-                                        model = task.imageUri,
-                                        contentDescription = "Lihat Foto Tugas",
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { previewImageUri = task.imageUri }
-                                            .testTag("tasks_thumbnail_${task.id}"),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-
-                                val (prioBg, prioFg) = cmrPriorityColors(task.priority)
-                                val lang = LocalAppLanguage.current
-                                Surface(
-                                    shape = CircleShape,
-                                    color = prioBg
-                                ) {
-                                    Text(
-                                        text = CMRLang.priorityLabel(task.priority, lang),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = prioFg,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        imageVector = Icons.Default.PlayCircleOutline,
+                                        contentDescription = tr("Fokus pada tugas ini", "Focus on this task"),
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
+
+                            if (task.imageUri != null) {
+                                AsyncImage(
+                                    model = task.imageUri,
+                                    contentDescription = tr("Lihat Foto Tugas", "View Task Photo"),
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { previewImageUri = task.imageUri }
+                                        .testTag("tasks_thumbnail_${task.id}"),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+
+                            val (prioBg, prioFg) = cmrPriorityColors(task.priority)
+                            Surface(
+                                shape = CircleShape,
+                                color = prioBg
+                            ) {
+                                Text(
+                                    text = CMRLang.priorityLabel(task.priority, lang),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = prioFg,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                     }
                 }
             }
         }
 
-        Button(
-            onClick = { viewModel.openSheet(SheetType.Task) },
-            shape = CircleShape,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("tasks_add_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = cmrActivePillContainerColor())
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(tr("Tambah tugas pribadi", "Add personal task"), fontWeight = FontWeight.SemiBold)
+        item(key = "tasks_add_cta") {
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = { viewModel.openSheet(SheetType.Task) },
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("tasks_add_button"),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = cmrActivePillContainerColor(),
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(tr("Tambah tugas pribadi", "Add personal task"), fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -594,22 +612,48 @@ private fun IntegratedPomodoroSegment(
                 }
             }
 
-            // Gentle breathing halo animation when timer is running
-            val breathScale = if (isRunning) {
-                val inf = rememberInfiniteTransition(label = "softday_breath")
-                inf.animateFloat(
-                    initialValue = 0.93f,
-                    targetValue = 1.07f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(2600, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "breath_scale"
-                ).value
-            } else 1f
+            val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
+            val progress = if (maxSec > 0) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
+
+            // Dynamic Capi mood reacting to user's live focus activity and phase
+            val capiMood = when {
+                isBreak -> CapybaraMood.DUCK_ON_HEAD
+                !isRunning && progress > 0.02f -> CapybaraMood.LOADING_TIRED
+                !isRunning -> CapybaraMood.PEEK_HI
+                progress >= 0.80f -> CapybaraMood.HAPPY_SPARKLE
+                else -> CapybaraMood.FOCUS_MUSIC
+            }
+            val capiStatusLabel = when {
+                isBreak -> tr("Istirahat santai bersama Capi", "Chill break with Capi")
+                !isRunning && progress > 0.02f -> tr("Dijeda sejenak · siap lanjut?", "Paused for a breath · ready?")
+                !isRunning -> tr("Capi siap menemani fokusmu", "Capi is ready to focus with you")
+                progress >= 0.80f -> tr("Sebentar lagi selesai, semangat!", "Almost there, keep going!")
+                else -> tr("Fokus berjalan tenang", "Locked in deep focus")
+            }
+
+            // Gentle living breathing halo animation
+            val breathInf = rememberInfiniteTransition(label = "softday_breath")
+            val breathScale by breathInf.animateFloat(
+                initialValue = if (isRunning) 0.92f else 0.96f,
+                targetValue = if (isRunning) 1.09f else 1.04f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(if (isRunning) 2400 else 3400, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "breath_scale"
+            )
+            val mascotFloatY by breathInf.animateFloat(
+                initialValue = -3f,
+                targetValue = 3f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2200, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "mascot_float"
+            )
 
             val primaryTextColor = if (isDark) Color.White else CMRObsidian
-            val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.72f) else CMRObsidian.copy(alpha = 0.65f)
+            val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.76f) else CMRObsidian.copy(alpha = 0.68f)
             val heroBgBrush = if (isDark) SoftDayPomodoroDarkGradient else SoftDayPomodoroGradient
 
             Surface(
@@ -717,33 +761,46 @@ private fun IntegratedPomodoroSegment(
                             Surface(
                                 onClick = { viewModel.setZenFocusMode(true) },
                                 shape = CircleShape,
-                                color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f),
+                                color = if (isDark) CMRPrimaryLight.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.90f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isDark) CMRPrimaryLight.copy(alpha = 0.50f) else Color(0xFFE1D6FF)
+                                ),
                                 shadowElevation = 2.dp,
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .testTag("open_zen_focus_button")
+                                modifier = Modifier.testTag("open_zen_focus_button")
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Fullscreen,
                                         contentDescription = tr("Mode Zen Penuh", "Zen Fullscreen"),
-                                        tint = primaryTextColor,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = if (isDark) Color.White else CMRPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = tr("Mode Zen", "Zen Mode"),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) Color.White else CMRPrimary
                                     )
                                 }
                             }
                         }
 
-                        // SoftDay Centerpiece: Luminous Breathing Halo Ring + Capi Mascot
+                        // SoftDay Centerpiece: Luminous Breathing Halo Ring + Animated Reactive Capi Mascot
                         Box(
                             modifier = Modifier
-                                .size(152.dp)
-                                .padding(top = 4.dp),
+                                .size(156.dp)
+                                .padding(top = 4.dp)
+                                .clickable { viewModel.setZenFocusMode(true) },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(146.dp)
+                                    .size(150.dp)
                                     .graphicsLayer {
                                         scaleX = breathScale
                                         scaleY = breathScale
@@ -752,7 +809,7 @@ private fun IntegratedPomodoroSegment(
                                     .background(
                                         Brush.radialGradient(
                                             colors = listOf(
-                                                (if (isBreak) Color(0xFFFFD8A8) else Color(0xFFC9B8FF)).copy(alpha = if (isDark) 0.34f else 0.55f),
+                                                (if (isBreak) Color(0xFFFFD8A8) else Color(0xFFC9B8FF)).copy(alpha = if (isDark) 0.36f else 0.58f),
                                                 Color.Transparent
                                             )
                                         )
@@ -760,24 +817,40 @@ private fun IntegratedPomodoroSegment(
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
+                                color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.78f),
                                 border = BorderStroke(
                                     2.dp,
-                                    if (isDark) Color.White.copy(alpha = 0.22f) else Color.White
+                                    if (isDark) Color.White.copy(alpha = 0.24f) else Color.White
                                 ),
                                 shadowElevation = 6.dp,
-                                modifier = Modifier.size(124.dp)
+                                modifier = Modifier
+                                    .size(126.dp)
+                                    .graphicsLayer { translationY = mascotFloatY }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     CapybaraMascot(
-                                        mood = if (isBreak) CapybaraMood.DUCK_ON_HEAD else CapybaraMood.FOCUS_MUSIC,
+                                        mood = capiMood,
                                         size = 116.dp
                                     )
                                 }
                             }
                         }
 
-                        // Subject / Calm Instruction + Giant Crisp Countdown (SoftDay exact hierarchy!)
+                        // Live Capi Expression Status Pill
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.76f)
+                        ) {
+                            Text(
+                                text = capiStatusLabel,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = mutedTextColor,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        // Subject / Calm Instruction + Giant Crisp Countdown
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -789,7 +862,7 @@ private fun IntegratedPomodoroSegment(
                                     activeSubject
                                 },
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = primaryTextColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -808,88 +881,136 @@ private fun IntegratedPomodoroSegment(
                             )
                         }
 
-                        val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
-                        val progress = if (maxSec > 0) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier
-                                .fillMaxWidth(0.85f)
+                                .fillMaxWidth(0.88f)
                                 .height(6.dp)
                                 .clip(CircleShape),
-                            color = if (isBreak) CMRAmber else CMRPrimary,
-                            trackColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
+                            color = if (isBreak) cmrAmberAccent() else cmrPrimaryAccent(),
+                            trackColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.78f)
                         )
 
-                        // SoftDay Mindful & Hydration Tip Card (with 1-tap +250ml water button!)
+                        // Clean Unclipped Mindful + Hydration + Prayer Card
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f),
+                            shape = RoundedCornerShape(22.dp),
+                            color = if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.88f),
                             border = BorderStroke(
                                 1.dp,
-                                if (isDark) Color.White.copy(alpha = 0.12f) else Color.White
+                                if (isDark) Color.White.copy(alpha = 0.15f) else Color.White
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (isBreak) Icons.Default.WaterDrop else Icons.Default.Air,
-                                    contentDescription = null,
-                                    tint = if (isBreak) CMRSky else CMRPrimaryPurple,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(
-                                        text = if (isBreak) {
-                                            tr("Minum segelas air dulu!", "Drink a glass of water!")
-                                        } else {
-                                            tr("Rilekskan bahumu.", "Let your shoulders drop.")
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.5.sp,
-                                        color = primaryTextColor
-                                    )
-                                    Text(
-                                        text = if (nextPrayerLabel != null) {
-                                            tr(
-                                                "Air $waterMlToday/$waterGoalMl ml · Sholat: $nextPrayerLabel",
-                                                "Water $waterMlToday/$waterGoalMl ml · Prayer: $nextPrayerLabel"
-                                            )
-                                        } else {
-                                            tr(
-                                                "Ritme fokus santai · Air $waterMlToday/$waterGoalMl ml",
-                                                "Calm focus flow · Water $waterMlToday/$waterGoalMl ml"
-                                            )
-                                        },
-                                        fontSize = 11.sp,
-                                        color = mutedTextColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Surface(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.addWaterMl(250)
-                                    },
-                                    shape = CircleShape,
-                                    color = CMRSky.copy(alpha = 0.16f)
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Text(
-                                        text = "+250ml",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = CMRSky,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = (if (isBreak) cmrSkyAccent() else cmrPrimaryAccent()).copy(alpha = 0.15f),
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = if (isBreak) Icons.Default.WaterDrop else Icons.Default.Air,
+                                                contentDescription = null,
+                                                tint = if (isBreak) cmrSkyAccent() else cmrPrimaryAccent(),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isBreak) {
+                                                tr("Minum segelas air dulu!", "Drink a glass of water!")
+                                            } else {
+                                                tr("Rilekskan bahumu sejenak.", "Let your shoulders drop.")
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = primaryTextColor
+                                        )
+                                        Text(
+                                            text = if (isBreak) {
+                                                tr("Segarkan tubuh dan mata sebelum lanjut ke sesi berikutnya.", "Refresh your body and eyes before jumping into the next round.")
+                                            } else {
+                                                tr("Temukan ritme belajar yang nyaman, satu langkah kecil dulu.", "Find a rhythm that feels easy, one calm step at a time.")
+                                            },
+                                            fontSize = 11.5.sp,
+                                            color = mutedTextColor,
+                                            lineHeight = 16.sp
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(
+                                    color = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFEEE8F8)
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.WaterDrop,
+                                            contentDescription = null,
+                                            tint = cmrSkyAccent(),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "$waterMlToday / $waterGoalMl ml",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = primaryTextColor,
+                                            maxLines = 1
+                                        )
+                                        if (nextPrayerLabel != null) {
+                                            Text(
+                                                text = "· $nextPrayerLabel",
+                                                fontSize = 11.sp,
+                                                color = mutedTextColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.addWaterMl(250)
+                                        },
+                                        shape = CircleShape,
+                                        color = cmrSkyAccent().copy(alpha = 0.18f)
+                                    ) {
+                                        Text(
+                                            text = "+250ml",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cmrSkyAccent(),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // SoftDay Signature 2-Button Pill Control Row (Solid Obsidian + Clean Outlined Pill)
+                        // SoftDay Signature 2-Button Pill Control Row (Starting launches calm Zen Mode!)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -897,7 +1018,11 @@ private fun IntegratedPomodoroSegment(
                             Button(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val startingNow = !isRunning
                                     viewModel.toggleFocusRunning()
+                                    if (startingNow) {
+                                        viewModel.setZenFocusMode(true)
+                                    }
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -915,7 +1040,7 @@ private fun IntegratedPomodoroSegment(
                                     text = when {
                                         isRunning -> tr("Jeda", "Pause")
                                         isBreak -> tr("Mulai Rehat", "Start Break")
-                                        else -> tr("Mulai", "Start")
+                                        else -> tr("Mulai Zen", "Start Zen")
                                     },
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1059,7 +1184,7 @@ private fun IntegratedPomodoroSegment(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${tr("Total", "Total")} (${state.studySessions.size} ${tr("sesi", "sessions")})", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$totalMinutes m", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = CMRAmber)
+                        Text("$totalMinutes m", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = cmrAmberAccent())
                     }
                 }
             }

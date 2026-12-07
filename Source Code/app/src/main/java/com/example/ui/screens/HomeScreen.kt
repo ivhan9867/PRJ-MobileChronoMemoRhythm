@@ -1,7 +1,13 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -30,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +64,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.*
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 private data class HomeUnifiedTask(
@@ -238,16 +247,33 @@ fun HomeScreen(
         )
     }
 
-    // Auto-sliding looping 3-card Hero Carousel state (Slide 0: Rhythm, Slide 1: Hydration + Capi, Slide 2: Energy Check-In)
+    // Reliable continuous looping auto-slide for 3-card Hero Carousel (0 -> 1 -> 2 -> 0)
     val heroPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val carouselScope = rememberCoroutineScope()
-    LaunchedEffect(heroPagerState.settledPage, heroPagerState.isScrollInProgress) {
-        if (!heroPagerState.isScrollInProgress) {
-            delay(5500L)
-            val nextPage = (heroPagerState.currentPage + 1) % 3
-            heroPagerState.animateScrollToPage(nextPage)
+    LaunchedEffect(heroPagerState) {
+        while (true) {
+            delay(4200L)
+            if (!heroPagerState.isScrollInProgress) {
+                val nextPage = (heroPagerState.currentPage + 1) % 3
+                heroPagerState.animateScrollToPage(
+                    page = nextPage,
+                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+                )
+            }
         }
     }
+
+    // Shared lightweight ambient animation phase driving living motion inside Hero Cards
+    val heroAmbientTransition = rememberInfiniteTransition(label = "home_hero_ambient")
+    val heroAmbientPhase by heroAmbientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "hero_ambient_phase"
+    )
 
     LazyColumn(
         modifier = modifier
@@ -288,42 +314,54 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .testTag("home_hero_carousel")
                 ) { page ->
-                    when (page) {
-                        0 -> HomeRhythmHeroSlide(
-                            rhythm = rhythm,
-                            todayEventsCount = todayEvents.size,
-                            totalActiveTasks = totalActiveTasks,
-                            dailyGoalMinutes = dailyGoalMinutes,
-                            isDark = isDark,
-                            onAskCapi = { viewModel.navigateToSub(SubRoute.AsistenAI) },
-                            onStartFocus = {
-                                viewModel.setFocusHubTab(FocusHubTab.POMODORO)
-                                viewModel.navigateToTab(MainTab.Fokus)
-                            }
-                        )
-                        1 -> HomeHydrationCapiSlide(
-                            waterMlToday = waterMlToday,
-                            waterGoalMl = waterGoalMl,
-                            isDark = isDark,
-                            onAddWater = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.addWaterMl(250)
-                            },
-                            onOpenHydration = { viewModel.navigateToSub(SubRoute.Hidrasi) }
-                        )
-                        else -> HomeEnergyCapiSlide(
-                            selectedMood = effectiveMood,
-                            currentFocusMinutes = state.studySchedule.focusMinutes,
-                            isDark = isDark,
-                            onSelectMood = { mood ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.setDailyMood(mood)
-                            },
-                            onApplyLightPreset = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.applyAdaptivePomodoroPreset(15, 5)
-                            }
-                        )
+                    val pageOffset = abs((heroPagerState.currentPage - page) + heroPagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    val cardMotionMod = Modifier.graphicsLayer {
+                        val s = 1f - pageOffset * 0.04f
+                        scaleX = s
+                        scaleY = s
+                        alpha = 1f - pageOffset * 0.16f
+                    }
+                    Box(modifier = cardMotionMod) {
+                        when (page) {
+                            0 -> HomeRhythmHeroSlide(
+                                rhythm = rhythm,
+                                todayEventsCount = todayEvents.size,
+                                totalActiveTasks = totalActiveTasks,
+                                dailyGoalMinutes = dailyGoalMinutes,
+                                isDark = isDark,
+                                ambientPhase = heroAmbientPhase,
+                                onAskCapi = { viewModel.navigateToSub(SubRoute.AsistenAI) },
+                                onStartFocus = {
+                                    viewModel.setFocusHubTab(FocusHubTab.POMODORO)
+                                    viewModel.navigateToTab(MainTab.Fokus)
+                                }
+                            )
+                            1 -> HomeHydrationCapiSlide(
+                                waterMlToday = waterMlToday,
+                                waterGoalMl = waterGoalMl,
+                                isDark = isDark,
+                                ambientPhase = heroAmbientPhase,
+                                onAddWater = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.addWaterMl(250)
+                                },
+                                onOpenHydration = { viewModel.navigateToSub(SubRoute.Hidrasi) }
+                            )
+                            else -> HomeEnergyCapiSlide(
+                                selectedMood = effectiveMood,
+                                currentFocusMinutes = state.studySchedule.focusMinutes,
+                                isDark = isDark,
+                                ambientPhase = heroAmbientPhase,
+                                onSelectMood = { mood ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setDailyMood(mood)
+                                },
+                                onApplyLightPreset = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.applyAdaptivePomodoroPreset(15, 5)
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -1469,17 +1507,18 @@ private fun HomeRhythmHeroSlide(
     totalActiveTasks: Int,
     dailyGoalMinutes: Int,
     isDark: Boolean,
+    ambientPhase: Float,
     onAskCapi: () -> Unit,
     onStartFocus: () -> Unit
 ) {
     val heroBrush = if (isDark) {
-        Brush.linearGradient(listOf(Color(0xFF1F274D), Color(0xFF2B2252), Color(0xFF1A2F4A)))
+        Brush.linearGradient(listOf(Color(0xFF232B56), Color(0xFF32265E), Color(0xFF1F3557)))
     } else {
         Brush.linearGradient(listOf(Color(0xFFEBEFFF), Color(0xFFFFF1E6), Color(0xFFF3ECFF)))
     }
     val heroTextPrimary = if (isDark) Color.White else CMRObsidian
-    val heroTextMuted = if (isDark) Color.White.copy(alpha = 0.72f) else CMRObsidian.copy(alpha = 0.62f)
-    val heroBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.94f)
+    val heroTextMuted = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.62f)
+    val heroBorder = if (isDark) DarkPrimary.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.94f)
 
     Surface(
         modifier = Modifier
@@ -1503,34 +1542,51 @@ private fun HomeRhythmHeroSlide(
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
+                val driftX = cos(ambientPhase) * 10.dp.toPx()
+                val driftY = sin(ambientPhase) * 7.dp.toPx()
+                val pulse = 0.94f + 0.08f * sin(ambientPhase)
+
                 drawCircle(
-                    color = if (isDark) CMRPrimaryLight.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f),
-                    radius = w * 0.28f,
-                    center = Offset(w * 0.92f, h * 0.10f)
+                    color = if (isDark) CMRPrimaryLight.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.68f),
+                    radius = w * 0.27f * pulse,
+                    center = Offset(w * 0.90f + driftX, h * 0.12f + driftY)
                 )
                 drawCircle(
-                    color = if (isDark) Color.White.copy(alpha = 0.08f) else CMRPrimary.copy(alpha = 0.09f),
-                    radius = w * 0.36f,
-                    center = Offset(w * 0.92f, h * 0.10f),
+                    color = if (isDark) Color.White.copy(alpha = 0.10f) else CMRPrimary.copy(alpha = 0.10f),
+                    radius = w * 0.35f * pulse,
+                    center = Offset(w * 0.90f + driftX, h * 0.12f + driftY),
                     style = Stroke(width = 1.6.dp.toPx())
                 )
                 drawCircle(
-                    color = if (isDark) CMRAmber.copy(alpha = 0.10f) else Color(0xFFFFD6B8).copy(alpha = 0.45f),
-                    radius = w * 0.24f,
-                    center = Offset(w * 0.08f, h * 0.88f)
+                    color = if (isDark) DarkAmber.copy(alpha = 0.14f) else Color(0xFFFFD6B8).copy(alpha = 0.48f),
+                    radius = w * 0.23f,
+                    center = Offset(w * 0.09f - driftX * 0.7f, h * 0.86f - driftY * 0.6f)
                 )
                 val ribbon = Path().apply {
-                    moveTo(0f, h * 0.78f)
-                    quadraticTo(w * 0.38f, h * 0.64f, w * 0.72f, h * 0.80f)
-                    quadraticTo(w * 0.88f, h * 0.87f, w, h * 0.75f)
+                    moveTo(0f, h * 0.78f + driftY * 0.5f)
+                    quadraticTo(w * 0.38f, h * 0.64f - driftY * 0.8f, w * 0.72f, h * 0.80f + driftY * 0.6f)
+                    quadraticTo(w * 0.88f, h * 0.87f, w, h * 0.75f - driftY * 0.5f)
                     lineTo(w, h)
                     lineTo(0f, h)
                     close()
                 }
                 drawPath(
                     path = ribbon,
-                    color = if (isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.42f)
+                    color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.44f)
                 )
+                // Twinkling sparkle star accents
+                val sparkleAlpha = (0.45f + 0.50f * ((sin(ambientPhase * 1.5f) + 1f) * 0.5f))
+                val sCenter = Offset(w * 0.76f, h * 0.20f + driftY * 0.4f)
+                val sr = 5.5.dp.toPx()
+                val star = Path().apply {
+                    moveTo(sCenter.x, sCenter.y - sr)
+                    quadraticTo(sCenter.x + sr * 0.22f, sCenter.y - sr * 0.22f, sCenter.x + sr, sCenter.y)
+                    quadraticTo(sCenter.x + sr * 0.22f, sCenter.y + sr * 0.22f, sCenter.x, sCenter.y + sr)
+                    quadraticTo(sCenter.x - sr * 0.22f, sCenter.y + sr * 0.22f, sCenter.x - sr, sCenter.y)
+                    quadraticTo(sCenter.x - sr * 0.22f, sCenter.y - sr * 0.22f, sCenter.x, sCenter.y - sr)
+                    close()
+                }
+                drawPath(star, color = (if (isDark) DarkAmber else CMRPrimary).copy(alpha = sparkleAlpha * 0.55f))
             }
 
             Column(
@@ -1690,6 +1746,7 @@ private fun HomeHydrationCapiSlide(
     waterMlToday: Int,
     waterGoalMl: Int,
     isDark: Boolean,
+    ambientPhase: Float,
     onAddWater: () -> Unit,
     onOpenHydration: () -> Unit
 ) {
@@ -1757,17 +1814,18 @@ private fun HomeHydrationCapiSlide(
                 val w = size.width
                 val h = size.height
                 val waveY = h * 0.74f
+                val sway = sin(ambientPhase) * 9.dp.toPx()
                 val wave = Path().apply {
-                    moveTo(0f, waveY)
-                    quadraticTo(w * 0.28f, waveY - 18.dp.toPx(), w * 0.56f, waveY + 4.dp.toPx())
-                    quadraticTo(w * 0.80f, waveY + 18.dp.toPx(), w, waveY - 8.dp.toPx())
+                    moveTo(0f, waveY + sway * 0.4f)
+                    quadraticTo(w * 0.28f, waveY - 16.dp.toPx() - sway, w * 0.56f, waveY + 4.dp.toPx() + sway * 0.5f)
+                    quadraticTo(w * 0.80f, waveY + 18.dp.toPx() - sway * 0.6f, w, waveY - 8.dp.toPx() + sway * 0.4f)
                     lineTo(w, h)
                     lineTo(0f, h)
                     close()
                 }
-                drawPath(wave, skyAccent.copy(alpha = if (isDark) 0.18f else 0.18f))
-                drawCircle(Color.White.copy(alpha = if (isDark) 0.12f else 0.70f), 14.dp.toPx(), Offset(w * 0.88f, h * 0.18f))
-                drawCircle(skyAccent.copy(alpha = 0.22f), 8.dp.toPx(), Offset(w * 0.76f, h * 0.14f))
+                drawPath(wave, skyAccent.copy(alpha = if (isDark) 0.20f else 0.18f))
+                drawCircle(Color.White.copy(alpha = if (isDark) 0.14f else 0.72f), 13.dp.toPx(), Offset(w * 0.88f, h * 0.18f - sway * 0.5f))
+                drawCircle(skyAccent.copy(alpha = 0.24f), 8.dp.toPx(), Offset(w * 0.76f, h * 0.14f + sway * 0.4f))
             }
 
             Column(
@@ -1898,6 +1956,7 @@ private fun HomeEnergyCapiSlide(
     selectedMood: String,
     currentFocusMinutes: Int,
     isDark: Boolean,
+    ambientPhase: Float,
     onSelectMood: (String) -> Unit,
     onApplyLightPreset: () -> Unit
 ) {
@@ -1956,15 +2015,17 @@ private fun HomeEnergyCapiSlide(
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
+                val pulse = 0.93f + 0.09f * sin(ambientPhase)
+                val drift = cos(ambientPhase) * 8.dp.toPx()
                 drawCircle(
-                    color = if (isDark) CMRAmber.copy(alpha = 0.12f) else Color(0xFFFFDFBA).copy(alpha = 0.55f),
-                    radius = w * 0.25f,
-                    center = Offset(w * 0.92f, h * 0.15f)
+                    color = if (isDark) DarkAmber.copy(alpha = 0.15f) else Color(0xFFFFDFBA).copy(alpha = 0.58f),
+                    radius = w * 0.25f * pulse,
+                    center = Offset(w * 0.91f + drift, h * 0.15f)
                 )
                 drawCircle(
-                    color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.65f),
+                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.68f),
                     radius = w * 0.18f,
-                    center = Offset(w * 0.10f, h * 0.85f)
+                    center = Offset(w * 0.10f - drift * 0.6f, h * 0.85f)
                 )
             }
 

@@ -3,6 +3,7 @@ package com.example.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -94,6 +95,7 @@ fun CMRTheme(
         typography = Typography
     ) {
         CompositionLocalProvider(
+            LocalContentColor provides colorScheme.onBackground,
             LocalTextStyle provides Typography.bodyLarge
         ) {
             content()

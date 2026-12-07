@@ -2,32 +2,44 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -35,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -377,8 +390,9 @@ fun EnergyCheckInBar(
 }
 
 /**
- * Smooth Area Spline Chart (Reference 2 inspired!) with soft Indigo-Violet gradient area fill,
- * crisp curve nodes, peak highlight badge, and sleep-quality overlay dots.
+ * #SOFTDAY-inspired Weekly Rhythm & Focus Insights Card with interactive glossy pill columns,
+ * color-coded achievement tiers (Full Mint / Okay Sunny / Light Lavender / Dashed Empty),
+ * tap-to-inspect day breakdown, summary stat tiles, and 2x2 visual pillar cards.
  */
 @Composable
 fun WeeklyRhythmChartCard(
@@ -390,343 +404,664 @@ fun WeeklyRhythmChartCard(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkBg
-    val lineColor = MaterialTheme.colorScheme.primary
-    val sleepColor = if (isDark) DarkAmber else CMRAmber
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val points = snapshot.weeklyPoints
     val safeGoal = dailyGoalMinutes.coerceAtLeast(15)
-    val peakMinutes = snapshot.weeklyPoints.maxOfOrNull { it.focusMinutes } ?: 0
+    val peakMinutes = points.maxOfOrNull { it.focusMinutes } ?: 0
     val maxFocusValue = max(safeGoal, peakMinutes).coerceAtLeast(30)
+
+    val defaultTodayIdx = remember(points) {
+        points.indexOfFirst { it.isToday }.takeIf { it >= 0 } ?: points.lastIndex.coerceAtLeast(0)
+    }
+    var selectedDayIdx by remember(points.size) { mutableIntStateOf(defaultTodayIdx) }
+    val safeSelectedIdx = selectedDayIdx.coerceIn(0, (points.size - 1).coerceAtLeast(0))
+    val selectedPoint = points.getOrNull(safeSelectedIdx)
+
+    // SoftDay vivid 3-tier pill colors (luminous in both Light and Dark mode)
+    val fullTop = if (isDark) Color(0xFF6EE7B7) else Color(0xFF7BE8A6)
+    val fullBottom = if (isDark) Color(0xFF10B981) else Color(0xFF34C77B)
+    val okayTop = if (isDark) Color(0xFFFDE047) else Color(0xFFFFE577)
+    val okayBottom = if (isDark) Color(0xFFF59E0B) else Color(0xFFF6B93B)
+    val lightTop = if (isDark) Color(0xFFC4B5FD) else Color(0xFFBFA2FF)
+    val lightBottom = if (isDark) Color(0xFF8B5CF6) else Color(0xFF8C6EF8)
+    val dashedEmptyColor = if (isDark) Color.White.copy(alpha = 0.24f) else CMRObsidian.copy(alpha = 0.22f)
+
+    val cardBg = if (isDark) DarkTintLavender else Color(0xFFFFF8F2)
+    val innerTileBg = if (isDark) DarkSurface.copy(alpha = 0.86f) else Color.White.copy(alpha = 0.92f)
+    val activeDaysCount = points.count { it.focusMinutes > 0 }
 
     CMRBentoCard(
         onClick = onCardClick,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
-        borderColor = if (isDark) CMRPrimary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.92f),
-        shadowElevation = 4.dp,
+        shape = RoundedCornerShape(26.dp),
+        containerColor = cardBg,
+        borderColor = if (isDark) CMRPrimaryLight.copy(alpha = 0.28f) else Color.White,
+        shadowElevation = 5.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag(if (compact) "weekly_rhythm_compact_card" else "weekly_rhythm_detail_card")
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle decorative pastel corner halo behind chart
+            // Soft warm ambient glow orbs inside the card
             Canvas(modifier = Modifier.matchParentSize()) {
                 drawCircle(
-                    color = if (isDark) CMRPrimary.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.55f),
-                    radius = size.width * 0.24f,
-                    center = Offset(size.width * 0.92f, size.height * 0.14f)
+                    color = if (isDark) CMRPrimaryPurple.copy(alpha = 0.14f) else Color(0xFFFFE4D2).copy(alpha = 0.55f),
+                    radius = size.width * 0.30f,
+                    center = Offset(size.width * 0.90f, size.height * 0.12f)
                 )
                 drawCircle(
-                    color = if (isDark) CMRSky.copy(alpha = 0.08f) else Color(0xFFDCEBFF).copy(alpha = 0.50f),
-                    radius = size.width * 0.18f,
-                    center = Offset(size.width * 0.08f, size.height * 0.88f)
+                    color = if (isDark) DarkSky.copy(alpha = 0.10f) else Color(0xFFE7DEFF).copy(alpha = 0.50f),
+                    radius = size.width * 0.24f,
+                    center = Offset(size.width * 0.10f, size.height * 0.85f)
                 )
             }
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (compact) tr("Progres Ritme 7 Hari", "7-Day Rhythm Progress") else tr("Analisis Ritme Pekan Ini", "Weekly Rhythm Analytics"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = "${snapshot.weeklyFocusMinutes} ${tr("mnt fokus", "min focus")}" +
-                            (snapshot.averageSleepQuality?.let {
-                                String.format(Locale.US, " · ${tr("Tidur", "Sleep")} %.1f/5", it)
-                            } ?: " · ${tr("Target", "Goal")} ${safeGoal}m/${tr("hari", "day")}"),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
-                    )
-                }
 
-                if (compact && onCardClick != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isDark) CMRPrimary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.88f)
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Header Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = tr("Detail", "Details"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = tr("Lihat detail ritme", "View rhythm details"),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        Text(
+                            text = if (compact) tr("Pekan Ini", "Your Week") else tr("Analisis Ritme Pekan Ini", "Weekly Rhythm Insights"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = tr(
+                                "Ketuk batang hari untuk detail fokus & tidur",
+                                "Tap any day bar to inspect focus & sleep"
+                            ),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (snapshot.focusStreakDays > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = CMRMint.copy(alpha = 0.14f)
+
+                    if (compact && onCardClick != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isDark) CMRPrimaryLight.copy(alpha = 0.24f) else Color.White,
+                            border = BorderStroke(1.dp, if (isDark) CMRPrimaryLight.copy(alpha = 0.4f) else Color(0xFFECE6F8))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Streak ${snapshot.focusStreakDays}h",
+                                    text = tr("Detail", "Details"),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CMRMint,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    color = cmrPrimaryAccent()
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = tr("Lihat detail ritme", "View rhythm details"),
+                                    tint = cmrPrimaryAccent(),
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
-                        if (onShareDigest != null) {
-                            IconButton(
-                                onClick = onShareDigest,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .testTag("share_rhythm_digest_button")
+                    } else if (onShareDigest != null) {
+                        Surface(
+                            onClick = onShareDigest,
+                            shape = CircleShape,
+                            color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.testTag("share_rhythm_digest_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Share,
-                                    contentDescription = "Bagikan ringkasan ritme",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                    contentDescription = tr("Bagikan ringkasan ritme", "Share rhythm summary"),
+                                    tint = cmrPrimaryAccent(),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = tr("Bagikan", "Share"),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cmrPrimaryAccent()
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Inner White/Velvet Chart Panel (SoftDay Energy Check-ins Style)
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = innerTileBg,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF3ECE6)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Legend Header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("Ritme Fokus", "Focus Check-ins"),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ChartLegendItem(color = lightBottom, label = tr("Ringan", "Light"))
+                                ChartLegendItem(color = okayBottom, label = tr("Cukup", "Okay"))
+                                ChartLegendItem(color = fullBottom, label = tr("Penuh", "Full"))
+                            }
+                        }
+
+                        // Interactive Selected Day Detail Pill
+                        if (selectedPoint != null) {
+                            val sleepPart = selectedPoint.sleepQuality?.let {
+                                " · ${tr("Tidur", "Sleep")} $it/5 ★"
+                            } ?: ""
+                            val dayTag = if (selectedPoint.isToday) "${selectedPoint.dayShort} (${tr("Hari ini", "Today")})" else selectedPoint.dayShort
+                            val focusPart = if (selectedPoint.focusMinutes > 0) {
+                                "${selectedPoint.focusMinutes} ${tr("mnt fokus", "min focus")}"
+                            } else {
+                                tr("Belum ada sesi fokus", "No focus session yet")
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFF7F4FF),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "$dayTag · $focusPart$sleepPart",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "${tr("Target", "Goal")} ${safeGoal}m",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cmrPrimaryAccent()
+                                    )
+                                }
+                            }
+                        }
+
+                        // 7 Interactive Glossy Capsule Bars with Target Dashed Line
+                        val barAreaHeight = if (compact) 114.dp else 138.dp
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barAreaHeight + 28.dp)
+                        ) {
+                            // Subtle dashed goal reference line across the bars
+                            val goalRatio = (safeGoal.toFloat() / maxFocusValue.toFloat()).coerceIn(0.22f, 0.96f)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(barAreaHeight)
+                                    .align(Alignment.TopCenter)
+                            ) {
+                                val topPad = 14.dp.toPx()
+                                val usable = (size.height - topPad - 4.dp.toPx()).coerceAtLeast(24f)
+                                val goalY = size.height - 4.dp.toPx() - (usable * goalRatio)
+                                drawLine(
+                                    color = fullBottom.copy(alpha = if (isDark) 0.32f else 0.30f),
+                                    start = Offset(0f, goalY),
+                                    end = Offset(size.width, goalY),
+                                    strokeWidth = 1.2.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                points.forEachIndexed { idx, pt ->
+                                    val isSelected = idx == safeSelectedIdx
+                                    val targetRatio = if (pt.focusMinutes > 0) {
+                                        (pt.focusMinutes.toFloat() / maxFocusValue.toFloat()).coerceIn(0.24f, 1f)
+                                    } else {
+                                        0.30f
+                                    }
+                                    val animRatio by animateFloatAsState(
+                                        targetValue = targetRatio,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessLow
+                                        ),
+                                        label = "week_bar_$idx"
+                                    )
+
+                                    val (barTop, barBot) = when {
+                                        pt.focusMinutes >= safeGoal -> fullTop to fullBottom
+                                        pt.focusMinutes >= (safeGoal / 2) -> okayTop to okayBottom
+                                        else -> lightTop to lightBottom
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null
+                                            ) { selectedDayIdx = idx },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Bottom
+                                    ) {
+                                        // Top minute value or tiny sleep star badge
+                                        Box(
+                                            modifier = Modifier.height(18.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (pt.focusMinutes > 0 && (isSelected || pt.focusMinutes == peakMinutes)) {
+                                                Text(
+                                                    text = "${pt.focusMinutes}m",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = barBot,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                                                )
+                                            } else if (pt.sleepQuality != null) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Star,
+                                                    contentDescription = null,
+                                                    tint = cmrAmberAccent().copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                            }
+                                        }
+
+                                        // Glossy Pill Capsule Column
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(barAreaHeight - 18.dp),
+                                            contentAlignment = Alignment.BottomCenter
+                                        ) {
+                                            Canvas(
+                                                modifier = Modifier
+                                                    .width(if (isSelected) 28.dp else 24.dp)
+                                                    .fillMaxHeight(animRatio)
+                                            ) {
+                                                val corner = CornerRadius(size.width / 2f, size.width / 2f)
+                                                if (pt.focusMinutes <= 0) {
+                                                    // Stylish SoftDay dashed capsule for zero-activity days
+                                                    drawRoundRect(
+                                                        color = if (isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF6F2EE),
+                                                        cornerRadius = corner
+                                                    )
+                                                    drawRoundRect(
+                                                        color = if (isSelected) cmrPrimaryAccent().copy(alpha = 0.65f) else dashedEmptyColor,
+                                                        cornerRadius = corner,
+                                                        style = Stroke(
+                                                            width = 1.5.dp.toPx(),
+                                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                                        )
+                                                    )
+                                                } else {
+                                                    // Soft luminous capsule with subtle inner specular shine
+                                                    drawRoundRect(
+                                                        brush = Brush.verticalGradient(listOf(barTop, barBot)),
+                                                        cornerRadius = corner
+                                                    )
+                                                    // Glossy highlight strip on left-top edge
+                                                    val glossW = size.width * 0.24f
+                                                    val glossH = (size.height * 0.45f).coerceAtLeast(8f)
+                                                    drawRoundRect(
+                                                        color = Color.White.copy(alpha = 0.34f),
+                                                        topLeft = Offset(size.width * 0.18f, size.width * 0.22f),
+                                                        size = Size(glossW, glossH),
+                                                        cornerRadius = CornerRadius(glossW / 2f, glossW / 2f)
+                                                    )
+                                                    if (isSelected) {
+                                                        drawRoundRect(
+                                                            color = if (isDark) Color.White.copy(alpha = 0.85f) else CMRObsidian.copy(alpha = 0.55f),
+                                                            cornerRadius = corner,
+                                                            style = Stroke(width = 2.dp.toPx())
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(6.dp))
+
+                                        // Day Label Pill
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = when {
+                                                isSelected -> cmrActivePillContainerColor()
+                                                pt.isToday -> cmrPrimaryAccent().copy(alpha = 0.14f)
+                                                else -> Color.Transparent
+                                            }
+                                        ) {
+                                            Text(
+                                                text = pt.dayShort,
+                                                fontSize = 10.sp,
+                                                fontWeight = if (isSelected || pt.isToday) FontWeight.Bold else FontWeight.Medium,
+                                                color = when {
+                                                    isSelected -> Color.White
+                                                    pt.isToday -> cmrPrimaryAccent()
+                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2 Side-by-Side SoftDay Summary Stat Tiles ("Active Days" & "Total Focus")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = innerTileBg,
+                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF3ECE6)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (snapshot.focusStreakDays > 0) "${snapshot.focusStreakDays} ${tr("hari", "days")}" else "$activeDaysCount / 7",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+                                )
+                                Text(
+                                    text = if (snapshot.focusStreakDays > 0) tr("Streak aktif", "Active streak") else tr("Hari produktif", "Active days"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = cmrPrimaryAccent().copy(alpha = 0.15f),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocalFireDepartment,
+                                        contentDescription = null,
+                                        tint = cmrPrimaryAccent(),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = innerTileBg,
+                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF3ECE6)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "${snapshot.weeklyFocusMinutes} ${tr("mnt", "min")}",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+                                )
+                                Text(
+                                    text = tr("Waktu fokusmu", "Time for focus"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = cmrAmberAccent().copy(alpha = 0.16f),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = cmrAmberAccent(),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Detailed 2x2 Visual Pillar Grid in Focus Tab
+                if (!compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("4 Pilar Ritme", "4 Rhythm Pillars"),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = cmrMintAccent().copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = "${snapshot.overallScore}/100 · ${snapshot.statusLabel}",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cmrMintAccent(),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            RhythmPillarTile(
+                                title = tr("Tidur", "Sleep"),
+                                score = snapshot.sleepScore,
+                                icon = Icons.Outlined.Bedtime,
+                                accentColor = cmrAmberAccent(),
+                                tileBg = cmrTintedCardColor(CMRCardTone.SUNNY),
+                                modifier = Modifier.weight(1f)
+                            )
+                            RhythmPillarTile(
+                                title = tr("Fokus", "Focus"),
+                                score = snapshot.focusScore,
+                                icon = Icons.Default.Bolt,
+                                accentColor = cmrPrimaryAccent(),
+                                tileBg = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            RhythmPillarTile(
+                                title = tr("Tugas", "Tasks"),
+                                score = snapshot.taskScore,
+                                icon = Icons.Default.TaskAlt,
+                                accentColor = cmrMintAccent(),
+                                tileBg = cmrTintedCardColor(CMRCardTone.MINT),
+                                modifier = Modifier.weight(1f)
+                            )
+                            RhythmPillarTile(
+                                title = tr("Jadwal", "Schedule"),
+                                score = snapshot.scheduleScore,
+                                icon = Icons.Default.EventAvailable,
+                                accentColor = cmrSkyAccent(),
+                                tileBg = cmrTintedCardColor(CMRCardTone.SKY),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        // SoftDay Cheer Banner with Mini Capi
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = innerTileBg,
+                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF3ECE6)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = if (snapshot.weeklyFocusMinutes == 0) {
+                                            tr("Mulai dari 15 menit hari ini.", "Start with 15 calm minutes today.")
+                                        } else {
+                                            tr("Sesi kecil tetap sangat berarti.", "Small focus sessions still count.")
+                                        },
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = snapshot.insight,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                CapybaraMascot(
+                                    mood = if (snapshot.overallScore >= 70) CapybaraMood.HAPPY_SPARKLE else CapybaraMood.PEEK_HI,
+                                    size = 46.dp,
+                                    animated = false
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // Legend + Peak Pill (Ref 2 inspired!)
+@Composable
+private fun RhythmPillarTile(
+    title: String,
+    score: Int,
+    icon: ImageVector,
+    accentColor: Color,
+    tileBg: Color,
+    modifier: Modifier = Modifier
+) {
+    val clamped = score.coerceIn(0, 100)
+    val animProgress by animateFloatAsState(
+        targetValue = clamped / 100f,
+        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+        label = "pillar_$title"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = tileBg,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    ChartLegendItem(color = lineColor, label = "Fokus (menit)")
-                    ChartLegendItem(color = sleepColor, label = "Tidur (1–5)")
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = title,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
-                if (peakMinutes > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = CMRPrimary
-                    ) {
-                        Text(
-                            text = "Puncak ${peakMinutes}m",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = "$clamped%",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                )
             }
-
-            // Smooth Area Spline Chart Canvas (Reference 2 inspired)
-            val chartHeight = if (compact) 104.dp else 138.dp
-            Canvas(
+            LinearProgressIndicator(
+                progress = { animProgress.coerceAtLeast(0.05f) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(chartHeight)
-            ) {
-                val points = snapshot.weeklyPoints
-                if (points.isEmpty()) return@Canvas
-
-                val topPad = 12.dp.toPx()
-                val bottomPad = 8.dp.toPx()
-                val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(28f)
-                val baseY = size.height - bottomPad
-                val slotWidth = size.width / points.size
-
-                // Subtle horizontal baseline + dashed goal line
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, baseY),
-                    end = Offset(size.width, baseY),
-                    strokeWidth = 1.dp.toPx()
-                )
-
-                val goalFraction = (safeGoal.toFloat() / maxFocusValue.toFloat()).coerceIn(0.15f, 1f)
-                val goalY = baseY - (usableHeight * goalFraction)
-                drawLine(
-                    color = lineColor.copy(alpha = 0.25f),
-                    start = Offset(0f, goalY),
-                    end = Offset(size.width, goalY),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                )
-
-                val focusOffsets = points.mapIndexed { idx, pt ->
-                    val cx = slotWidth * idx + slotWidth / 2f
-                    val frac = (pt.focusMinutes.toFloat() / maxFocusValue.toFloat()).coerceIn(0f, 1f)
-                    val y = baseY - (usableHeight * frac)
-                    Offset(cx, y)
-                }
-
-                // Subtle rounded translucent vertical focus bars behind the spline for visual depth
-                focusOffsets.forEachIndexed { idx, pt ->
-                    val isToday = points[idx].isToday
-                    val barW = (slotWidth * 0.42f).coerceIn(12f, 30f)
-                    val barHeight = (baseY - pt.y).coerceAtLeast(if (isToday) 8.dp.toPx() else 4.dp.toPx())
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = if (isToday) {
-                                listOf(lineColor.copy(alpha = 0.45f), CMRPrimaryPurple.copy(alpha = 0.16f))
-                            } else {
-                                listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0.06f))
-                            },
-                            startY = baseY - barHeight,
-                            endY = baseY
-                        ),
-                        topLeft = Offset(pt.x - barW / 2f, baseY - barHeight),
-                        size = Size(barW, barHeight),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f, barW / 2f)
-                    )
-                }
-
-                // Smooth Bezier spline + translucent lavender-indigo area gradient under curve
-                if (focusOffsets.size >= 2) {
-                    val splinePath = Path().apply {
-                        moveTo(focusOffsets.first().x, focusOffsets.first().y)
-                        for (i in 0 until focusOffsets.lastIndex) {
-                            val p0 = focusOffsets[i]
-                            val p1 = focusOffsets[i + 1]
-                            val midX = (p0.x + p1.x) / 2f
-                            cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
-                        }
-                    }
-                    val fillPath = Path().apply {
-                        addPath(splinePath)
-                        lineTo(focusOffsets.last().x, baseY)
-                        lineTo(focusOffsets.first().x, baseY)
-                        close()
-                    }
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                lineColor.copy(alpha = 0.30f),
-                                CMRPrimaryPurple.copy(alpha = 0.12f),
-                                Color.Transparent
-                            ),
-                            startY = topPad,
-                            endY = baseY
-                        )
-                    )
-                    drawPath(
-                        path = splinePath,
-                        color = lineColor,
-                        style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-
-                // Crisp circular nodes along the spline
-                focusOffsets.forEachIndexed { idx, pt ->
-                    val isToday = points[idx].isToday
-                    val hasValue = points[idx].focusMinutes > 0
-                    if (isToday || hasValue) {
-                        drawCircle(
-                            color = surfaceColor,
-                            radius = if (isToday) 5.dp.toPx() else 3.8.dp.toPx(),
-                            center = pt
-                        )
-                        drawCircle(
-                            color = lineColor,
-                            radius = if (isToday) 3.6.dp.toPx() else 2.6.dp.toPx(),
-                            center = pt
-                        )
-                    }
-                }
-
-                // Sleep quality trend overlay dots
-                val sleepOffsets = points.mapIndexedNotNull { idx, pt ->
-                    val q = pt.sleepQuality ?: return@mapIndexedNotNull null
-                    val cx = slotWidth * idx + slotWidth / 2f
-                    val qY = baseY - (usableHeight * (q.coerceIn(1, 5) / 5f))
-                    Offset(cx, qY)
-                }
-                if (sleepOffsets.size >= 2) {
-                    val sleepPath = Path().apply {
-                        moveTo(sleepOffsets.first().x, sleepOffsets.first().y)
-                        for (i in 1 until sleepOffsets.size) {
-                            lineTo(sleepOffsets[i].x, sleepOffsets[i].y)
-                        }
-                    }
-                    drawPath(
-                        path = sleepPath,
-                        color = sleepColor.copy(alpha = 0.72f),
-                        style = Stroke(
-                            width = 1.8.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
-                        )
-                    )
-                }
-                sleepOffsets.forEach { pt ->
-                    drawCircle(color = sleepColor, radius = 3.2.dp.toPx(), center = pt)
-                }
-            }
-
-            // Day labels
-            Row(modifier = Modifier.fillMaxWidth()) {
-                snapshot.weeklyPoints.forEach { pt ->
-                    Text(
-                        text = pt.dayShort,
-                        fontSize = 10.sp,
-                        fontWeight = if (pt.isToday) FontWeight.Bold else FontWeight.Medium,
-                        color = if (pt.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            if (snapshot.weeklyFocusMinutes == 0 && snapshot.averageSleepQuality == null) {
-                Text(
-                    text = tr(
-                        "Grafik terisi otomatis saat kamu menyelesaikan sesi fokus atau mencatat kualitas tidur.",
-                        "This chart fills in automatically as you finish focus sessions or log sleep quality."
-                    ),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp
-                )
-            }
-
-            // Detailed 4-pillar breakdown in Focus tab
-            if (!compact) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                Text(
-                    text = "${tr("Komponen Skor Ritme", "Rhythm Breakdown")} (${snapshot.overallScore}/100 · ${snapshot.statusLabel})",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RhythmSubScoreRow(tr("Keteraturan Tidur", "Sleep Consistency"), snapshot.sleepScore, sleepColor)
-                    RhythmSubScoreRow(tr("Fokus Harian", "Daily Focus"), snapshot.focusScore, cmrPrimaryAccent())
-                    RhythmSubScoreRow(tr("Kendali Tugas", "Task Control"), snapshot.taskScore, cmrMintAccent())
-                    RhythmSubScoreRow(tr("Keseimbangan Jadwal", "Schedule Balance"), snapshot.scheduleScore, cmrTealAccent())
-                }
-            }
-        }
+                    .height(7.dp)
+                    .clip(CircleShape),
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f)
+            )
         }
     }
 }
@@ -735,7 +1070,7 @@ fun WeeklyRhythmChartCard(
 private fun ChartLegendItem(color: Color, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(
             modifier = Modifier
@@ -745,41 +1080,9 @@ private fun ChartLegendItem(color: Color, label: String) {
         )
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun RhythmSubScoreRow(
-    label: String,
-    score: Int,
-    color: Color
-) {
-    val clamped = score.coerceIn(0, 100)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                text = "$clamped%",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
-            )
-        }
-        LinearProgressIndicator(
-            progress = { clamped / 100f },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
     }
 }

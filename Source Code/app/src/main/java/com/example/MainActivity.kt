@@ -147,12 +147,10 @@ class MainActivity : ComponentActivity() {
                         val showContextualFab = when (destination) {
                             is ScreenDestination.Tab -> (destination as ScreenDestination.Tab).tab in listOf(
                                 MainTab.Beranda,
-                                MainTab.Kalender,
-                                MainTab.Fokus
+                                MainTab.Kalender
                             )
                             is ScreenDestination.Sub -> (destination as ScreenDestination.Sub).route in listOf(
-                                SubRoute.Catatan,
-                                SubRoute.Tugas
+                                SubRoute.Catatan
                             )
                         }
 
@@ -180,6 +178,7 @@ class MainActivity : ComponentActivity() {
                                 Scaffold(
                                     modifier = Modifier.fillMaxSize(),
                                     containerColor = Color.Transparent,
+                                    contentColor = MaterialTheme.colorScheme.onBackground,
                                     topBar = {
                                     when (val dest = destination) {
                                         is ScreenDestination.Sub -> {

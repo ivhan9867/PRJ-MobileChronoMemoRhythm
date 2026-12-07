@@ -98,11 +98,13 @@ fun CMRBentoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val cardContentColor = MaterialTheme.colorScheme.onSurface
     if (onClick != null) {
         Surface(
             onClick = onClick,
             shape = shape,
             color = containerColor,
+            contentColor = cardContentColor,
             border = BorderStroke(1.dp, borderColor),
             shadowElevation = shadowElevation,
             modifier = modifier,
@@ -112,6 +114,7 @@ fun CMRBentoCard(
         Surface(
             shape = shape,
             color = containerColor,
+            contentColor = cardContentColor,
             border = BorderStroke(1.dp, borderColor),
             shadowElevation = shadowElevation,
             modifier = modifier,

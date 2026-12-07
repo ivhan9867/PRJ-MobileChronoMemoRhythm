@@ -1,18 +1,25 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +29,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,9 +42,23 @@ import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.PomodoroPhase
 import com.example.model.SubRoute
-import com.example.util.RhythmEngine
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
+import com.example.ui.theme.*
+import com.example.util.PrayerTimesCalculator
 import com.example.viewmodel.CMRViewModel
+import kotlinx.coroutines.delay
+import java.util.Date
+import kotlin.math.PI
+import kotlin.math.sin
 
+/**
+ * #SOFTDAY Breathing Space Zen Mode Overlay.
+ * Supports both dreamy Pastel Light Mode and rich Velvety Twilight Dark Mode,
+ * featuring a translucent 3D glass ring/dome cradling multi-expression animated Capi,
+ * interactive hydration/prayer/posture reminder cards, and clean 2-pill controls.
+ */
 @Composable
 fun ZenFocusOverlay(
     state: CMRState,
@@ -45,227 +69,473 @@ fun ZenFocusOverlay(
     val secondsLeft by viewModel.focusSecondsLeft.collectAsState()
     val isRunning by viewModel.focusRunning.collectAsState()
     val pomodoroPhase by viewModel.pomodoroPhase.collectAsState()
+    val haptic = LocalHapticFeedback.current
+    val lang = LocalAppLanguage.current
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
     val isBreak = pomodoroPhase == PomodoroPhase.BREAK
+    val today = CMRDefaults.toDateKey()
+
     val activeSubject = state.studySchedule.linkedTaskTitle?.takeIf { it.isNotBlank() }
         ?: state.studySchedule.subject
     val activeTrack = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
-    val streak = RhythmEngine.computeFocusStreak(state.studySessions)
+    val waterMlToday = if (state.waterDate == today) state.waterMlToday else 0
+    val waterGoalMl = state.waterGoalMl.coerceIn(500, 6000)
+
+    val nextPrayerLabel = remember(
+        state.prayerReminderEnabled,
+        state.prayerCity,
+        state.prayerLatitude,
+        state.prayerLongitude,
+        state.prayerUtcOffset,
+        state.timezone,
+        lang
+    ) {
+        if (!state.prayerReminderEnabled) null
+        else {
+            val sched = PrayerTimesCalculator.calculateForState(state, Date())
+            val np = PrayerTimesCalculator.getNextPrayer(sched)
+            "${CMRLang.prayerName(np.name, lang)} · ${np.timeHHmm}"
+        }
+    }
 
     val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
     val progress = if (maxSec > 0f) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
 
-    val infiniteTransition = rememberInfiniteTransition(label = "zen_breathing")
-    val breathFraction by infiniteTransition.animateFloat(
+    // Multi-expression animated Capi cycle (auto-rotates calmly while running, or tap Capi anytime!)
+    val runningMoodCycle = remember(isBreak) {
+        if (isBreak) {
+            listOf(CapybaraMood.DUCK_ON_HEAD, CapybaraMood.CHILL_FLOAT, CapybaraMood.HAPPY_SPARKLE, CapybaraMood.LOVE_HEART)
+        } else {
+            listOf(CapybaraMood.FOCUS_MUSIC, CapybaraMood.CHILL_FLOAT, CapybaraMood.DUCK_ON_HEAD, CapybaraMood.HAPPY_SPARKLE)
+        }
+    }
+    var moodTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isRunning, isBreak) {
+        while (isRunning) {
+            delay(20000L)
+            moodTick = (moodTick + 1) % runningMoodCycle.size
+        }
+    }
+
+    val activeCapiMood = when {
+        !isRunning && progress > 0.02f -> CapybaraMood.LOADING_TIRED
+        !isRunning -> CapybaraMood.PEEK_HI
+        progress >= 0.85f && !isBreak -> CapybaraMood.HAPPY_SPARKLE
+        else -> runningMoodCycle[moodTick % runningMoodCycle.size]
+    }
+
+    // Cycling interactive Reminder Cards (0 = Posture/Breath, 1 = Hydration +250ml, 2 = Prayer if enabled)
+    val reminderCount = if (nextPrayerLabel != null) 3 else 2
+    var activeReminderIdx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reminderCount) {
+        while (true) {
+            delay(14000L)
+            activeReminderIdx = (activeReminderIdx + 1) % reminderCount
+        }
+    }
+
+    // Smooth infinite breathing + drifting clouds animation
+    val inf = rememberInfiniteTransition(label = "softday_zen_env")
+    val breathFraction by inf.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3800, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 4000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "zen_breath_alpha"
+        label = "zen_breath"
+    )
+    val cloudPhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "zen_clouds"
     )
 
-    val accentColor = if (isBreak) Color(0xFFFBBF24) else Color(0xFF34D399)
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF0A0F1F), Color(0xFF131B33), Color(0xFF0D1428))
-    )
+    // Adaptive SoftDay Light & Velvety Twilight Dark palettes
+    val bgBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF171B36), Color(0xFF251F49), Color(0xFF1A2544))
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFFFFF6EE), Color(0xFFFDECE5), Color(0xFFF3ECFF))
+        )
+    }
+    val primaryInk = if (isDark) Color(0xFFF8FAFF) else Color(0xFF191B26)
+    val secondaryInk = if (isDark) Color(0xFFBDC6E4) else Color(0xFF6B7088)
+    val topCircleBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.86f)
+    val badgeBg = if (isDark) CMRPrimaryLight.copy(alpha = 0.25f) else Color(0xFFEBE2FF)
+    val badgeFg = if (isDark) Color(0xFFE0D9FF) else Color(0xFF5D46B8)
+    val cardBg = if (isDark) Color(0xFF242B4D).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.84f)
+    val cardBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgBrush)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp)
             .testTag("zen_focus_overlay")
     ) {
+        // Dreamy Drifting SoftDay Clouds (Pastel Cream/Lavender in Light, Luminous Twilight Clouds + Stars in Dark)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val drift1 = sin(cloudPhase * 2f * PI.toFloat()) * w * 0.045f
+            val drift2 = sin((cloudPhase + 0.35f) * 2f * PI.toFloat()) * w * 0.035f
+
+            val cloudPeach = if (isDark) Color(0xFF6B46C1).copy(alpha = 0.22f) else Color(0xFFFFD6BF).copy(alpha = 0.56f)
+            val cloudLav = if (isDark) Color(0xFF4F46E5).copy(alpha = 0.24f) else Color(0xFFE4D8FF).copy(alpha = 0.62f)
+            val cloudPearl = if (isDark) Color(0xFF38BDF8).copy(alpha = 0.12f) else Color.White.copy(alpha = 0.72f)
+
+            // Upper-left billowing cloud cluster
+            drawCircle(cloudLav, radius = w * 0.34f, center = Offset(w * 0.12f + drift1, h * 0.28f))
+            drawCircle(cloudPeach, radius = w * 0.26f, center = Offset(w * 0.26f - drift2, h * 0.21f))
+            // Upper-right billowing cloud cluster
+            drawCircle(cloudPeach, radius = w * 0.32f, center = Offset(w * 0.88f - drift1, h * 0.26f))
+            drawCircle(cloudLav, radius = w * 0.24f, center = Offset(w * 0.78f + drift2, h * 0.36f))
+            // Lower soft horizon cloud puffs framing the timer
+            drawCircle(cloudPearl, radius = w * 0.38f, center = Offset(w * 0.18f + drift2, h * 0.62f))
+            drawCircle(cloudPearl, radius = w * 0.36f, center = Offset(w * 0.84f - drift2, h * 0.60f))
+            drawCircle(cloudLav, radius = w * 0.30f, center = Offset(w * 0.50f + drift1 * 0.5f, h * 0.74f))
+
+            if (isDark) {
+                // Soft twinkling twilight stars
+                val stars = listOf(
+                    Triple(0.14f, 0.12f, 2.2f),
+                    Triple(0.84f, 0.14f, 2.5f),
+                    Triple(0.28f, 0.18f, 1.8f),
+                    Triple(0.72f, 0.19f, 2.0f),
+                    Triple(0.10f, 0.44f, 1.7f),
+                    Triple(0.91f, 0.42f, 2.1f),
+                    Triple(0.22f, 0.52f, 1.6f),
+                    Triple(0.80f, 0.50f, 1.8f)
+                )
+                stars.forEachIndexed { i, (sx, sy, sr) ->
+                    val tw = 0.35f + 0.65f * ((sin((cloudPhase * 2f + i * 0.27f) * 2f * PI.toFloat()) + 1f) / 2f)
+                    drawCircle(
+                        color = Color(0xFFE0E7FF).copy(alpha = tw * 0.75f),
+                        radius = sr.dp.toPx(),
+                        center = Offset(w * sx, h * sy)
+                    )
+                }
+            }
+        }
+
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top bar
-            Row(
+            // Top Header: Circular Back | Title + Duration Pill | Circular Sound Toggle
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(accentColor)
-                        )
-                        Text(
-                            text = if (isBreak) "WAKTU JEDA" else "MODE ZEN · FOKUS",
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    }
-                }
-
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (streak > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = accentColor.copy(alpha = 0.14f)
-                        ) {
-                            Text(
-                                text = "Streak ${streak}h",
-                                color = accentColor,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    Surface(
+                        onClick = onExit,
+                        shape = CircleShape,
+                        color = topCircleBg,
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .testTag("zen_exit_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = tr("Kembali", "Back"),
+                                tint = primaryInk,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    IconButton(
-                        onClick = onExit,
+                    Text(
+                        text = if (isBreak) tr("Ruang Rehat", "Breathing Space") else activeSubject,
+                        color = primaryInk,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .testTag("zen_exit_button")
+                            .weight(1f)
+                            .padding(horizontal = 12.dp)
+                    )
+
+                    Surface(
+                        onClick = {
+                            if (activeTrack != null) {
+                                viewModel.togglePlayPause()
+                            } else {
+                                onExit()
+                                viewModel.navigateToSub(SubRoute.Musik)
+                            }
+                        },
+                        shape = CircleShape,
+                        color = topCircleBg,
+                        shadowElevation = 3.dp,
+                        modifier = Modifier.size(42.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Keluar Mode Zen",
-                            tint = Color.White
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = when {
+                                    activeTrack == null -> Icons.Default.Headphones
+                                    state.music.isPlaying -> Icons.AutoMirrored.Filled.VolumeUp
+                                    else -> Icons.AutoMirrored.Filled.VolumeOff
+                                },
+                                contentDescription = tr("Audio fokus", "Focus audio"),
+                                tint = if (state.music.isPlaying) cmrPrimaryAccent() else primaryInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
+                }
+
+                // Soft Lavender Duration Pill Badge
+                Surface(
+                    shape = CircleShape,
+                    color = badgeBg
+                ) {
+                    val mins = if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes
+                    Text(
+                        text = if (isBreak) {
+                            tr("Rehat $mins menit", "$mins-minute reset")
+                        } else {
+                            tr("Fokus $mins menit", "$mins-minute focus")
+                        },
+                        color = badgeFg,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                    )
                 }
             }
 
-            // Centerpiece Breathing Timer Ring
+            // Centerpiece: Translucent 3D Glass Ring / Dome Cradling Multi-Expression Animated Capi
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val domeScale = 0.96f + 0.06f * breathFraction
+                val floatY = -5f * breathFraction
+
                 Box(
-                    modifier = Modifier.size(264.dp),
+                    modifier = Modifier
+                        .size(236.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            moodTick = (moodTick + 1) % runningMoodCycle.size
+                        },
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val baseRadius = size.minDimension / 2f - 18.dp.toPx()
+                    // Back translucent glowing glass dome & progress halo
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = domeScale
+                                scaleY = domeScale
+                            }
+                    ) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val domeR = size.minDimension * 0.37f
 
-                        // Gentle breathing halo while timer is running
-                        if (isRunning) {
-                            val haloRadius = baseRadius + (4.dp.toPx() + 12.dp.toPx() * breathFraction)
-                            drawCircle(
-                                color = accentColor.copy(alpha = 0.05f + 0.09f * breathFraction),
-                                radius = haloRadius,
-                                center = center
+                        // Outer dreamy breathing glow
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    (if (isDark) CMRPrimaryLight else Color(0xFFFFCBA8)).copy(alpha = 0.36f),
+                                    (if (isDark) CMRPrimaryPurple else Color(0xFFD5C2FF)).copy(alpha = 0.18f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(cx, cy),
+                                radius = size.minDimension * 0.50f
+                            ),
+                            radius = size.minDimension * 0.50f,
+                            center = Offset(cx, cy)
+                        )
+
+                        // Back translucent crystal sphere dome behind Capi
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.14f else 0.55f),
+                                    (if (isDark) Color(0xFF9F7AEA) else Color(0xFFF3E4FF)).copy(alpha = if (isDark) 0.18f else 0.32f),
+                                    Color.White.copy(alpha = if (isDark) 0.06f else 0.12f)
+                                ),
+                                center = Offset(cx - domeR * 0.22f, cy - domeR * 0.28f),
+                                radius = domeR * 1.15f
+                            ),
+                            radius = domeR,
+                            center = Offset(cx, cy - 6.dp.toPx())
+                        )
+                        // Subtle dome rim stroke
+                        drawCircle(
+                            color = Color.White.copy(alpha = if (isDark) 0.28f else 0.78f),
+                            radius = domeR,
+                            center = Offset(cx, cy - 6.dp.toPx()),
+                            style = Stroke(width = 1.6.dp.toPx())
+                        )
+
+                        // Warm glowing peach-gold cushion pool under Capi
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    (if (isDark) Color(0xFFFBBF24) else Color(0xFFFFD89C)).copy(alpha = if (isDark) 0.35f else 0.65f),
+                                    (if (isDark) Color(0xFFA78BFA) else Color(0xFFFFC5B5)).copy(alpha = if (isDark) 0.16f else 0.32f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(cx, cy + domeR * 0.42f),
+                                radius = domeR * 0.95f
+                            ),
+                            topLeft = Offset(cx - domeR * 0.92f, cy + domeR * 0.10f),
+                            size = Size(domeR * 1.84f, domeR * 0.68f)
+                        )
+                    }
+
+                    // Multi-Expression Animated Capi Floating Inside Glass Dome
+                    Box(
+                        modifier = Modifier
+                            .offset(y = (-4).dp)
+                            .graphicsLayer { translationY = floatY },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CapybaraMascot(
+                            mood = activeCapiMood,
+                            size = 136.dp,
+                            animated = true
+                        )
+                    }
+
+                    // Front Translucent 3D Crystal Ring (wrapping foreground bottom edge + progress glow!)
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = domeScale
+                                scaleY = domeScale
+                            }
+                    ) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val ringW = size.width * 0.88f
+                        val ringH = size.height * 0.34f
+                        val ringTopLeft = Offset(cx - ringW / 2f, cy + size.height * 0.02f)
+
+                        // Soft frosted front ring body
+                        drawArc(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    (if (isDark) Color(0xFFC4B5FD) else Color(0xFFFFD0BA)).copy(alpha = if (isDark) 0.48f else 0.72f),
+                                    Color.White.copy(alpha = if (isDark) 0.34f else 0.78f),
+                                    (if (isDark) Color(0xFF93C5FD) else Color(0xFFFFC5B0)).copy(alpha = if (isDark) 0.48f else 0.72f)
+                                )
+                            ),
+                            startAngle = 8f,
+                            sweepAngle = 164f,
+                            useCenter = false,
+                            topLeft = ringTopLeft,
+                            size = Size(ringW, ringH),
+                            style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        // Specular crisp white rim shine on glass torus
+                        drawArc(
+                            color = Color.White.copy(alpha = if (isDark) 0.55f else 0.92f),
+                            startAngle = 22f,
+                            sweepAngle = 136f,
+                            useCenter = false,
+                            topLeft = Offset(ringTopLeft.x + 2.dp.toPx(), ringTopLeft.y + 1.dp.toPx()),
+                            size = Size(ringW - 4.dp.toPx(), ringH - 2.dp.toPx()),
+                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        // Live progress arc trace along front glass ring
+                        if (progress > 0.01f) {
+                            drawArc(
+                                color = if (isBreak) cmrAmberAccent() else cmrPrimaryAccent(),
+                                startAngle = 172f,
+                                sweepAngle = -(164f * progress),
+                                useCenter = false,
+                                topLeft = Offset(ringTopLeft.x, ringTopLeft.y + 4.dp.toPx()),
+                                size = Size(ringW, ringH),
+                                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
-
-                        val strokePx = 10.dp.toPx()
-                        val topLeft = Offset(center.x - baseRadius, center.y - baseRadius)
-                        val arcSize = Size(baseRadius * 2f, baseRadius * 2f)
-
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.10f),
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        )
-
-                        drawArc(
-                            color = accentColor,
-                            startAngle = -90f,
-                            sweepAngle = (360f * progress).coerceAtLeast(if (isRunning) 4f else 0f),
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = CMRDefaults.formatSecondsToTime(secondsLeft),
-                            color = Color.White,
-                            fontSize = 54.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
-                        )
-                        Text(
-                            text = if (isRunning) {
-                                if (isBreak) "Tarik napas, lepaskan sejenak" else "Tetap hadir pada satu tugas"
-                            } else {
-                                "Siap memulai sesi"
-                            },
-                            color = Color.White.copy(alpha = 0.65f),
-                            fontSize = 12.sp
-                        )
                     }
                 }
 
-                // Current Task / Subject Title
+                // Breathing Cue + Giant Crisp Timer + Time Remaining
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = if (isBreak) "Istirahat sejenak" else activeSubject,
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        text = when {
+                            !isRunning && progress > 0.02f -> tr("Sesi dijeda sejenak", "Session paused")
+                            !isRunning -> tr("Siap mulai fokus tenang", "Ready for calm focus")
+                            isBreak && breathFraction < 0.5f -> tr("Tarik napas pelan", "Breathe in slowly")
+                            isBreak -> tr("Hembuskan dengan tenang", "Exhale gently")
+                            breathFraction < 0.5f -> tr("Fokus satu langkah kecil", "Stay gently in flow")
+                            else -> tr("Tarik napas pelan", "Breathe in slowly")
+                        },
+                        color = primaryInk,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Fokus ${state.studySchedule.focusMinutes}m · Jeda ${state.studySchedule.breakMinutes}m",
-                        color = Color.White.copy(alpha = 0.58f),
-                        fontSize = 12.sp
+                        text = CMRDefaults.formatSecondsToTime(secondsLeft),
+                        color = primaryInk,
+                        fontSize = 58.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = tr("Waktu tersisa", "Time remaining"),
+                        color = secondaryInk,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
-                // Adaptive duration presets (only when paused)
+                // Quick Adaptive Duration Presets (shown cleanly when paused before start)
                 if (!isRunning && !isBreak) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            Triple("Ringan 15m", 15, 5),
-                            Triple("Standar 25m", 25, 5),
-                            Triple("Deep 45m", 45, 10)
+                            Triple(tr("Ringan 15m", "Light 15m"), 15, 5),
+                            Triple(tr("Standar 25m", "Classic 25m"), 25, 5),
+                            Triple(tr("Deep 45m", "Deep 45m"), 45, 10)
                         ).forEach { (label, fMin, bMin) ->
                             val selected = state.studySchedule.focusMinutes == fMin
                             Surface(
                                 onClick = { viewModel.applyAdaptivePomodoroPreset(fMin, bMin) },
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (selected) accentColor.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.06f),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) accentColor.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.14f)
-                                )
+                                shape = CircleShape,
+                                color = if (selected) cmrActivePillContainerColor() else topCircleBg,
+                                border = if (selected) null else BorderStroke(1.dp, cardBorder)
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (selected) accentColor else Color.White.copy(alpha = 0.8f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    color = if (selected) Color.White else primaryInk,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -273,36 +543,214 @@ fun ZenFocusOverlay(
                 }
             }
 
-            // Bottom Controls & Minimal Music Pill
+            // Bottom Section: Interactive SoftDay Reminder Card + 2-Pill Action Controls
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                // SoftDay Frosted Reminder Card (Posture / Hydration +250ml / Next Prayer)
+                Surface(
+                    onClick = { activeReminderIdx = (activeReminderIdx + 1) % reminderCount },
+                    shape = RoundedCornerShape(24.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cardBorder),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedButton(
-                        onClick = { viewModel.finishFocusSession() },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        modifier = Modifier.height(50.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(if (isBreak) "Lewati Jeda" else "Selesaikan", fontWeight = FontWeight.SemiBold)
-                    }
+                        AnimatedContent(
+                            targetState = activeReminderIdx % reminderCount,
+                            transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) },
+                            label = "zen_reminder_card"
+                        ) { cardIdx ->
+                            when (cardIdx) {
+                                1 -> {
+                                    // Hydration Reminder with 1-tap +250ml action
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = cmrSkyAccent().copy(alpha = 0.16f),
+                                            modifier = Modifier.size(40.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.WaterDrop,
+                                                    contentDescription = null,
+                                                    tint = cmrSkyAccent(),
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = tr("Jaga cairan tubuhmu.", "Stay hydrated."),
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryInk
+                                            )
+                                            Text(
+                                                text = tr(
+                                                    "Air hari ini $waterMlToday / $waterGoalMl ml",
+                                                    "Today's water $waterMlToday / $waterGoalMl ml"
+                                                ),
+                                                fontSize = 12.sp,
+                                                color = secondaryInk
+                                            )
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                viewModel.addWaterMl(250)
+                                            },
+                                            shape = CircleShape,
+                                            color = cmrSkyAccent().copy(alpha = 0.20f)
+                                        ) {
+                                            Text(
+                                                text = "+250ml",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cmrSkyAccent(),
+                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                2 -> {
+                                    // Prayer Reminder Card
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = cmrMintAccent().copy(alpha = 0.16f),
+                                            modifier = Modifier.size(40.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.NotificationsActive,
+                                                    contentDescription = null,
+                                                    tint = cmrMintAccent(),
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = tr("Pengingat Waktu Sholat", "Next Prayer Reminder"),
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryInk
+                                            )
+                                            Text(
+                                                text = nextPrayerLabel ?: tr("Jadwal sholat aktif", "Prayer schedule active"),
+                                                fontSize = 12.sp,
+                                                color = secondaryInk
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    // Classic SoftDay Calm Posture & Breathing Reminder
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = cmrPrimaryAccent().copy(alpha = 0.15f),
+                                            modifier = Modifier.size(40.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Air,
+                                                    contentDescription = null,
+                                                    tint = cmrPrimaryAccent(),
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = tr("Rilekskan bahumu.", "Let your shoulders drop."),
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryInk
+                                            )
+                                            Text(
+                                                text = tr(
+                                                    "Temukan ritme yang nyaman, fokus perlahan.",
+                                                    "Find a rhythm that feels easy."
+                                                ),
+                                                fontSize = 12.sp,
+                                                color = secondaryInk
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
+                        // Subtle reminder page dots + tap hint
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(reminderCount) { i ->
+                                val active = (activeReminderIdx % reminderCount) == i
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = 3.dp)
+                                        .width(if (active) 16.dp else 5.dp)
+                                        .height(5.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (active) cmrPrimaryAccent()
+                                            else secondaryInk.copy(alpha = 0.28f)
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // SoftDay Signature 2-Pill Action Bar: Pause/Start + End Session
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Button(
-                        onClick = { viewModel.toggleFocusRunning() },
-                        shape = RoundedCornerShape(14.dp),
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.toggleFocusRunning()
+                        },
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = Color(0xFF0A0F1F)
+                            containerColor = if (isDark) CMRPrimaryLight else Color(0xFF141724),
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
-                            .height(50.dp)
-                            .widthIn(min = 148.dp)
+                            .weight(1f)
+                            .height(54.dp)
                             .testTag("zen_toggle_button")
                     ) {
                         Icon(
@@ -312,75 +760,35 @@ fun ZenFocusOverlay(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isRunning) "Jeda" else "Mulai",
-                            fontWeight = FontWeight.ExtraBold,
+                            text = if (isRunning) tr("Jeda", "Pause") else tr("Mulai", "Start"),
+                            fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
                     }
-                }
 
-                // Minimal Focus Audio Bar
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
+                    OutlinedButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.finishFocusSession()
+                        },
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (isDark) Color.White.copy(alpha = 0.28f) else Color(0xFF191B26).copy(alpha = 0.28f)
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.65f),
+                            contentColor = primaryInk
+                        ),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .weight(1f)
+                            .height(54.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Headphones,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.78f),
-                            modifier = Modifier.size(18.dp)
-                        )
                         Text(
-                            text = activeTrack?.title ?: "Tambahkan musik lokal pengiring fokus",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            text = if (isBreak) tr("Lewati jeda", "Skip reset") else tr("Akhiri sesi", "End session"),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp
                         )
-                        if (activeTrack != null) {
-                            IconButton(
-                                onClick = { viewModel.togglePlayPause() },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (state.music.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (state.music.isPlaying) "Jeda musik" else "Putar musik",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { viewModel.nextTrack(1) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.SkipNext,
-                                    contentDescription = "Lagu berikutnya",
-                                    tint = Color.White.copy(alpha = 0.8f),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        } else {
-                            TextButton(
-                                onClick = {
-                                    onExit()
-                                    viewModel.navigateToSub(SubRoute.Musik)
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text("Pilih", color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
                     }
                 }
             }
