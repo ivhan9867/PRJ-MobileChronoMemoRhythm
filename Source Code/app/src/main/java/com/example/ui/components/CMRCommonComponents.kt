@@ -101,17 +101,20 @@ fun CMRTopBar(
     onNotificationClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
-    val initials = userName.trim().split("\\s+".toRegex())
-        .mapNotNull { it.firstOrNull()?.uppercase() }
-        .take(2)
-        .joinToString("")
-        .ifEmpty { "CM" }
+    val initials = remember(userName) {
+        userName.trim().split("\\s+".toRegex())
+            .mapNotNull { it.firstOrNull()?.uppercase() }
+            .take(2)
+            .joinToString("")
+            .ifEmpty { "CM" }
+    }
+    val activePillBg = cmrActivePillContainerColor()
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(58.dp)
+            .height(62.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -120,54 +123,62 @@ fun CMRTopBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // High-contrast Obsidian/Indigo Taurus AI pill
             Surface(
                 onClick = onAgentClick,
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                shape = CircleShape,
+                color = activePillBg,
+                shadowElevation = 3.dp,
                 modifier = Modifier.testTag("top_agent_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = "Taurus AI",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
+                        tint = CMRLimeMint,
+                        modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = "Taurus",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
                     )
                 }
             }
 
+            // Crisp circular white notification button (Ref 1 + Ref 2 style)
             Box {
-                IconButton(
+                Surface(
                     onClick = onNotificationClick,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    shadowElevation = 2.dp,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .testTag("top_notification_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Notifikasi",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = "Notifikasi",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
                 if (unreadNotifications > 0) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 6.dp, end = 6.dp)
+                            .offset(x = 2.dp, y = (-2).dp)
                             .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
                             .clip(CircleShape)
                             .background(CMRDanger)
@@ -178,36 +189,45 @@ fun CMRTopBar(
                             text = if (unreadNotifications > 9) "9+" else "$unreadNotifications",
                             color = Color.White,
                             fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             lineHeight = 10.sp
                         )
                     }
                 }
             }
 
-            Box(
+            // Profile avatar with clean luminous ring
+            Surface(
+                onClick = onProfileClick,
+                shape = CircleShape,
+                color = Color.Transparent,
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
+                shadowElevation = 3.dp,
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryGradient)
-                    .clickable(onClick = onProfileClick)
-                    .testTag("top_profile_avatar"),
-                contentAlignment = Alignment.Center
+                    .size(40.dp)
+                    .testTag("top_profile_avatar")
             ) {
-                if (!userPhotoUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = userPhotoUrl,
-                        contentDescription = "Profil $userName",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Text(
-                        text = initials,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(PrimaryGradient),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!userPhotoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = userPhotoUrl,
+                            contentDescription = "Profil $userName",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = initials,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
             }
         }
@@ -221,62 +241,74 @@ fun CMRSubTopBar(
     onBack: () -> Unit,
     onAgentClick: () -> Unit = {}
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(64.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(60.dp)
-                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f)
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("sub_topbar_back")
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("sub_topbar_back")
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Kembali",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(19.dp)
                     )
-                }
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1
-                    )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
                 }
             }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
 
-            IconButton(
-                onClick = onAgentClick,
-                modifier = Modifier.testTag("sub_topbar_agent")
-            ) {
+        Surface(
+            onClick = onAgentClick,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("sub_topbar_agent")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = "Buka Taurus AI",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
@@ -289,85 +321,90 @@ fun CMRBottomNav(
     onSelectTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    val activePillBg = cmrActivePillContainerColor()
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .shadow(14.dp, RoundedCornerShape(32.dp)),
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
         ) {
-            MainTab.entries.forEach { tab ->
-                val selected = activeTab == tab
-                val icon = when (tab) {
-                    MainTab.Beranda -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-                    MainTab.Kalender -> if (selected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
-                    MainTab.Fokus -> if (selected) Icons.Filled.Timer else Icons.Outlined.Timer
-                    MainTab.Kelas -> if (selected) Icons.Filled.School else Icons.Outlined.School
-                    MainTab.Lainnya -> if (selected) Icons.Filled.Widgets else Icons.Outlined.Widgets
-                }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(66.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                MainTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    val icon = when (tab) {
+                        MainTab.Beranda -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+                        MainTab.Kalender -> if (selected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
+                        MainTab.Fokus -> if (selected) Icons.Filled.Timer else Icons.Outlined.Timer
+                        MainTab.Kelas -> if (selected) Icons.Filled.School else Icons.Outlined.School
+                        MainTab.Lainnya -> if (selected) Icons.Filled.Widgets else Icons.Outlined.Widgets
+                    }
 
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.12f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "nav_icon_scale_${tab.name}"
-                )
-                val pillColor by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                    animationSpec = tween(200),
-                    label = "nav_pill_color_${tab.name}"
-                )
-                val contentTint by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(200),
-                    label = "nav_tint_${tab.name}"
-                )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "nav_icon_scale_${tab.name}"
+                    )
+                    val pillBg by animateColorAsState(
+                        targetValue = if (selected) activePillBg else Color.Transparent,
+                        animationSpec = tween(220),
+                        label = "nav_pill_bg_${tab.name}"
+                    )
+                    val contentTint by animateColorAsState(
+                        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(220),
+                        label = "nav_tint_${tab.name}"
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable { onSelectTab(tab) }
-                        .testTag("nav_tab_${tab.name.lowercase()}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(pillBg)
+                            .clickable { onSelectTab(tab) }
+                            .testTag("nav_tab_${tab.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(pillColor)
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = tab.title,
                                 tint = contentTint,
                                 modifier = Modifier
-                                    .size(21.dp)
+                                    .size(20.dp)
                                     .scale(iconScale)
                             )
+                            Text(
+                                text = tab.title,
+                                fontSize = 9.5.sp,
+                                maxLines = 1,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = contentTint
+                            )
                         }
-                        Text(
-                            text = tab.title,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = contentTint
-                        )
                     }
                 }
             }
@@ -592,19 +629,21 @@ fun CMRFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fabBg = cmrActivePillContainerColor()
     FloatingActionButton(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        containerColor = CMRPrimary,
+        shape = CircleShape,
+        containerColor = fabBg,
         contentColor = Color.White,
-        elevation = FloatingActionButtonDefaults.elevation(8.dp),
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp),
         modifier = modifier
+            .size(56.dp)
             .testTag("cmr_fab_quick_add")
     ) {
         Icon(
             imageVector = Icons.Default.Add,
             contentDescription = "Tambah cepat",
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }

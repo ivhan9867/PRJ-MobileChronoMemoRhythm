@@ -1,5 +1,6 @@
 package com.example.util
 
+import androidx.compose.runtime.Immutable
 import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.CalendarEventItem
@@ -8,11 +9,13 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.math.roundToInt
 
+@Immutable
 data class ScheduleConflict(
     val first: CalendarEventItem,
     val second: CalendarEventItem
 )
 
+@Immutable
 data class DailyRhythmPoint(
     val dateKey: String,
     val dayShort: String,
@@ -21,6 +24,7 @@ data class DailyRhythmPoint(
     val isToday: Boolean
 )
 
+@Immutable
 data class DailyRhythmSnapshot(
     val overallScore: Int,
     val sleepScore: Int,

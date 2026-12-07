@@ -23,9 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -43,33 +43,36 @@ import com.example.util.DailyRhythmSnapshot
 import java.util.Locale
 import kotlin.math.max
 
+/**
+ * High-contrast thick ring gauge inspired by Reference 1's obsidian progress ring.
+ */
 @Composable
 fun RhythmRingGauge(
     score: Int,
     modifier: Modifier = Modifier,
-    size: Dp = 82.dp,
-    strokeWidth: Dp = 7.dp,
+    size: Dp = 92.dp,
+    strokeWidth: Dp = 9.dp,
     onDarkSurface: Boolean = true
 ) {
     val clamped = score.coerceIn(0, 100)
     val animatedProgress by animateFloatAsState(
         targetValue = clamped / 100f,
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
         label = "rhythm_ring_progress"
     )
 
     val arcColor = when {
-        clamped >= 76 -> if (onDarkSurface) Color(0xFF34D399) else CMRMint
+        clamped >= 76 -> if (onDarkSurface) CMRLimeMint else CMRMint
         clamped >= 55 -> if (onDarkSurface) Color(0xFFFBBF24) else CMRAmber
         else -> if (onDarkSurface) Color(0xFFFB7185) else CMRDanger
     }
     val trackColor = if (onDarkSurface) {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.14f)
     } else {
         MaterialTheme.colorScheme.surfaceVariant
     }
     val valueColor = if (onDarkSurface) Color.White else MaterialTheme.colorScheme.onSurface
-    val subColor = if (onDarkSurface) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val subColor = if (onDarkSurface) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier.size(size),
@@ -89,35 +92,155 @@ fun RhythmRingGauge(
                 size = arcSize,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
-
-            if (animatedProgress > 0.005f) {
-                drawArc(
-                    color = arcColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f * animatedProgress,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
-            }
+            drawArc(
+                color = arcColor,
+                startAngle = -90f,
+                sweepAngle = 360f * animatedProgress,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
         }
-
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "$clamped",
+                text = "$clamped%",
                 color = valueColor,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
                 style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
             )
             Text(
-                text = "SKOR",
+                text = "ritme",
                 color = subColor,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Medium
             )
+        }
+    }
+}
+
+/**
+ * 3-Column Bento Mini Ring Cards (Reference 2 signature!) displaying Sleep, Focus, and Task sub-scores.
+ */
+@Composable
+fun RhythmMiniPillarsRow(
+    snapshot: DailyRhythmSnapshot,
+    dailyGoalMinutes: Int,
+    onSleepClick: () -> Unit,
+    onFocusClick: () -> Unit,
+    onTaskClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        MiniPillarRingCard(
+            title = "Tidur",
+            valueLabel = "${snapshot.sleepScore}%",
+            subLabel = snapshot.averageSleepQuality?.let { String.format(Locale.US, "%.1f/5 ★", it) } ?: "Terjadwal",
+            progress = snapshot.sleepScore / 100f,
+            accentColor = Color(0xFFF59E0B),
+            onClick = onSleepClick,
+            modifier = Modifier.weight(1f)
+        )
+        MiniPillarRingCard(
+            title = "Fokus",
+            valueLabel = "${snapshot.todayFocusMinutes}m",
+            subLabel = "dari ${dailyGoalMinutes}m",
+            progress = snapshot.focusScore / 100f,
+            accentColor = CMRPrimary,
+            onClick = onFocusClick,
+            modifier = Modifier.weight(1f)
+        )
+        MiniPillarRingCard(
+            title = "Tugas",
+            valueLabel = "${snapshot.taskScore}%",
+            subLabel = "Terkendali",
+            progress = snapshot.taskScore / 100f,
+            accentColor = CMRSuccess,
+            onClick = onTaskClick,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun MiniPillarRingCard(
+    title: String,
+    valueLabel: String,
+    subLabel: String,
+    progress: Float,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val animProg by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "mini_pillar_$title"
+    )
+
+    CMRBentoCard(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = valueLabel,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+            )
+            Text(
+                text = "$title · $subLabel",
+                fontSize = 9.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Box(
+                modifier = Modifier.size(44.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 5.dp.toPx()
+                    val inset = strokePx / 2f
+                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                    drawArc(
+                        color = accentColor.copy(alpha = 0.16f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = accentColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f * animProg.coerceAtLeast(0.06f),
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(accentColor.copy(alpha = 0.25f))
+                )
+            }
         }
     }
 }
@@ -130,19 +253,18 @@ fun EnergyCheckInBar(
     onApplyLightPreset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val options: List<Triple<String, String, ImageVector>> = listOf(
+    val activePillBg = cmrActivePillContainerColor()
+    val moods: List<Triple<String, String, ImageVector>> = listOf(
         Triple("Segar", "Segar", Icons.Outlined.WbSunny),
         Triple("Stabil", "Stabil", Icons.Outlined.Spa),
         Triple("Lelah", "Lelah", Icons.Outlined.Bedtime)
     )
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    CMRBentoCard(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("energy_checkin_bar")
+            .testTag("energy_checkin_bar"),
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -154,16 +276,19 @@ fun EnergyCheckInBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Kondisi energi hari ini",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Energi hari ini",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Konteks adaptif",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary
+                    text = when (selectedMood) {
+                        "Lelah" -> "Ritme ringan disarankan"
+                        "Segar" -> "Siap sesi fokus penuh"
+                        else -> "Ritme harian seimbang"
+                    },
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -171,23 +296,15 @@ fun EnergyCheckInBar(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                options.forEach { (key, label, icon) ->
+                moods.forEach { (key, label, icon) ->
                     val isSelected = selectedMood == key
                     Surface(
                         onClick = { onSelectMood(key) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                         border = BorderStroke(
-                            width = if (isSelected) 1.2.dp else 0.8.dp,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                            }
+                            width = if (isSelected) 0.dp else 1.dp,
+                            color = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -201,15 +318,15 @@ fun EnergyCheckInBar(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = label,
-                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (isSelected) CMRLimeMint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -218,14 +335,14 @@ fun EnergyCheckInBar(
 
             AnimatedVisibility(visible = selectedMood == "Lelah" && currentFocusMinutes > 15) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -249,6 +366,10 @@ fun EnergyCheckInBar(
     }
 }
 
+/**
+ * Smooth Area Spline Chart (Reference 2 inspired!) with soft Indigo-Violet gradient area fill,
+ * crisp curve nodes, peak highlight badge, and sleep-quality overlay dots.
+ */
 @Composable
 fun WeeklyRhythmChartCard(
     snapshot: DailyRhythmSnapshot,
@@ -258,35 +379,23 @@ fun WeeklyRhythmChartCard(
     onShareDigest: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val barColor = MaterialTheme.colorScheme.primary
-    val mutedBarColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
-    val baselineColor = MaterialTheme.colorScheme.outlineVariant
-    val sleepLineColor = if (MaterialTheme.colorScheme.background.red < 0.2f) DarkAmber else CMRAmber
+    val lineColor = MaterialTheme.colorScheme.primary
+    val sleepColor = if (MaterialTheme.colorScheme.background == DarkBg) DarkAmber else CMRAmber
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val surfaceColor = MaterialTheme.colorScheme.surface
     val safeGoal = dailyGoalMinutes.coerceAtLeast(15)
-    val maxFocusValue = max(
-        safeGoal,
-        snapshot.weeklyPoints.maxOfOrNull { it.focusMinutes } ?: 0
-    ).coerceAtLeast(30)
+    val peakMinutes = snapshot.weeklyPoints.maxOfOrNull { it.focusMinutes } ?: 0
+    val maxFocusValue = max(safeGoal, peakMinutes).coerceAtLeast(30)
 
-    val clickableModifier = if (onCardClick != null) {
-        Modifier.clickable(onClick = onCardClick)
-    } else {
-        Modifier
-    }
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    CMRBentoCard(
+        onClick = onCardClick,
+        shape = RoundedCornerShape(22.dp),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .then(clickableModifier)
             .testTag(if (compact) "weekly_rhythm_compact_card" else "weekly_rhythm_detail_card")
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header
@@ -297,7 +406,7 @@ fun WeeklyRhythmChartCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = if (compact) "Tren Ritme 7 Hari" else "Analisis Ritme Pekan Ini",
+                        text = if (compact) "Progres Ritme 7 Hari" else "Analisis Ritme Pekan Ini",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -313,19 +422,27 @@ fun WeeklyRhythmChartCard(
                 }
 
                 if (compact && onCardClick != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Detail",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Lihat detail ritme",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Detail",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Lihat detail ritme",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 } else {
                     Row(
@@ -334,7 +451,7 @@ fun WeeklyRhythmChartCard(
                     ) {
                         if (snapshot.focusStreakDays > 0) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = CMRMint.copy(alpha = 0.14f)
                             ) {
                                 Text(
@@ -342,7 +459,7 @@ fun WeeklyRhythmChartCard(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = CMRMint,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -350,7 +467,7 @@ fun WeeklyRhythmChartCard(
                             IconButton(
                                 onClick = onShareDigest,
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .testTag("share_rhythm_digest_button")
                             ) {
                                 Icon(
@@ -365,17 +482,37 @@ fun WeeklyRhythmChartCard(
                 }
             }
 
-            // Legend
+            // Legend + Peak Pill (Ref 2 inspired!)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ChartLegendItem(color = barColor, label = "Fokus (menit)")
-                ChartLegendItem(color = sleepLineColor, label = "Kualitas tidur (1–5)")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ChartLegendItem(color = lineColor, label = "Fokus (menit)")
+                    ChartLegendItem(color = sleepColor, label = "Tidur (1–5)")
+                }
+                if (peakMinutes > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CMRPrimary
+                    ) {
+                        Text(
+                            text = "Puncak ${peakMinutes}m",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
             }
 
-            // Custom Canvas Chart
-            val chartHeight = if (compact) 96.dp else 132.dp
+            // Smooth Area Spline Chart Canvas (Reference 2 inspired)
+            val chartHeight = if (compact) 104.dp else 138.dp
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -384,12 +521,11 @@ fun WeeklyRhythmChartCard(
                 val points = snapshot.weeklyPoints
                 if (points.isEmpty()) return@Canvas
 
-                val topPad = 8.dp.toPx()
-                val bottomPad = 6.dp.toPx()
-                val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(24f)
+                val topPad = 12.dp.toPx()
+                val bottomPad = 8.dp.toPx()
+                val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(28f)
                 val baseY = size.height - bottomPad
                 val slotWidth = size.width / points.size
-                val barWidth = (slotWidth * 0.42f).coerceIn(10.dp.toPx(), 24.dp.toPx())
 
                 // Subtle horizontal baseline + dashed goal line
                 drawLine(
@@ -402,65 +538,100 @@ fun WeeklyRhythmChartCard(
                 val goalFraction = (safeGoal.toFloat() / maxFocusValue.toFloat()).coerceIn(0.15f, 1f)
                 val goalY = baseY - (usableHeight * goalFraction)
                 drawLine(
-                    color = barColor.copy(alpha = 0.25f),
+                    color = lineColor.copy(alpha = 0.25f),
                     start = Offset(0f, goalY),
                     end = Offset(size.width, goalY),
                     strokeWidth = 1.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                 )
 
-                val sleepOffsets = mutableListOf<Offset>()
+                val focusOffsets = points.mapIndexed { idx, pt ->
+                    val cx = slotWidth * idx + slotWidth / 2f
+                    val frac = (pt.focusMinutes.toFloat() / maxFocusValue.toFloat()).coerceIn(0f, 1f)
+                    val y = baseY - (usableHeight * frac)
+                    Offset(cx, y)
+                }
 
-                points.forEachIndexed { idx, pt ->
-                    val centerX = slotWidth * idx + slotWidth / 2f
-                    val focusFraction = (pt.focusMinutes.toFloat() / maxFocusValue.toFloat()).coerceIn(0f, 1f)
-                    val barHeight = if (pt.focusMinutes > 0) {
-                        (usableHeight * focusFraction).coerceAtLeast(6.dp.toPx())
-                    } else {
-                        4.dp.toPx()
+                // Smooth Bezier spline + translucent lavender-indigo area gradient under curve
+                if (focusOffsets.size >= 2) {
+                    val splinePath = Path().apply {
+                        moveTo(focusOffsets.first().x, focusOffsets.first().y)
+                        for (i in 0 until focusOffsets.lastIndex) {
+                            val p0 = focusOffsets[i]
+                            val p1 = focusOffsets[i + 1]
+                            val midX = (p0.x + p1.x) / 2f
+                            cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                        }
                     }
-                    val fill = when {
-                        pt.focusMinutes == 0 -> baselineColor.copy(alpha = 0.65f)
-                        pt.isToday -> barColor
-                        else -> mutedBarColor
+                    val fillPath = Path().apply {
+                        addPath(splinePath)
+                        lineTo(focusOffsets.last().x, baseY)
+                        lineTo(focusOffsets.first().x, baseY)
+                        close()
                     }
-
-                    drawRoundRect(
-                        color = fill,
-                        topLeft = Offset(centerX - barWidth / 2f, baseY - barHeight),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                lineColor.copy(alpha = 0.30f),
+                                CMRPrimaryPurple.copy(alpha = 0.12f),
+                                Color.Transparent
+                            ),
+                            startY = topPad,
+                            endY = baseY
+                        )
                     )
+                    drawPath(
+                        path = splinePath,
+                        color = lineColor,
+                        style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
 
-                    if (pt.sleepQuality != null) {
-                        val qFraction = (pt.sleepQuality.coerceIn(1, 5) / 5f)
-                        val qY = baseY - (usableHeight * qFraction)
-                        sleepOffsets.add(Offset(centerX, qY))
+                // Crisp circular nodes along the spline
+                focusOffsets.forEachIndexed { idx, pt ->
+                    val isToday = points[idx].isToday
+                    val hasValue = points[idx].focusMinutes > 0
+                    if (isToday || hasValue) {
+                        drawCircle(
+                            color = surfaceColor,
+                            radius = if (isToday) 5.dp.toPx() else 3.8.dp.toPx(),
+                            center = pt
+                        )
+                        drawCircle(
+                            color = lineColor,
+                            radius = if (isToday) 3.6.dp.toPx() else 2.6.dp.toPx(),
+                            center = pt
+                        )
                     }
                 }
 
-                // Draw connected sleep quality trend line
+                // Sleep quality trend overlay dots
+                val sleepOffsets = points.mapIndexedNotNull { idx, pt ->
+                    val q = pt.sleepQuality ?: return@mapIndexedNotNull null
+                    val cx = slotWidth * idx + slotWidth / 2f
+                    val qY = baseY - (usableHeight * (q.coerceIn(1, 5) / 5f))
+                    Offset(cx, qY)
+                }
                 if (sleepOffsets.size >= 2) {
-                    val path = Path().apply {
+                    val sleepPath = Path().apply {
                         moveTo(sleepOffsets.first().x, sleepOffsets.first().y)
                         for (i in 1 until sleepOffsets.size) {
                             lineTo(sleepOffsets[i].x, sleepOffsets[i].y)
                         }
                     }
                     drawPath(
-                        path = path,
-                        color = sleepLineColor.copy(alpha = 0.85f),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                        path = sleepPath,
+                        color = sleepColor.copy(alpha = 0.72f),
+                        style = Stroke(
+                            width = 1.8.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                        )
                     )
                 }
-
-                // Draw sleep nodes
                 sleepOffsets.forEach { pt ->
-                    drawCircle(
-                        color = sleepLineColor,
-                        radius = 3.5.dp.toPx(),
-                        center = pt
-                    )
+                    drawCircle(color = sleepColor, radius = 3.2.dp.toPx(), center = pt)
                 }
             }
 
@@ -478,17 +649,16 @@ fun WeeklyRhythmChartCard(
                 }
             }
 
-            // Empty gentle caption when no weekly data yet
             if (snapshot.weeklyFocusMinutes == 0 && snapshot.averageSleepQuality == null) {
                 Text(
-                    text = "Grafik akan terisi otomatis saat kamu menyelesaikan sesi fokus atau mencatat kualitas tidur.",
+                    text = "Grafik kurva akan terisi otomatis saat kamu menyelesaikan sesi fokus atau mencatat kualitas tidur.",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 15.sp
+                    lineHeight = 16.sp
                 )
             }
 
-            // Detailed 4-pillar score breakdown in Focus tab
+            // Detailed 4-pillar breakdown in Focus tab
             if (!compact) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
@@ -498,10 +668,10 @@ fun WeeklyRhythmChartCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RhythmSubScoreRow("Keteraturan Tidur", snapshot.sleepScore, MaterialTheme.colorScheme.primary)
-                    RhythmSubScoreRow("Fokus Harian", snapshot.focusScore, CMRMint)
-                    RhythmSubScoreRow("Kendali Tugas", snapshot.taskScore, MaterialTheme.colorScheme.secondary)
-                    RhythmSubScoreRow("Keseimbangan Jadwal", snapshot.scheduleScore, sleepLineColor)
+                    RhythmSubScoreRow("Keteraturan Tidur", snapshot.sleepScore, sleepColor)
+                    RhythmSubScoreRow("Fokus Harian", snapshot.focusScore, MaterialTheme.colorScheme.primary)
+                    RhythmSubScoreRow("Kendali Tugas", snapshot.taskScore, CMRMint)
+                    RhythmSubScoreRow("Keseimbangan Jadwal", snapshot.scheduleScore, CMRTeal)
                 }
             }
         }
@@ -553,7 +723,7 @@ private fun RhythmSubScoreRow(
             progress = { clamped / 100f },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
+                .height(6.dp)
                 .clip(RoundedCornerShape(3.dp)),
             color = color,
             trackColor = MaterialTheme.colorScheme.surfaceVariant

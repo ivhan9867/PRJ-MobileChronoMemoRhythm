@@ -1,5 +1,7 @@
 package com.example.model
 
+import androidx.compose.runtime.Immutable
+
 enum class MainTab(val title: String) {
     Beranda("Hari Ini"),
     Kalender("Kalender"),
@@ -49,6 +51,7 @@ enum class SheetType {
     AddClassScheduleSheet
 }
 
+@Immutable
 data class TaskItem(
     val id: Long,
     val title: String,
@@ -76,6 +79,7 @@ enum class EventEditScope {
     ALL
 }
 
+@Immutable
 data class CalendarEventItem(
     val id: Long,
     val title: String,
@@ -98,6 +102,7 @@ data class CalendarEventItem(
     val replacesEventId: Long? = null
 )
 
+@Immutable
 data class CourseItem(
     val id: Long,
     val name: String,
@@ -110,6 +115,7 @@ data class CourseItem(
     val memberNames: Map<String, String> = emptyMap()
 )
 
+@Immutable
 data class ClassAssignmentItem(
     val id: Long,
     val courseId: Long,
@@ -129,6 +135,7 @@ data class ClassAssignmentItem(
     val completedByUids: List<String> = emptyList()
 )
 
+@Immutable
 data class ClassScheduleItem(
     val id: Long,
     val courseId: Long,
@@ -153,6 +160,7 @@ data class ClassScheduleItem(
     val createdByUid: String? = null
 )
 
+@Immutable
 data class NoteItem(
     val id: Long,
     val title: String,
@@ -175,6 +183,7 @@ data class NoteItem(
     val createdByUid: String? = null
 )
 
+@Immutable
 data class TrackItem(
     val id: Long = System.currentTimeMillis(),
     val title: String,
@@ -185,6 +194,7 @@ data class TrackItem(
     val isLocal: Boolean = false
 )
 
+@Immutable
 data class StudyScheduleConfig(
     val subject: String = "Fokus Belajar",
     val startTime: String = "16:00",
@@ -195,6 +205,7 @@ data class StudyScheduleConfig(
     val days: List<String> = listOf("Sen", "Rab", "Jum")
 )
 
+@Immutable
 data class StudySessionRecord(
     val id: Long,
     val date: String,
@@ -202,6 +213,7 @@ data class StudySessionRecord(
     val subject: String
 )
 
+@Immutable
 data class SleepScheduleConfig(
     val bedtime: String = "22:00",
     val wakeTime: String = "06:00",
@@ -209,12 +221,14 @@ data class SleepScheduleConfig(
     val updatedAtMillis: Long = 0L
 )
 
+@Immutable
 data class SleepLogRecord(
     val id: Long,
     val date: String,
     val quality: Int
 )
 
+@Immutable
 data class MusicPlayerState(
     val trackIndex: Int = 0,
     val isPlaying: Boolean = false,
@@ -224,6 +238,7 @@ data class MusicPlayerState(
     val repeat: Boolean = false
 )
 
+@Immutable
 data class AgentMessageItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val role: String, // "user", "model"
@@ -237,6 +252,7 @@ data class AgentMessageItem(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+@Immutable
 data class NotificationItem(
     val id: Long,
     val title: String,
@@ -248,6 +264,7 @@ data class NotificationItem(
     val dateKey: String = ""
 )
 
+@Immutable
 data class CMRState(
     val tasks: List<TaskItem> = emptyList(),
     val events: List<CalendarEventItem> = emptyList(),

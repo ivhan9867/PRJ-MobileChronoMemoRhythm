@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -193,132 +195,142 @@ fun HomeScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Greeting Header
+        // 1. Editorial Greeting Header
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = CMRDefaults.formatIndonesianDate(today).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.1.sp
                 )
                 Text(
                     text = "Selamat $greeting, ${state.userName}",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
         }
 
-        // 2. Editorial Telemetry Rhythm Hero Card with Precision Ring Gauge
+        // 2. High-Contrast Obsidian Rhythm Hero Card (Reference 1 Signature Layout)
         item {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(14.dp, RoundedCornerShape(26.dp)),
+                shape = RoundedCornerShape(26.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(Color(0xFF1E2448), Color(0xFF2E336E), Color(0xFF3E3B8A))
-                            )
-                        )
-                        .padding(18.dp)
+                        .background(ObsidianHeroGradient)
+                        .padding(20.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Top status & streak row
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Text(
+                                text = "Progres Ritme Hari Ini",
+                                color = Color.White.copy(alpha = 0.90f),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = CMRLimeMint.copy(alpha = 0.18f)
                                 ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(CMRLimeMint)
+                                        )
+                                        Text(
+                                            text = rhythm.statusLabel,
+                                            color = CMRLimeMint,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                if (rhythm.focusStreakDays > 0) {
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = CircleShape,
                                         color = Color.White.copy(alpha = 0.14f)
                                     ) {
                                         Text(
-                                            text = rhythm.statusLabel,
+                                            text = "Streak ${rhythm.focusStreakDays}h",
                                             color = Color.White,
                                             fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
-                                    if (rhythm.focusStreakDays > 0) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color(0xFF34D399).copy(alpha = 0.22f)
-                                        ) {
-                                            Text(
-                                                text = "Streak ${rhythm.focusStreakDays}h",
-                                                color = Color(0xFF6EE7B7),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    }
                                 }
-
-                                Text(
-                                    text = "Ritme Hari Ini",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 17.sp
-                                )
-                                Text(
-                                    text = rhythm.insight,
-                                    color = Color.White.copy(alpha = 0.82f),
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp
-                                )
                             }
-
-                            RhythmRingGauge(
-                                score = rhythm.overallScore,
-                                size = 82.dp,
-                                strokeWidth = 7.dp,
-                                onDarkSurface = true
-                            )
                         }
 
-                        // 3 concise tabular metrics
+                        // Center split: Thick Luminous Ring on Left + 3 Clean Stacked Metrics on Right (Ref 1!)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            HomeHeroMetric(
-                                value = "${todayEvents.size}",
-                                label = "Agenda",
-                                modifier = Modifier.weight(1f)
+                            RhythmRingGauge(
+                                score = rhythm.overallScore,
+                                size = 96.dp,
+                                strokeWidth = 10.dp,
+                                onDarkSurface = true
                             )
-                            HomeHeroMetric(
-                                value = "$totalActiveTasks",
-                                label = "Tugas Aktif",
-                                modifier = Modifier.weight(1f)
-                            )
-                            HomeHeroMetric(
-                                value = "${rhythm.todayFocusMinutes}m",
-                                label = "Target ${dailyGoalMinutes}m",
-                                modifier = Modifier.weight(1f)
-                            )
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                ObsidianHeroStatRow(
+                                    icon = Icons.Default.Event,
+                                    value = "${todayEvents.size}",
+                                    label = "Agenda Hari Ini"
+                                )
+                                ObsidianHeroStatRow(
+                                    icon = Icons.Default.TaskAlt,
+                                    value = "$totalActiveTasks",
+                                    label = "Tugas Aktif"
+                                )
+                                ObsidianHeroStatRow(
+                                    icon = Icons.Default.Timer,
+                                    value = "${rhythm.todayFocusMinutes}/${dailyGoalMinutes}m",
+                                    label = "Fokus Harian"
+                                )
+                            }
                         }
 
-                        // 2 primary actions
+                        // Empathic rhythm insight caption
+                        Text(
+                            text = rhythm.insight,
+                            color = Color.White.copy(alpha = 0.76f),
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
+                        )
+
+                        // 2 Crisp High-Contrast Action Pills
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -327,10 +339,10 @@ fun HomeScreen(
                                 onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color.White,
-                                    contentColor = Color(0xFF1E2448)
+                                    contentColor = CMRObsidian
                                 ),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("home_agent_banner")
@@ -346,21 +358,38 @@ fun HomeScreen(
                                     viewModel.navigateToTab(MainTab.Fokus)
                                 },
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.16f),
+                                    containerColor = Color.White.copy(alpha = 0.14f),
                                     contentColor = Color.White
                                 ),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Mulai Fokus", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text("Mulai Fokus", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
                 }
             }
+        }
+
+        // 2b. 3-Column Bento Mini Ring Row (Reference 2 Signature: Sleep / Focus / Tasks)
+        item {
+            RhythmMiniPillarsRow(
+                snapshot = rhythm,
+                dailyGoalMinutes = dailyGoalMinutes,
+                onSleepClick = { viewModel.navigateToSub(SubRoute.JamTidur) },
+                onFocusClick = {
+                    viewModel.setFocusHubTab(FocusHubTab.POMODORO)
+                    viewModel.navigateToTab(MainTab.Fokus)
+                },
+                onTaskClick = {
+                    viewModel.setFocusHubTab(FocusHubTab.TUGAS)
+                    viewModel.navigateToTab(MainTab.Fokus)
+                }
+            )
         }
 
         // 3. Proactive Schedule Conflict Notice (only shown when real overlap exists)
@@ -453,12 +482,10 @@ fun HomeScreen(
                 }
 
                 if (nextEvent != null) {
-                    Surface(
+                    CMRBentoCard(
                         onClick = { viewModel.navigateToTab(MainTab.Kalender) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        shape = RoundedCornerShape(22.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -600,10 +627,8 @@ fun HomeScreen(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                CMRBentoCard(
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
@@ -763,11 +788,9 @@ fun HomeScreen(
         // 8. Sleep & Recent Notes Compact Strip
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
+                CMRBentoCard(
                     onClick = { viewModel.navigateToSub(SubRoute.JamTidur) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -802,10 +825,8 @@ fun HomeScreen(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                CMRBentoCard(
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -907,37 +928,47 @@ fun HomeScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(92.dp))
         }
     }
 }
 
 @Composable
-private fun HomeHeroMetric(
+private fun ObsidianHeroStatRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String,
-    label: String,
-    modifier: Modifier = Modifier
+    label: String
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.11f),
-        modifier = modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.Start
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Color.White.copy(alpha = 0.10f)),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = CMRLimeMint,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+        Column {
             Text(
                 text = value,
                 color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
                 maxLines = 1,
                 style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
             )
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.76f),
+                color = Color.White.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

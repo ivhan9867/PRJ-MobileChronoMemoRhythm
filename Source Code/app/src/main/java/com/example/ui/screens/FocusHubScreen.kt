@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -33,10 +34,16 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
 import com.example.model.*
+import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.WeeklyRhythmChartCard
+import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrPriorityColors
+import com.example.ui.theme.CMRLimeMint
 import com.example.ui.theme.CMRMint
+import com.example.ui.theme.CMRObsidian
 import com.example.ui.theme.CMRPrimary
+import com.example.ui.theme.ObsidianHeroGradient
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
 
@@ -83,13 +90,13 @@ fun FocusHubScreen(
             )
         }
 
-        // Segmented switcher: Tugas | Pomodoro
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+        // High-contrast Capsule Segmented Switcher: Tugas | Pomodoro
+        val activePillBg = cmrActivePillContainerColor()
+        CMRBentoCard(
+            shape = CircleShape,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(modifier = Modifier.padding(4.dp)) {
+            Row(modifier = Modifier.padding(5.dp)) {
                 FocusHubTab.entries.forEach { tab ->
                     val selected = activeSegment == tab
                     val activeTasksCount = state.tasks.count { !it.done } + state.classAssignments.count { !it.completed }
@@ -101,8 +108,8 @@ fun FocusHubScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) CMRPrimary else Color.Transparent)
+                            .clip(CircleShape)
+                            .background(if (selected) activePillBg else Color.Transparent)
                             .clickable { viewModel.setFocusHubTab(tab) }
                             .testTag("focus_segment_${tab.name.lowercase()}"),
                         contentAlignment = Alignment.Center
@@ -241,10 +248,8 @@ private fun UnifiedTasksSegment(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        CMRBentoCard(
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier.weight(1f)
         ) {
             if (displayedTasks.isEmpty()) {
@@ -416,21 +421,17 @@ private fun UnifiedTasksSegment(
                                     )
                                 }
 
-                                val prioColor = when (task.priority) {
-                                    "Tinggi" -> MaterialTheme.colorScheme.error
-                                    "Sedang" -> MaterialTheme.colorScheme.tertiary
-                                    else -> MaterialTheme.colorScheme.secondary
-                                }
+                                val (prioBg, prioFg) = cmrPriorityColors(task.priority)
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = prioColor.copy(alpha = 0.14f)
+                                    shape = CircleShape,
+                                    color = prioBg
                                 ) {
                                     Text(
                                         text = task.priority,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = prioColor,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = prioFg,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -443,16 +444,16 @@ private fun UnifiedTasksSegment(
 
         Button(
             onClick = { viewModel.openSheet(SheetType.Task) },
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(48.dp)
                 .testTag("tasks_add_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+            colors = ButtonDefaults.buttonColors(containerColor = cmrActivePillContainerColor())
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Tambah tugas pribadi", fontWeight = FontWeight.Bold)
+            Text("Tambah tugas pribadi", fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -542,142 +543,175 @@ private fun IntegratedPomodoroSegment(
             }
         }
 
-        // Main Pomodoro Card
+        // Main High-Contrast Obsidian Pomodoro Hero Card (Matches Home Obsidian Aesthetic)
         item {
             val isBreak = pomodoroPhase == PomodoroPhase.BREAK
             val activeSubject = state.studySchedule.linkedTaskTitle?.takeIf { it.isNotBlank() }
                 ?: state.studySchedule.subject
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    1.dp,
-                    (if (isBreak) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary).copy(alpha = 0.5f)
-                ),
+                shape = RoundedCornerShape(26.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(4.dp, RoundedCornerShape(20.dp))
+                    .shadow(14.dp, RoundedCornerShape(26.dp))
             ) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ObsidianHeroGradient)
+                        .padding(22.dp)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = !isBreak,
-                                onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.FOCUS) },
-                                label = { Text("Fokus (${state.studySchedule.focusMinutes}m)", fontSize = 12.sp) }
-                            )
-                            if (state.studySchedule.breakMinutes > 0) {
-                                FilterChip(
-                                    selected = isBreak,
-                                    onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.BREAK) },
-                                    label = { Text("Jeda (${state.studySchedule.breakMinutes}m)", fontSize = 12.sp) }
-                                )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.FOCUS) },
+                                    shape = CircleShape,
+                                    color = if (!isBreak) CMRLimeMint else Color.White.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = "Fokus (${state.studySchedule.focusMinutes}m)",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (!isBreak) CMRObsidian else Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                                if (state.studySchedule.breakMinutes > 0) {
+                                    Surface(
+                                        onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.BREAK) },
+                                        shape = CircleShape,
+                                        color = if (isBreak) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.12f)
+                                    ) {
+                                        Text(
+                                            text = "Jeda (${state.studySchedule.breakMinutes}m)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isBreak) CMRObsidian else Color.White.copy(alpha = 0.85f),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                onClick = { viewModel.setZenFocusMode(true) },
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.14f),
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("open_zen_focus_button")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Fullscreen,
+                                        contentDescription = "Mode Zen Penuh",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
 
-                        FilledTonalIconButton(
-                            onClick = { viewModel.setZenFocusMode(true) },
-                            modifier = Modifier
-                                .size(38.dp)
-                                .testTag("open_zen_focus_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Fullscreen,
-                                contentDescription = "Mode Zen Penuh",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = if (isBreak) "WAKTU ISTIRAHAT" else "SESI FOKUS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 1.sp
-                    )
-                    Text(
-                        text = if (isBreak) "Rehat sejenak & minum air" else activeSubject,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Text(
-                        text = CMRDefaults.formatSecondsToTime(secondsLeft),
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Black,
-                        color = if (isBreak) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
-                    )
-
-                    val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
-                    val progress = if (maxSec > 0) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = if (isBreak) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.toggleFocusRunning()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .testTag("focus_toggle_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
-                        ) {
-                            Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = when {
-                                    isRunning -> "Jeda"
-                                    isBreak -> "Mulai Rehat"
-                                    else -> "Mulai Fokus"
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { viewModel.finishFocusSession() },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .testTag("focus_finish_button"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isBreak) "Lewati Rehat" else "Selesaikan", fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    TextButton(onClick = { viewModel.openSheet(SheetType.FocusSchedule) }) {
                         Text(
-                            text = "Atur durasi & target harian (${dailyGoal}m)",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 12.sp
+                            text = if (isBreak) "WAKTU ISTIRAHAT" else "SESI FOKUS",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isBreak) Color(0xFFFBBF24) else CMRLimeMint,
+                            letterSpacing = 1.2.sp
                         )
+                        Text(
+                            text = if (isBreak) "Rehat sejenak & minum air" else activeSubject,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Text(
+                            text = CMRDefaults.formatSecondsToTime(secondsLeft),
+                            fontSize = 50.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                        )
+
+                        val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
+                        val progress = if (maxSec > 0) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(CircleShape),
+                            color = if (isBreak) Color(0xFFFBBF24) else CMRLimeMint,
+                            trackColor = Color.White.copy(alpha = 0.16f)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.toggleFocusRunning()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("focus_toggle_button"),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = CMRObsidian
+                                )
+                            ) {
+                                Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = when {
+                                        isRunning -> "Jeda"
+                                        isBreak -> "Mulai Rehat"
+                                        else -> "Mulai Fokus"
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            FilledTonalButton(
+                                onClick = { viewModel.finishFocusSession() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("focus_finish_button"),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = Color.White.copy(alpha = 0.14f),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text(if (isBreak) "Lewati Rehat" else "Selesaikan", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+
+                        TextButton(onClick = { viewModel.openSheet(SheetType.FocusSchedule) }) {
+                            Text(
+                                text = "Atur durasi & target harian (${dailyGoal}m)",
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
@@ -685,10 +719,8 @@ private fun IntegratedPomodoroSegment(
 
         // Inline Focus Music Bar (Bridges Pomodoro & Local Music Player)
         item {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            CMRBentoCard(
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(

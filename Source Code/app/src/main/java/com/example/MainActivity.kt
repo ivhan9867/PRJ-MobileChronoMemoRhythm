@@ -20,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.lifecycleScope
@@ -125,9 +126,11 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
-                            Scaffold(
-                                modifier = Modifier.fillMaxSize(),
-                                topBar = {
+                            CMRAuroraBackground(modifier = Modifier.fillMaxSize()) {
+                                Scaffold(
+                                    modifier = Modifier.fillMaxSize(),
+                                    containerColor = Color.Transparent,
+                                    topBar = {
                                     when (val dest = destination) {
                                         is ScreenDestination.Sub -> {
                                             val subtitle = when (dest.route) {
@@ -223,6 +226,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                            }
                             }
                         }
 

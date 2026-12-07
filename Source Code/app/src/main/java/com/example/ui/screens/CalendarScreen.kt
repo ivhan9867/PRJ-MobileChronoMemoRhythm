@@ -32,14 +32,17 @@ import com.example.model.FocusHubTab
 import com.example.model.MainTab
 import com.example.model.SheetType
 import com.example.ui.components.CMRDatePickerDialog
+import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.CalendarDistinctCard
 import com.example.ui.components.DayTimelineHelper
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.TimelineEventRow
 import com.example.ui.components.TimelineFreeSlotRow
 import com.example.ui.components.TimelineNowIndicator
+import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.components.dateKeyToLocalDate
 import com.example.ui.theme.CMRAmber
+import com.example.ui.theme.CMRLimeMint
 import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.PrimaryGradient
 import com.example.util.RhythmEngine
@@ -281,18 +284,18 @@ fun CalendarScreen(
             }
         }
 
-        // View Tabs (Hari, Minggu, Bulan, Agenda) with animated selection
+        // View Tabs (Hari, Minggu, Bulan, Agenda) with high-contrast Obsidian active pill
         item {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+            val activePillBg = cmrActivePillContainerColor()
+            CMRBentoCard(
+                shape = CircleShape,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(modifier = Modifier.padding(4.dp)) {
+                Row(modifier = Modifier.padding(5.dp)) {
                     listOf("Hari", "Minggu", "Bulan", "Agenda").forEach { viewName ->
                         val selected = calendarView == viewName
                         val pillBg by animateColorAsState(
-                            targetValue = if (selected) CMRPrimary else Color.Transparent,
+                            targetValue = if (selected) activePillBg else Color.Transparent,
                             animationSpec = tween(220),
                             label = "calendar_tab_bg_$viewName"
                         )
@@ -305,7 +308,7 @@ fun CalendarScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(CircleShape)
                                 .background(pillBg)
                                 .clickable { viewModel.setCalendarView(viewName) }
                                 .testTag("calendar_tab_$viewName"),
@@ -323,8 +326,9 @@ fun CalendarScreen(
             }
         }
 
-        // Quick Type Filter Chips (Semua | Acara | Tugas)
+        // Quick Type Filter Pills (Ref 1 style: Solid Obsidian active pill vs Pure White pills)
         item {
+            val activePillBg = cmrActivePillContainerColor()
             val eventCount = allCombinedItems.count { !it.isTask }
             val taskCount = allCombinedItems.count { it.isTask }
             Row(
@@ -338,16 +342,37 @@ fun CalendarScreen(
                     Triple("Acara", "Acara ($eventCount)", Icons.Default.Event),
                     Triple("Tugas", "Tugas ($taskCount)", Icons.Default.TaskAlt)
                 ).forEach { (key, label, icon) ->
-                    FilterChip(
-                        selected = typeFilter == key,
+                    val isSelected = typeFilter == key
+                    Surface(
                         onClick = { typeFilter = key },
-                        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                        leadingIcon = {
-                            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(15.dp))
-                        },
-                        shape = RoundedCornerShape(20.dp),
+                        shape = CircleShape,
+                        color = if (isSelected) activePillBg else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (isSelected) 0.dp else 1.dp,
+                            color = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        shadowElevation = if (isSelected) 4.dp else 1.dp,
                         modifier = Modifier.testTag("calendar_filter_${key.lowercase(Locale.US)}")
-                    )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) CMRLimeMint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -414,12 +439,14 @@ fun CalendarScreen(
             }
         }
 
-        // Week strip with Multi-Dot indicators (Primary = Acara, Amber = Tugas)
+        // Capsule Week Strip (Reference 1 signature: Tall White Capsules + Obsidian Selected Circle)
         if (calendarView == "Hari" || calendarView == "Minggu") {
             item {
+                val activePillBg = cmrActivePillContainerColor()
+                val weekDayCal = remember { Calendar.getInstance() }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val dayNames = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
                     weekDays.forEachIndexed { idx, d ->
@@ -428,41 +455,63 @@ fun CalendarScreen(
                         val isToday = key == todayKey
                         val hasEv = key in daysWithEvents
                         val hasTsk = key in daysWithTasks
-                        val calDay = Calendar.getInstance().apply { time = d }.get(Calendar.DAY_OF_MONTH)
+                        weekDayCal.time = d
+                        val calDay = weekDayCal.get(Calendar.DAY_OF_MONTH)
 
-                        Box(
+                        Surface(
+                            onClick = { viewModel.setCalendarDate(d) },
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = when {
+                                    isSelected -> activePillBg
+                                    isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                }
+                            ),
+                            shadowElevation = if (isSelected) 4.dp else 1.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(66.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .then(
-                                    if (isSelected) Modifier.background(PrimaryGradient)
-                                    else Modifier.background(MaterialTheme.colorScheme.surface)
-                                )
-                                .then(
-                                    if (!isSelected && isToday) {
-                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-                                    } else Modifier
-                                )
-                                .clickable { viewModel.setCalendarDate(d) }
-                                .padding(vertical = 6.dp),
-                            contentAlignment = Alignment.Center
+                                .height(78.dp)
                         ) {
                             Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
                                     text = dayNames[idx],
-                                    fontSize = 11.sp,
-                                    color = if (isSelected) Color.White else if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isSelected || isToday) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = "$calDay",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.White else if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isSelected -> activePillBg
+                                                isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                else -> Color.Transparent
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$calDay",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            isSelected -> Color.White
+                                            isToday -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     modifier = Modifier.height(5.dp),
@@ -471,17 +520,17 @@ fun CalendarScreen(
                                     if (hasEv) {
                                         Box(
                                             modifier = Modifier
-                                                .size(5.dp)
+                                                .size(4.5.dp)
                                                 .clip(CircleShape)
-                                                .background(if (isSelected) Color.White else MaterialTheme.colorScheme.primary)
+                                                .background(MaterialTheme.colorScheme.primary)
                                         )
                                     }
                                     if (hasTsk) {
                                         Box(
                                             modifier = Modifier
-                                                .size(5.dp)
+                                                .size(4.5.dp)
                                                 .clip(CircleShape)
-                                                .background(if (isSelected) Color(0xFFFDE68A) else CMRAmber)
+                                                .background(CMRAmber)
                                         )
                                     }
                                 }
@@ -495,10 +544,9 @@ fun CalendarScreen(
         // Month Grid view with Multi-Dot indicators
         if (calendarView == "Bulan") {
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                val activePillBg = cmrActivePillContainerColor()
+                CMRBentoCard(
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -518,6 +566,7 @@ fun CalendarScreen(
 
                         val totalSlots = dayOfWeekFirst + daysInMonth
                         val rows = (totalSlots + 6) / 7
+                        val dayCal = remember { Calendar.getInstance() }
 
                         for (r in 0 until rows) {
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -525,7 +574,7 @@ fun CalendarScreen(
                                     val slotIndex = r * 7 + c
                                     val dayNum = slotIndex - dayOfWeekFirst + 1
                                     if (dayNum in 1..daysInMonth) {
-                                        val dayCal = Calendar.getInstance().apply { set(year, month, dayNum) }
+                                        dayCal.set(year, month, dayNum)
                                         val d = dayCal.time
                                         val key = CMRDefaults.toDateKey(d)
                                         val isSelected = key == selectedDateKey
@@ -537,11 +586,11 @@ fun CalendarScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(44.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSelected) CMRPrimary else Color.Transparent)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (isSelected) activePillBg else Color.Transparent)
                                                 .then(
                                                     if (!isSelected && isToday) {
-                                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
                                                     } else Modifier
                                                 )
                                                 .clickable {

@@ -1,15 +1,19 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -941,8 +945,9 @@ private fun DrawScope.drawMusicNote(origin: Offset, scale: Float, color: Color) 
 }
 
 /**
- * Smooth animated post-login / post-onboarding transition where Capi joyfully
- * dives into a luminous portal before revealing the main app workspace.
+ * Morphing Obsidian Welcome Card transition after login or onboarding completion:
+ * Matches the Pearl-Lavender aurora canvas of HomeScreen, springs in a crisp Obsidian card
+ * with Capi waving hello, then glides upward and dissolves seamlessly into the Home Hero Card.
  */
 @Composable
 fun CapybaraWelcomeTransitionOverlay(
@@ -951,65 +956,51 @@ fun CapybaraWelcomeTransitionOverlay(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val overlayAlpha = remember { Animatable(0f) }
-    val mascotScale = remember { Animatable(0.55f) }
-    val mascotOffsetY = remember { Animatable(48f) }
-    val textAlpha = remember { Animatable(0f) }
-    val portalProgress = remember { Animatable(0f) }
-
-    val infinite = rememberInfiniteTransition(label = "welcome_portal_spin")
-    val ringSpin by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_spin"
-    )
+    val backdropAlpha = remember { Animatable(0f) }
+    val cardAlpha = remember { Animatable(0f) }
+    val cardScale = remember { Animatable(0.84f) }
+    val cardOffsetY = remember { Animatable(56f) }
+    val readyBarProgress = remember { Animatable(0f) }
 
     LaunchedEffect(userName, isGoogleAccount) {
-        // Phase 1: Soft portal entrance + Capi bouncy hop-in
+        // Phase 1: Soft aurora canvas & crisp Obsidian Welcome Card spring entrance
         launch {
-            overlayAlpha.animateTo(1f, tween(durationMillis = 240, easing = FastOutSlowInEasing))
+            backdropAlpha.animateTo(1f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
         }
         launch {
-            mascotScale.animateTo(
+            cardAlpha.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing))
+        }
+        launch {
+            cardScale.animateTo(
                 targetValue = 1.0f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
+                    stiffness = Spring.StiffnessMediumLow
                 )
             )
         }
         launch {
-            mascotOffsetY.animateTo(0f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+            cardOffsetY.animateTo(0f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
         }
         launch {
-            portalProgress.animateTo(0.42f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+            readyBarProgress.animateTo(1f, tween(durationMillis = 760, easing = FastOutSlowInEasing))
         }
 
-        delay(180)
-        textAlpha.animateTo(1f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+        // Brief moment to read greeting & see Capi wave while HomeScreen settles beneath
+        delay(820)
 
-        // Hold briefly so user enjoys Capi's wave while HomeScreen settles beneath
-        delay(680)
-
-        // Phase 2: Capi dives smoothly forward into the expanding luminous portal
+        // Phase 2: Morph upward toward HomeScreen Obsidian Hero Card slot & reveal live Home
         launch {
-            textAlpha.animateTo(0f, tween(durationMillis = 220))
+            cardOffsetY.animateTo(-170f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
         }
         launch {
-            mascotScale.animateTo(1.38f, tween(durationMillis = 440, easing = FastOutSlowInEasing))
+            cardScale.animateTo(0.95f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
         }
         launch {
-            mascotOffsetY.animateTo(-44f, tween(durationMillis = 440, easing = FastOutSlowInEasing))
+            cardAlpha.animateTo(0f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
         }
-        launch {
-            portalProgress.animateTo(1.25f, tween(durationMillis = 460, easing = FastOutSlowInEasing))
-        }
-        delay(120)
-        overlayAlpha.animateTo(0f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
+        delay(60)
+        backdropAlpha.animateTo(0f, tween(durationMillis = 300, easing = FastOutSlowInEasing))
         onFinished()
     }
 
@@ -1018,114 +1009,124 @@ fun CapybaraWelcomeTransitionOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = overlayAlpha.value }
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF1A1E5A),
-                        CMRPrimary,
-                        CMRPrimaryPurple
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
+            .graphicsLayer { alpha = backdropAlpha.value }
     ) {
-        // Expanding luminous portal rings behind Capi
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width * 0.5f, size.height * 0.45f)
-            val maxRadius = maxOf(size.width, size.height) * 0.78f
-            val r = (maxRadius * portalProgress.value).coerceAtLeast(size.minDimension * 0.18f)
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF93C5FD).copy(alpha = 0.36f),
-                        Color(0xFFA855F7).copy(alpha = 0.14f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = r * 1.15f
-                ),
-                radius = r * 1.15f,
-                center = center
-            )
-
-            val ringRadius = (size.minDimension * 0.30f) * (0.85f + portalProgress.value * 0.65f)
-            drawCircle(
-                color = Color.White.copy(alpha = (0.28f * (1f - portalProgress.value * 0.5f)).coerceIn(0f, 0.3f)),
-                radius = ringRadius,
-                center = center,
-                style = Stroke(width = 2.dp.toPx())
-            )
-            drawArc(
-                brush = Brush.sweepGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color(0xFF93C5FD),
-                        Color.White,
-                        Color.Transparent
-                    ),
-                    center = center
-                ),
-                startAngle = ringSpin,
-                sweepAngle = 210f,
-                useCenter = false,
-                topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
-                size = Size(ringRadius * 2f, ringRadius * 2f),
-                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CapybaraMascot(
-                mood = CapybaraMood.HERO_WAVE,
-                size = 210.dp,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = mascotScale.value
-                    scaleY = mascotScale.value
-                    translationY = mascotOffsetY.value
-                }
-            )
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.graphicsLayer { alpha = textAlpha.value }
+        CMRAuroraBackground(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White.copy(alpha = 0.16f)
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = cardAlpha.value
+                            scaleX = cardScale.value
+                            scaleY = cardScale.value
+                            translationY = cardOffsetY.value
+                        }
+                        .shadow(22.dp, RoundedCornerShape(28.dp))
                 ) {
-                    Text(
-                        text = if (isGoogleAccount) "AKUN GOOGLE TERHUBUNG" else "MEMULAI RUANG RITME",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        color = Color(0xFFE0E7FF),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ObsidianHeroGradient)
+                            .padding(horizontal = 22.dp, vertical = 22.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                // Capi framed cleanly inside luminous mint-indigo obsidian badge
+                                Box(
+                                    modifier = Modifier
+                                        .size(92.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(Color.White.copy(alpha = 0.08f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CapybaraMascot(
+                                        mood = CapybaraMood.HERO_WAVE,
+                                        size = 88.dp
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = CMRLimeMint.copy(alpha = 0.16f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(CMRLimeMint)
+                                            )
+                                            Text(
+                                                text = if (isGoogleAccount) "GOOGLE TERSINKRON" else "RUANG RITME SIAP",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.9.sp,
+                                                color = CMRLimeMint
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = "Halo, $safeName!",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+
+                                    Text(
+                                        text = "Capi menyiapkan jadwal & ritme terbaikmu hari ini.",
+                                        fontSize = 12.sp,
+                                        color = Color.White.copy(alpha = 0.74f),
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+
+                            // Sleek filling mint-lime readiness bar morphing into dashboard
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(readyBarProgress.value.coerceIn(0.05f, 1f))
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.horizontalGradient(listOf(CMRLimeMint, Color(0xFF34D399), Color(0xFF60A5FA)))
+                                        )
+                                )
+                            }
+                        }
+                    }
                 }
-
-                Text(
-                    text = "Selamat datang, $safeName!",
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-
-                Text(
-                    text = "Capi sedang menyiapkan jadwal & ritme terbaikmu...",
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }
