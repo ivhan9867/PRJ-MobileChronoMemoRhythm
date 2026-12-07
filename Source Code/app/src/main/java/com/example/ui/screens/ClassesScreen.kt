@@ -66,7 +66,21 @@ fun ClassesScreen(
     modifier: Modifier = Modifier
 ) {
     val selectedCourseId by viewModel.selectedCourseId.collectAsState()
-    val selectedCourse = state.courses.find { it.id == selectedCourseId }
+    val selectedCourse = remember(state.courses, selectedCourseId) {
+        state.courses.find { it.id == selectedCourseId }
+    }
+    val courseAssignments = remember(selectedCourse?.id, state.classAssignments) {
+        val cid = selectedCourse?.id ?: return@remember emptyList()
+        state.classAssignments.filter { it.courseId == cid }
+    }
+    val courseSchedules = remember(selectedCourse?.id, state.classSchedules) {
+        val cid = selectedCourse?.id ?: return@remember emptyList()
+        state.classSchedules.filter { it.courseId == cid }
+    }
+    val linkedNotes = remember(selectedCourse?.id, state.notes) {
+        val cid = selectedCourse?.id ?: return@remember emptyList()
+        state.notes.filter { it.courseId == cid }
+    }
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
@@ -331,7 +345,7 @@ fun ClassesScreen(
                     }
                 }
             } else {
-                items(state.courses) { course ->
+                items(state.courses, key = { it.id }) { course ->
                     CourseCard(
                         course = course,
                         onShareClick = { shareClassInvite(context, course, viewModel) },
@@ -449,7 +463,6 @@ fun ClassesScreen(
             }
 
             // Section 1: Tugas Kelas (Class Assignments)
-            val courseAssignments = state.classAssignments.filter { it.courseId == selectedCourse.id }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -505,7 +518,6 @@ fun ClassesScreen(
             }
 
             // Section 2: Jadwal Kelas (Class Schedules)
-            val courseSchedules = state.classSchedules.filter { it.courseId == selectedCourse.id }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -561,7 +573,6 @@ fun ClassesScreen(
             }
 
             // Section 3: Catatan Kelas (Class Notes)
-            val linkedNotes = state.notes.filter { it.courseId == selectedCourse.id }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

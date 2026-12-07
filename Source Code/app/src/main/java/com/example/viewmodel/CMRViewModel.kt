@@ -176,6 +176,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         mediaPlayer?.pause()
                     } catch (_: Exception) {}
+                    stopMusicTicker()
                     _state.update { it.copy(music = it.music.copy(isPlaying = false)) }
                 }
             }
@@ -227,7 +228,6 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             persist()
         }
         ReminderScheduler.createNotificationChannel(getApplication())
-        startMusicTicker()
         syncDueReminders()
         ReminderScheduler.rescheduleAll(getApplication(), _state.value)
     }
@@ -568,39 +568,44 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         abandonAudioFocus()
     }
 
+    private fun stopMusicTicker() {
+        musicJob?.cancel()
+        musicJob = null
+    }
+
     private fun startMusicTicker() {
         musicJob?.cancel()
         musicJob = viewModelScope.launch {
-            while (isActive) {
+            while (isActive && _state.value.music.isPlaying) {
                 delay(1000)
                 val m = _state.value.music
-                if (m.isPlaying) {
-                    val tracks = _state.value.tracks
-                    if (tracks.isEmpty()) {
-                        _state.update { it.copy(music = it.music.copy(isPlaying = false, isStarted = false)) }
-                        continue
-                    }
-                    val currentTrack = tracks.getOrNull(m.trackIndex) ?: tracks[0]
-                    if (currentTrack.uriString != null && mediaPlayer != null) {
-                        try {
-                            if (mediaPlayer?.isPlaying == true) {
-                                val currentSec = (mediaPlayer?.currentPosition ?: 0) / 1000
-                                _state.update { it.copy(music = it.music.copy(seekSeconds = currentSec)) }
-                            }
-                        } catch (_: Exception) {}
-                    } else {
-                        if (m.seekSeconds >= currentTrack.duration) {
-                            if (m.repeat) {
-                                _state.update { it.copy(music = it.music.copy(seekSeconds = 0)) }
-                            } else {
-                                nextTrack(1)
-                            }
-                        } else {
-                            _state.update { it.copy(music = it.music.copy(seekSeconds = it.music.seekSeconds + 1)) }
+                if (!m.isPlaying) break
+                val tracks = _state.value.tracks
+                if (tracks.isEmpty()) {
+                    _state.update { it.copy(music = it.music.copy(isPlaying = false, isStarted = false)) }
+                    break
+                }
+                val currentTrack = tracks.getOrNull(m.trackIndex) ?: tracks[0]
+                if (currentTrack.uriString != null && mediaPlayer != null) {
+                    try {
+                        if (mediaPlayer?.isPlaying == true) {
+                            val currentSec = (mediaPlayer?.currentPosition ?: 0) / 1000
+                            _state.update { it.copy(music = it.music.copy(seekSeconds = currentSec)) }
                         }
+                    } catch (_: Exception) {}
+                } else {
+                    if (m.seekSeconds >= currentTrack.duration) {
+                        if (m.repeat) {
+                            _state.update { it.copy(music = it.music.copy(seekSeconds = 0)) }
+                        } else {
+                            nextTrack(1)
+                        }
+                    } else {
+                        _state.update { it.copy(music = it.music.copy(seekSeconds = it.music.seekSeconds + 1)) }
                     }
                 }
             }
+            musicJob = null
         }
     }
 
@@ -626,6 +631,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             stopLocalMedia()
         }
+        startMusicTicker()
     }
 
     fun togglePlayPause() {
@@ -639,6 +645,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 if (mediaPlayer == null || !isMediaPrepared) {
                     _state.update { it.copy(music = it.music.copy(isPlaying = true, isStarted = true)) }
                     playLocalMedia(currentTrack.uriString)
+                    startMusicTicker()
                     return
                 } else {
                     try {
@@ -647,6 +654,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     } catch (_: Exception) {
                         _state.update { it.copy(music = it.music.copy(isPlaying = true, isStarted = true)) }
                         playLocalMedia(currentTrack.uriString)
+                        startMusicTicker()
                         return
                     }
                 }
@@ -664,6 +672,11 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     isStarted = true
                 )
             )
+        }
+        if (willPlay) {
+            startMusicTicker()
+        } else {
+            stopMusicTicker()
         }
     }
 
@@ -703,6 +716,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissPlayer() {
+        stopMusicTicker()
         stopLocalMedia()
         _state.update { it.copy(music = it.music.copy(isPlaying = false, isStarted = false, seekSeconds = 0)) }
     }
@@ -784,6 +798,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         val isCurrentPlaying = removedIndex == currentTrackIndex
 
         if (isCurrentPlaying) {
+            stopMusicTicker()
             stopLocalMedia()
         }
 
@@ -810,6 +825,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearPlaylist() {
+        stopMusicTicker()
         stopLocalMedia()
         _state.update {
             it.copy(

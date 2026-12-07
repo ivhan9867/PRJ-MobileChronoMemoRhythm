@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -351,8 +352,7 @@ fun MusicScreen(
             }
         }
 
-        items(state.tracks, key = { it.id }) { track ->
-            val actualIndex = state.tracks.indexOf(track)
+        itemsIndexed(state.tracks, key = { _, track -> track.id }) { actualIndex, track ->
             val isCurrent = state.music.trackIndex == actualIndex && state.music.isStarted
 
             Surface(

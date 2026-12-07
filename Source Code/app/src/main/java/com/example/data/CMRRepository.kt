@@ -11,8 +11,24 @@ import java.util.*
 object CMRDefaults {
     val tracks: List<TrackItem> = emptyList()
 
+    private val idLocale: Locale = Locale.forLanguageTag("id-ID")
+
+    private val isoDateFormatter: ThreadLocal<SimpleDateFormat> = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    }
+
+    private val indonesianFormatters: ThreadLocal<MutableMap<String, SimpleDateFormat>> =
+        object : ThreadLocal<MutableMap<String, SimpleDateFormat>>() {
+            override fun initialValue(): MutableMap<String, SimpleDateFormat> = HashMap()
+        }
+
+    private fun getIndonesianFormatter(pattern: String): SimpleDateFormat {
+        val map = indonesianFormatters.get() ?: HashMap<String, SimpleDateFormat>().also { indonesianFormatters.set(it) }
+        return map.getOrPut(pattern) { SimpleDateFormat(pattern, idLocale) }
+    }
+
     fun toDateKey(date: Date = Date()): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val sdf = isoDateFormatter.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
         return sdf.format(date)
     }
 
@@ -25,10 +41,9 @@ object CMRDefaults {
 
     fun formatIndonesianDate(dateString: String, pattern: String = "EEEE, d MMMM yyyy"): String {
         return try {
-            val sdfInput = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val sdfInput = isoDateFormatter.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val date = sdfInput.parse(dateString) ?: Date()
-            val sdfOutput = SimpleDateFormat(pattern, Locale.forLanguageTag("id-ID"))
-            sdfOutput.format(date)
+            getIndonesianFormatter(pattern).format(date)
         } catch (_: Exception) {
             dateString
         }
@@ -100,11 +115,11 @@ object CMRDefaults {
         }
 
         return try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val sdf = isoDateFormatter.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val baseDate = sdf.parse(startDate) ?: return listOf(startDate)
             val count = recurrenceOccurrenceCount(normalizedUnit, interval)
+            val cal = Calendar.getInstance()
             (0 until count).map { step ->
-                val cal = Calendar.getInstance()
                 cal.time = baseDate
                 if (step > 0) {
                     cal.add(calField, step * interval)

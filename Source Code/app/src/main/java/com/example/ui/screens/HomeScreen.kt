@@ -33,6 +33,7 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
+import kotlinx.coroutines.delay
 import java.util.*
 
 private data class HomeUnifiedTask(
@@ -54,17 +55,30 @@ fun HomeScreen(
     viewModel: CMRViewModel,
     modifier: Modifier = Modifier
 ) {
-    val nowCal = Calendar.getInstance()
-    val today = CMRDefaults.toDateKey(nowCal.time)
-    val nowHHmm = String.format(Locale.US, "%02d:%02d", nowCal.get(Calendar.HOUR_OF_DAY), nowCal.get(Calendar.MINUTE))
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val nowCal = remember(nowMillis) {
+        Calendar.getInstance().apply { timeInMillis = nowMillis }
+    }
+    val today = remember(nowMillis) { CMRDefaults.toDateKey(nowCal.time) }
+    val nowHHmm = remember(nowMillis) {
+        String.format(Locale.US, "%02d:%02d", nowCal.get(Calendar.HOUR_OF_DAY), nowCal.get(Calendar.MINUTE))
+    }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hour = nowCal.get(Calendar.HOUR_OF_DAY)
-    val greeting = when {
-        hour < 11 -> "pagi"
-        hour < 15 -> "siang"
-        hour < 18 -> "sore"
-        else -> "malam"
+    val greeting = remember(hour) {
+        when {
+            hour < 11 -> "pagi"
+            hour < 15 -> "siang"
+            hour < 18 -> "sore"
+            else -> "malam"
+        }
     }
 
     val rhythm = remember(
