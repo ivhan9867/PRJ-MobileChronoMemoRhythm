@@ -121,12 +121,13 @@ fun CMRBentoCard(
 }
 
 /**
- * Adaptive high-contrast pill container color: Obsidian in Light Mode, Electric Indigo in Dark Mode.
+ * Adaptive vibrant pill container color: Bright Indigo across Light & Dark Mode
+ * so primary buttons, tabs, and chips always feel lively and luminous (never heavy black).
  */
 @Composable
 fun cmrActivePillContainerColor(): Color {
     val isDark = MaterialTheme.colorScheme.background == DarkBg
-    return if (isDark) CMRPrimary else CMRObsidian
+    return if (isDark) CMRPrimaryLight else CMRPrimary
 }
 
 /**

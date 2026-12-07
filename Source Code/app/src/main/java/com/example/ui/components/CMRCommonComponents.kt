@@ -608,13 +608,14 @@ fun CMRToastBar(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDarkToast = MaterialTheme.colorScheme.background == DarkBg
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .shadow(10.dp, RoundedCornerShape(14.dp)),
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF1E2640),
+            .shadow(10.dp, RoundedCornerShape(16.dp), spotColor = CMRPrimary.copy(alpha = 0.25f)),
+        shape = RoundedCornerShape(16.dp),
+        color = if (isDarkToast) Color(0xFF242D54) else Color(0xFF3944BC),
         contentColor = Color.White
     ) {
         Row(

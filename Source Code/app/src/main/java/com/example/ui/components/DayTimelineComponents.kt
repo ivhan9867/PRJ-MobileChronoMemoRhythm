@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -487,10 +489,10 @@ fun CalendarDistinctCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = cardContainerColor,
         border = borderStroke,
-        shadowElevation = 1.dp,
+        shadowElevation = 2.dp,
         modifier = modifier
             .fillMaxWidth()
             .alpha(doneAlpha)
@@ -499,7 +501,28 @@ fun CalendarDistinctCard(
             )
             .testTag(if (item.isTask) "calendar_task_card_${item.id}" else "calendar_event_card_${item.id}")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Subtle decorative pastel corner halo & curved accent ornament on every Calendar / All Events card
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.08f),
+                    radius = h * 0.68f,
+                    center = Offset(w * 0.96f, h * 0.14f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.35f),
+                    radius = h * 0.34f,
+                    center = Offset(w * 0.90f, h * 0.84f)
+                )
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.14f),
+                    radius = 4.dp.toPx(),
+                    center = Offset(w * 0.84f, h * 0.22f)
+                )
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -798,6 +821,7 @@ fun CalendarDistinctCard(
                     trackColor = CMRMint.copy(alpha = 0.16f)
                 )
             }
+        }
         }
     }
 }

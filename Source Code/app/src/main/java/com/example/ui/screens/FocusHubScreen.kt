@@ -575,8 +575,8 @@ private fun IntegratedPomodoroSegment(
             val isBreak = pomodoroPhase == PomodoroPhase.BREAK
             val activeSubject = state.studySchedule.linkedTaskTitle?.takeIf { it.isNotBlank() }
                 ?: state.studySchedule.subject
-            val waterToday = if (state.waterDate == today) state.waterGlassesToday else 0
-            val waterGoal = state.waterGoalGlasses.coerceIn(4, 16)
+            val waterMlToday = if (state.waterDate == today) state.waterMlToday else 0
+            val waterGoalMl = state.waterGoalMl.coerceIn(500, 6000)
             val nextPrayerLabel = remember(
                 state.prayerReminderEnabled,
                 state.prayerCity,
@@ -770,7 +770,7 @@ private fun IntegratedPomodoroSegment(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     CapybaraMascot(
-                                        mood = if (isBreak) CapybaraMood.CHILL_FLOAT else CapybaraMood.FOCUS_MUSIC,
+                                        mood = if (isBreak) CapybaraMood.DUCK_ON_HEAD else CapybaraMood.FOCUS_MUSIC,
                                         size = 116.dp
                                     )
                                 }
@@ -855,13 +855,13 @@ private fun IntegratedPomodoroSegment(
                                     Text(
                                         text = if (nextPrayerLabel != null) {
                                             tr(
-                                                "Air $waterToday/$waterGoal gelas · Sholat: $nextPrayerLabel",
-                                                "Water $waterToday/$waterGoal · Prayer: $nextPrayerLabel"
+                                                "Air $waterMlToday/$waterGoalMl ml · Sholat: $nextPrayerLabel",
+                                                "Water $waterMlToday/$waterGoalMl ml · Prayer: $nextPrayerLabel"
                                             )
                                         } else {
                                             tr(
-                                                "Temukan ritme fokus yang nyaman · Air $waterToday/$waterGoal gelas",
-                                                "Find a rhythm that feels easy · Water $waterToday/$waterGoal"
+                                                "Ritme fokus santai · Air $waterMlToday/$waterGoalMl ml",
+                                                "Calm focus flow · Water $waterMlToday/$waterGoalMl ml"
                                             )
                                         },
                                         fontSize = 11.sp,
@@ -873,7 +873,7 @@ private fun IntegratedPomodoroSegment(
                                 Surface(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.addWaterGlass()
+                                        viewModel.addWaterMl(250)
                                     },
                                     shape = CircleShape,
                                     color = CMRSky.copy(alpha = 0.16f)
@@ -905,8 +905,8 @@ private fun IntegratedPomodoroSegment(
                                     .testTag("focus_toggle_button"),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isDark) Color.White else CMRObsidian,
-                                    contentColor = if (isDark) CMRObsidian else Color.White
+                                    containerColor = CMRPrimary,
+                                    contentColor = Color.White
                                 )
                             ) {
                                 Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)

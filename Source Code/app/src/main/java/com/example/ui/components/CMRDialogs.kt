@@ -285,7 +285,15 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
             }
         }
 
-        // Featured Capi AI Choice inside Menu Pilihan (+)
+        // Featured Capi AI Choice inside Menu Pilihan (+) - Bright Pastel Card
+        val isDarkQuick = MaterialTheme.colorScheme.background == DarkBg
+        val quickCapiBrush = if (isDarkQuick) {
+            Brush.linearGradient(listOf(Color(0xFF232B54), Color(0xFF31245A)))
+        } else {
+            Brush.linearGradient(listOf(Color(0xFFEEF1FF), Color(0xFFFFF1E6), Color(0xFFF3ECFF)))
+        }
+        val quickCapiInk = if (isDarkQuick) Color.White else CMRObsidian
+        val quickCapiSubInk = if (isDarkQuick) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.66f)
         Surface(
             onClick = {
                 viewModel.closeSheet()
@@ -293,6 +301,8 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
             },
             shape = RoundedCornerShape(22.dp),
             color = Color.Transparent,
+            border = BorderStroke(1.dp, if (isDarkQuick) Color.White.copy(alpha = 0.14f) else Color.White),
+            shadowElevation = 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("quick_action_capi_ai")
@@ -300,7 +310,7 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ObsidianHeroGradient)
+                    .background(quickCapiBrush)
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Row(
@@ -309,14 +319,14 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f)),
+                            .background(if (isDarkQuick) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.90f)),
                         contentAlignment = Alignment.Center
                     ) {
                         CapybaraMascot(
-                            mood = CapybaraMood.HERO_WAVE,
-                            size = 42.dp
+                            mood = CapybaraMood.PEEK_HI,
+                            size = 44.dp
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -328,17 +338,17 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                                 text = tr("Tanya Capi AI", "Ask Capi AI"),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = Color.White
+                                color = quickCapiInk
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = CMRLimeMint.copy(alpha = 0.2f)
+                                color = CMRPrimary.copy(alpha = 0.14f)
                             ) {
                                 Text(
                                     text = "AI",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = CMRLimeMint,
+                                    color = CMRPrimary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
@@ -348,15 +358,15 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                                 "Susun jadwal kuliah & tugas otomatis anti bentrok",
                                 "Auto-plan study blocks & tasks with zero conflicts"
                             ),
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.74f)
+                            fontSize = 11.5.sp,
+                            color = quickCapiSubInk,
+                            lineHeight = 15.sp
                         )
                     }
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = CMRLimeMint,
-                        modifier = Modifier.size(20.dp)
+                        tint = if (isDarkQuick) Color.White else CMRPrimary
                     )
                 }
             }

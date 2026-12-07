@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -39,6 +41,8 @@ import com.example.model.SheetType
 import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.CMRCardTone
 import com.example.ui.components.CMRDatePickerDialog
+import com.example.ui.components.CapybaraMascot
+import com.example.ui.components.CapybaraMood
 import com.example.ui.components.CalendarDistinctCard
 import com.example.ui.components.DayTimelineHelper
 import com.example.ui.components.FullScreenPhotoPreviewDialog
@@ -717,9 +721,10 @@ fun CalendarScreen(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(26.dp),
                     color = if (isDark) DarkTintSunny else Color.Transparent,
-                    border = BorderStroke(1.dp, if (isDark) CMRAmber.copy(alpha = 0.35f) else SunnyYellowAccent.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.2.dp, if (isDark) CMRAmber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.90f)),
+                    shadowElevation = 4.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("calendar_recommendation_card")
@@ -728,26 +733,46 @@ fun CalendarScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(if (isDark) Modifier else Modifier.background(SunnyCardGradient))
-                            .padding(18.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Subtle sun-halo & cloud ornaments behind Recommendation card
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawCircle(
+                                color = if (isDark) CMRAmber.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f),
+                                radius = size.width * 0.25f,
+                                center = Offset(size.width * 0.90f, size.height * 0.16f)
+                            )
+                            drawCircle(
+                                color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.35f),
+                                radius = size.width * 0.16f,
+                                center = Offset(size.width * 0.12f, size.height * 0.88f)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (isDark) CMRAmber.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.55f)
+                                    color = if (isDark) CMRAmber.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.72f)
                                 ) {
                                     Text(
                                         text = tr("REKOMENDASI CAPI", "CAPI SUGGESTS"),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.8.sp,
-                                        color = if (isDark) Color(0xFFFDE68A) else CMRObsidian,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                        color = if (isDark) Color(0xFFFDE68A) else CMRPrimary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
+                                CapybaraMascot(
+                                    mood = if (dayConflicts.isNotEmpty()) CapybaraMood.LOADING_TIRED else CapybaraMood.ORGANIZER,
+                                    size = 38.dp
+                                )
                             }
                             Text(
                                 text = recTitle,
@@ -760,13 +785,14 @@ fun CalendarScreen(
                             Text(
                                 text = recDesc,
                                 fontSize = 12.sp,
-                                color = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.78f),
+                                color = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.76f),
                                 lineHeight = 17.sp
                             )
                             Surface(
                                 onClick = recAction,
                                 shape = CircleShape,
-                                color = if (isDark) CMRPrimary else CMRObsidian,
+                                color = CMRPrimary,
+                                shadowElevation = 2.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -784,7 +810,7 @@ fun CalendarScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                         contentDescription = null,
-                                        tint = CMRLimeMint,
+                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -831,7 +857,7 @@ fun CalendarScreen(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isSelected) CMRLimeMint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
@@ -1112,35 +1138,79 @@ fun CalendarScreen(
             }
         }
 
-        // 10. Agenda View
+        // 10. Agenda View (Semua Acara: Ornamented Summary Header + Pastel Event Cards)
         if (calendarView == "Agenda") {
-            if (agendaGroups.isEmpty()) {
-                item {
-                    CMRBentoCard(
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = tr("Belum ada agenda atau tugas terjadwal.", "No events or tasks scheduled yet."),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(18.dp)
-                        )
+            item {
+                CMRBentoCard(
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                    borderColor = if (isDark) CMRPrimary.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.92f),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawCircle(
+                                color = if (isDark) CMRPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.58f),
+                                radius = size.width * 0.24f,
+                                center = Offset(size.width * 0.92f, size.height * 0.16f)
+                            )
+                            drawCircle(
+                                color = if (isDark) CMRSky.copy(alpha = 0.10f) else Color(0xFFDCEBFF).copy(alpha = 0.50f),
+                                radius = size.width * 0.16f,
+                                center = Offset(size.width * 0.10f, size.height * 0.88f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CapybaraMascot(mood = CapybaraMood.ORGANIZER, size = 56.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = tr("Semua Acara & Agenda", "All Events & Agenda"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (filteredItems.isEmpty()) {
+                                        tr("Belum ada jadwal tercatat. Tambah acara pertamamu!", "No scheduled items yet. Add your first event!")
+                                    } else {
+                                        tr(
+                                            "${filteredItems.size} item terjadwal dalam ${agendaGroups.size} hari.",
+                                            "${filteredItems.size} items scheduled across ${agendaGroups.size} days."
+                                        )
+                                    },
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
-            } else {
+            }
+            if (agendaGroups.isNotEmpty()) {
                 agendaGroups.forEach { (dateKey, items) ->
                     val dayConflictIds = conflictingIdsByDate[dateKey].orEmpty()
                     val isDayToday = dateKey == todayKey
                     item(key = "agenda_header_$dateKey") {
-                        Text(
-                            text = CMRLang.formatDateKey(dateKey, lang),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isDayToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (isDayToday) FontWeight.Bold else FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isDayToday) CMRPrimary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            Text(
+                                text = CMRLang.formatDateKey(dateKey, lang),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isDayToday) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     items(items, key = { "agenda_${it.isTask}_${it.isClassAssignment}_${it.id}_$dateKey" }) { item ->
                         AgendaItemCard(

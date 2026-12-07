@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -865,42 +867,45 @@ fun ClassAssignmentCard(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     IconButton(
                         onClick = onEdit,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(34.dp)
                             .testTag("edit_class_assignment_${assignment.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = "Ubah tugas kelas",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     IconButton(
                         onClick = onDelete,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(34.dp)
                             .testTag("delete_class_assignment_${assignment.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = "Hapus tugas kelas",
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     IconButton(
                         onClick = onToggleDone,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
                             imageVector = if (assignment.completed) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
                             contentDescription = if (assignment.completed) "Tugas selesai" else "Tandai tugas selesai",
-                            tint = if (assignment.completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
+                            tint = if (assignment.completed) CMRMint else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
@@ -1287,19 +1292,34 @@ fun CourseCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(26.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(24.dp), spotColor = CMRObsidian.copy(alpha = 0.25f)),
+            .shadow(10.dp, RoundedCornerShape(26.dp), spotColor = CMRPrimary.copy(alpha = 0.22f)),
         color = Color.Transparent
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(brush)
-                .padding(20.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Subtle luminous geometric ornaments inside CourseCard
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.14f),
+                    radius = size.width * 0.28f,
+                    center = Offset(size.width * 0.92f, size.height * 0.14f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.08f),
+                    radius = size.width * 0.20f,
+                    center = Offset(size.width * 0.08f, size.height * 0.92f)
+                )
+            }
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1311,15 +1331,15 @@ fun CourseCard(
                         modifier = if (onCopyLinkClick != null) {
                             Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
+                                .background(Color.White.copy(alpha = 0.20f))
                                 .clickable { onCopyLinkClick() }
-                                .padding(vertical = 4.dp, horizontal = 10.dp)
+                                .padding(vertical = 5.dp, horizontal = 11.dp)
                                 .testTag("copy_class_link_${course.id}")
                         } else {
                             Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .padding(vertical = 4.dp, horizontal = 10.dp)
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .padding(vertical = 5.dp, horizontal = 11.dp)
                         }
                     ) {
                         Text(
@@ -1327,13 +1347,13 @@ fun CourseCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.9.sp
                         )
                         if (onCopyLinkClick != null) {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
                                 contentDescription = "Salin link undangan kelas ${course.name}",
-                                tint = Color.White.copy(alpha = 0.9f),
+                                tint = Color.White.copy(alpha = 0.92f),
                                 modifier = Modifier.size(13.dp)
                             )
                         }
@@ -1344,48 +1364,42 @@ fun CourseCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (onShareClick != null) {
-                            FilledTonalButton(
+                            Surface(
                                 onClick = onShareClick,
-                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.24f),
                                 modifier = Modifier
-                                    .height(30.dp)
-                                    .testTag("share_class_card_button_${course.id}"),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.22f),
-                                    contentColor = Color.White
-                                ),
-                                shape = CircleShape
+                                    .size(32.dp)
+                                    .testTag("share_class_card_button_${course.id}")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Share,
-                                    contentDescription = "Bagikan link kelas ${course.name}",
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Bagikan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Share,
+                                        contentDescription = "Bagikan link kelas ${course.name}",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
 
                         if (onLeaveClick != null) {
-                            FilledTonalButton(
+                            Surface(
                                 onClick = onLeaveClick,
-                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.20f),
                                 modifier = Modifier
-                                    .height(30.dp)
-                                    .testTag("leave_class_card_button_${course.id}"),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color.Black.copy(alpha = 0.28f),
-                                    contentColor = Color.White
-                                ),
-                                shape = CircleShape
+                                    .size(32.dp)
+                                    .testTag("leave_class_card_button_${course.id}")
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                    contentDescription = "Keluar kelas ${course.name}",
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Keluar", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                        contentDescription = "Keluar kelas ${course.name}",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1393,13 +1407,17 @@ fun CourseCard(
                 Text(
                     text = course.name,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${course.teacher} · $memberCount anggota",
+                    text = "${course.teacher} · $memberCount ${tr("anggota", "members")}",
                     fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.9f)
+                    color = Color.White.copy(alpha = 0.92f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

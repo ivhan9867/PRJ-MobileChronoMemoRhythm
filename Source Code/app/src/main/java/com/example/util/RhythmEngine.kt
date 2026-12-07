@@ -196,15 +196,27 @@ object RhythmEngine {
             state.classAssignments.count { !it.completed && it.priority == "Tinggi" }
 
         val taskScore = if (totalRelevantTasks == 0) {
-            val activeAny = state.tasks.count { !it.done } + state.classAssignments.count { !it.completed }
-            (100 - (activeAny * 4) - (activeHighPriority * 6)).coerceIn(45, 100)
+            val upcomingPending = state.tasks.count { !it.done } + state.classAssignments.count { !it.completed }
+            val completedAny = state.tasks.count { it.done } + state.classAssignments.count { it.completed }
+            when {
+                upcomingPending == 0 && completedAny == 0 -> 0
+                upcomingPending == 0 -> 100
+                else -> (82 - (activeHighPriority * 5)).coerceIn(50, 95)
+            }
         } else {
             val completionRatio = completedRelevantTasks.toFloat() / totalRelevantTasks.toFloat()
-            val raw = (completionRatio * 88f + 12f - (activeHighPriority * 5f)).roundToInt()
-            raw.coerceIn(15, 100)
+            val raw = (completionRatio * 100f - (activeHighPriority * 4f).coerceAtMost(16f)).roundToInt()
+            raw.coerceIn(0, 100)
         }
 
-        // 4. Schedule Balance Score (conflicts & density)
+        // 4. Hydration Score (today's logged ml vs daily goal)
+        val waterMlToday = if (state.waterDate == todayKey) state.waterMlToday else 0
+        val waterGoalMl = state.waterGoalMl.coerceIn(500, 6000)
+        val hydrationScore = ((waterMlToday.toFloat() / waterGoalMl.toFloat()) * 100f)
+            .roundToInt()
+            .coerceIn(0, 100)
+
+        // 5. Schedule Balance Score (conflicts & density)
         val todayNonSleepEvents = state.events.filter { it.date == todayKey && !isOvernightOrSleep(it) }
         val scheduledMinutesToday = todayNonSleepEvents.sumOf { ev ->
             val s = parseMinutesOfDay(ev.time) ?: 0
@@ -223,21 +235,32 @@ object RhythmEngine {
             state.tasks.isNotEmpty() ||
             state.classAssignments.isNotEmpty() ||
             state.studySessions.isNotEmpty() ||
-            state.sleepLogs.isNotEmpty()
+            state.sleepLogs.isNotEmpty() ||
+            waterMlToday > 0
 
         val effectiveMood = if (state.dailyMoodDate == todayKey) state.dailyMood else "Stabil"
         val moodAdjustment = when (effectiveMood) {
-            "Lelah" -> -6
+            "Lelah" -> -5
             "Segar" -> 4
             else -> 0
         }
 
+        // Honest Rhythm Score: starts at 0% before any daily activity is logged, then rises smoothly
+        // as focus sessions, tasks, hydration, sleep, and conflict-free schedule progress.
         val overallScore = if (!hasActivityData) {
-            (sleepScore * 0.55 + scheduleScore * 0.45 + moodAdjustment).roundToInt().coerceIn(0, 100)
+            0
         } else {
-            (sleepScore * 0.28 + focusScore * 0.27 + taskScore * 0.25 + scheduleScore * 0.20 + moodAdjustment)
-                .roundToInt()
-                .coerceIn(0, 100)
+            val activeWeights = mutableListOf<Pair<Double, Int>>()
+            activeWeights.add(0.28 to focusScore)
+            activeWeights.add(0.20 to sleepScore)
+            activeWeights.add(0.17 to hydrationScore)
+            activeWeights.add(0.15 to scheduleScore)
+            if (totalRelevantTasks > 0 || state.tasks.isNotEmpty() || state.classAssignments.isNotEmpty()) {
+                activeWeights.add(0.20 to taskScore)
+            }
+            val weightSum = activeWeights.sumOf { it.first }.coerceAtLeast(0.01)
+            val weightedAvg = activeWeights.sumOf { (w, s) -> w * s } / weightSum
+            (weightedAvg + moodAdjustment).roundToInt().coerceIn(0, 100)
         }
 
         val statusLabel = when {

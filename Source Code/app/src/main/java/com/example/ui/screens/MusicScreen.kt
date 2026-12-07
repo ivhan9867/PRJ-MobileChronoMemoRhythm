@@ -36,12 +36,7 @@ import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.components.cmrTintedCardColor
 import com.example.ui.i18n.tr
-import com.example.ui.theme.CMRDanger
-import com.example.ui.theme.CMRLimeMint
-import com.example.ui.theme.CMRObsidian
-import com.example.ui.theme.CMRPrimary
-import com.example.ui.theme.ObsidianHeroGradient
-import com.example.ui.theme.trackCoverBrush
+import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
 
 @Composable
@@ -98,21 +93,31 @@ fun MusicScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Card (Obsidian High-Contrast)
+        // Bright Pastel Music Hero Card
         item {
+            val isDark = MaterialTheme.colorScheme.background == DarkBg
             val currentTrack = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
+            val heroBrush = if (isDark) {
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1F274D), Color(0xFF2B2252)))
+            } else {
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEBEFFF), Color(0xFFE6F6FF), Color(0xFFF3ECFF)))
+            }
+            val inkPrimary = if (isDark) Color.White else CMRObsidian
+            val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.65f)
+
             Surface(
                 shape = RoundedCornerShape(26.dp),
+                border = BorderStroke(1.2.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.White),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(14.dp, RoundedCornerShape(26.dp), spotColor = CMRObsidian.copy(alpha = 0.35f)),
+                    .shadow(10.dp, RoundedCornerShape(26.dp), spotColor = CMRPrimary.copy(alpha = 0.18f)),
                 color = Color.Transparent
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianHeroGradient)
-                        .padding(22.dp)
+                        .background(heroBrush)
+                        .padding(20.dp)
                 ) {
                     if (currentTrack != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -129,44 +134,52 @@ fun MusicScreen(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(if (state.music.isPlaying) CMRLimeMint else Color.White.copy(alpha = 0.45f))
+                                            .background(if (state.music.isPlaying) CMRMint else CMRPrimary.copy(alpha = 0.5f))
                                     )
                                     Text(
                                         text = if (state.music.isPlaying) tr("SEDANG DIPUTAR", "NOW PLAYING") else tr("FOKUS DENGAN MUSIK", "STUDY WITH MUSIC"),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (state.music.isPlaying) CMRLimeMint else Color.White.copy(alpha = 0.8f),
+                                        color = if (state.music.isPlaying) CMRMint else CMRPrimary,
                                         letterSpacing = 1.sp
                                     )
                                 }
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.14f)
+                                    color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.88f)
                                 ) {
                                     Text(
                                         text = "${state.tracks.size} ${tr("Lagu", "Tracks")}",
-                                        color = Color.White,
+                                        color = inkPrimary,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                     )
                                 }
                             }
-                            Text(
-                                text = currentTrack.title,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = currentTrack.artist,
-                                fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CapybaraMascot(mood = CapybaraMood.FOCUS_MUSIC, size = 62.dp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = currentTrack.title,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = currentTrack.artist,
+                                        fontSize = 13.sp,
+                                        color = inkMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                             Button(
                                 onClick = {
                                     if (!state.music.isPlaying) {
@@ -179,7 +192,7 @@ fun MusicScreen(
                                     viewModel.openSheet(SheetType.Player)
                                 },
                                 shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = CMRLimeMint, contentColor = CMRObsidian)
+                                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary, contentColor = Color.White)
                             ) {
                                 Icon(
                                     imageVector = if (state.music.isPlaying) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
@@ -195,26 +208,34 @@ fun MusicScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
-                            Text(
-                                text = tr("MUSIK PENGIRING BELAJAR", "STUDY SOUNDTRACK"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CMRLimeMint,
-                                letterSpacing = 1.sp
-                            )
-                            Text(
-                                text = tr("Belum Ada Musik", "No Music Yet"),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CapybaraMascot(mood = CapybaraMood.FOCUS_MUSIC, size = 64.dp)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = tr("MUSIK PENGIRING BELAJAR", "STUDY SOUNDTRACK"),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CMRPrimary,
+                                        letterSpacing = 1.sp
+                                    )
+                                    Text(
+                                        text = tr("Belum Ada Musik", "No Music Yet"),
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = inkPrimary
+                                    )
+                                }
+                            }
                             Text(
                                 text = tr(
-                                    "Pindai folder download atau pilih file lagu dari memori HP Anda untuk memutar musik saat belajar di Pomodoro.",
-                                    "Scan a folder or pick local audio files from your device to play while studying with Pomodoro."
+                                    "Pindai folder atau pilih file audio lokal untuk menemani sesi Pomodoro.",
+                                    "Scan a folder or pick local audio files to play during Pomodoro sessions."
                                 ),
-                                fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.76f)
+                                fontSize = 12.5.sp,
+                                color = inkMuted
                             )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -223,7 +244,7 @@ fun MusicScreen(
                                 Button(
                                     onClick = { folderPickerLauncher.launch(null) },
                                     shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(containerColor = CMRLimeMint, contentColor = CMRObsidian)
+                                    colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary, contentColor = Color.White)
                                 ) {
                                     Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -232,12 +253,15 @@ fun MusicScreen(
                                 OutlinedButton(
                                     onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
                                     shape = CircleShape,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (isDark) Color.Transparent else Color.White.copy(alpha = 0.85f),
+                                        contentColor = inkPrimary
+                                    ),
+                                    border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.35f))
                                 ) {
                                     Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(tr("Pilih File", "Pick Files"), fontSize = 12.sp)
+                                    Text(tr("Pilih File", "Pick Files"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }

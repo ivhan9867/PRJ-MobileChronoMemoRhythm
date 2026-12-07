@@ -389,9 +389,10 @@ fun WeeklyRhythmChartCard(
     onShareDigest: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
     val lineColor = MaterialTheme.colorScheme.primary
-    val sleepColor = if (MaterialTheme.colorScheme.background == DarkBg) DarkAmber else CMRAmber
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val sleepColor = if (isDark) DarkAmber else CMRAmber
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val safeGoal = dailyGoalMinutes.coerceAtLeast(15)
     val peakMinutes = snapshot.weeklyPoints.maxOfOrNull { it.focusMinutes } ?: 0
@@ -399,11 +400,28 @@ fun WeeklyRhythmChartCard(
 
     CMRBentoCard(
         onClick = onCardClick,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
+        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
+        borderColor = if (isDark) CMRPrimary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.92f),
+        shadowElevation = 4.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag(if (compact) "weekly_rhythm_compact_card" else "weekly_rhythm_detail_card")
     ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Subtle decorative pastel corner halo behind chart
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawCircle(
+                    color = if (isDark) CMRPrimary.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.55f),
+                    radius = size.width * 0.24f,
+                    center = Offset(size.width * 0.92f, size.height * 0.14f)
+                )
+                drawCircle(
+                    color = if (isDark) CMRSky.copy(alpha = 0.08f) else Color(0xFFDCEBFF).copy(alpha = 0.50f),
+                    radius = size.width * 0.18f,
+                    center = Offset(size.width * 0.08f, size.height * 0.88f)
+                )
+            }
         Column(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -416,15 +434,15 @@ fun WeeklyRhythmChartCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = if (compact) "Progres Ritme 7 Hari" else "Analisis Ritme Pekan Ini",
+                        text = if (compact) tr("Progres Ritme 7 Hari", "7-Day Rhythm Progress") else tr("Analisis Ritme Pekan Ini", "Weekly Rhythm Analytics"),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "${snapshot.weeklyFocusMinutes} mnt fokus" +
+                        text = "${snapshot.weeklyFocusMinutes} ${tr("mnt fokus", "min focus")}" +
                             (snapshot.averageSleepQuality?.let {
-                                String.format(Locale.US, " · Tidur %.1f/5", it)
-                            } ?: " · Target ${safeGoal}m/hari"),
+                                String.format(Locale.US, " · ${tr("Tidur", "Sleep")} %.1f/5", it)
+                            } ?: " · ${tr("Target", "Goal")} ${safeGoal}m/${tr("hari", "day")}"),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
@@ -433,22 +451,22 @@ fun WeeklyRhythmChartCard(
 
                 if (compact && onCardClick != null) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                        shape = CircleShape,
+                        color = if (isDark) CMRPrimary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.88f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Detail",
+                                text = tr("Detail", "Details"),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Lihat detail ritme",
+                                contentDescription = tr("Lihat detail ritme", "View rhythm details"),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -562,6 +580,27 @@ fun WeeklyRhythmChartCard(
                     Offset(cx, y)
                 }
 
+                // Subtle rounded translucent vertical focus bars behind the spline for visual depth
+                focusOffsets.forEachIndexed { idx, pt ->
+                    val isToday = points[idx].isToday
+                    val barW = (slotWidth * 0.42f).coerceIn(12f, 30f)
+                    val barHeight = (baseY - pt.y).coerceAtLeast(if (isToday) 8.dp.toPx() else 4.dp.toPx())
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = if (isToday) {
+                                listOf(lineColor.copy(alpha = 0.45f), CMRPrimaryPurple.copy(alpha = 0.16f))
+                            } else {
+                                listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0.06f))
+                            },
+                            startY = baseY - barHeight,
+                            endY = baseY
+                        ),
+                        topLeft = Offset(pt.x - barW / 2f, baseY - barHeight),
+                        size = Size(barW, barHeight),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f, barW / 2f)
+                    )
+                }
+
                 // Smooth Bezier spline + translucent lavender-indigo area gradient under curve
                 if (focusOffsets.size >= 2) {
                     val splinePath = Path().apply {
@@ -661,7 +700,10 @@ fun WeeklyRhythmChartCard(
 
             if (snapshot.weeklyFocusMinutes == 0 && snapshot.averageSleepQuality == null) {
                 Text(
-                    text = "Grafik kurva akan terisi otomatis saat kamu menyelesaikan sesi fokus atau mencatat kualitas tidur.",
+                    text = tr(
+                        "Grafik terisi otomatis saat kamu menyelesaikan sesi fokus atau mencatat kualitas tidur.",
+                        "This chart fills in automatically as you finish focus sessions or log sleep quality."
+                    ),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
@@ -672,18 +714,19 @@ fun WeeklyRhythmChartCard(
             if (!compact) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
-                    text = "Komponen Skor Ritme (${snapshot.overallScore}/100 · ${snapshot.statusLabel})",
+                    text = "${tr("Komponen Skor Ritme", "Rhythm Breakdown")} (${snapshot.overallScore}/100 · ${snapshot.statusLabel})",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RhythmSubScoreRow("Keteraturan Tidur", snapshot.sleepScore, sleepColor)
-                    RhythmSubScoreRow("Fokus Harian", snapshot.focusScore, MaterialTheme.colorScheme.primary)
-                    RhythmSubScoreRow("Kendali Tugas", snapshot.taskScore, CMRMint)
-                    RhythmSubScoreRow("Keseimbangan Jadwal", snapshot.scheduleScore, CMRTeal)
+                    RhythmSubScoreRow(tr("Keteraturan Tidur", "Sleep Consistency"), snapshot.sleepScore, sleepColor)
+                    RhythmSubScoreRow(tr("Fokus Harian", "Daily Focus"), snapshot.focusScore, MaterialTheme.colorScheme.primary)
+                    RhythmSubScoreRow(tr("Kendali Tugas", "Task Control"), snapshot.taskScore, CMRMint)
+                    RhythmSubScoreRow(tr("Keseimbangan Jadwal", "Schedule Balance"), snapshot.scheduleScore, CMRTeal)
                 }
             }
+        }
         }
     }
 }

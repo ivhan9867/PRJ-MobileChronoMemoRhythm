@@ -60,41 +60,52 @@ fun SleepScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Sleep Hero (Obsidian Midnight Bento)
+        // Bright Pastel Twilight Sleep Hero Card
         item {
+            val isDark = MaterialTheme.colorScheme.background == DarkBg
+            val sleepHeroBrush = if (isDark) {
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1F234A), Color(0xFF2B1F54)))
+            } else {
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEEF0FF), Color(0xFFF3ECFF), Color(0xFFE7F3FF)))
+            }
+            val inkPrimary = if (isDark) Color.White else CMRObsidian
+            val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.65f)
+
             Surface(
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.2.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.White),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(14.dp, RoundedCornerShape(26.dp), spotColor = CMRObsidian.copy(alpha = 0.35f)),
+                    .shadow(10.dp, RoundedCornerShape(28.dp), spotColor = CMRPrimary.copy(alpha = 0.18f)),
                 color = Color.Transparent
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianHeroGradient)
-                        .padding(24.dp),
+                        .background(sleepHeroBrush)
+                        .padding(22.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        CapybaraMascot(mood = CapybaraMood.CHILL_FLOAT, size = 76.dp)
                         Surface(
                             shape = CircleShape,
-                            color = CMRLimeMint.copy(alpha = 0.16f)
+                            color = if (isDark) CMRPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.88f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Default.NightsStay, contentDescription = null, tint = CMRLimeMint, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.NightsStay, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = "${tr("Target Istirahat", "Rest Target")} · $sleepDurationLabel",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CMRLimeMint
+                                    color = CMRPrimary
                                 )
                             }
                         }
@@ -102,14 +113,14 @@ fun SleepScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(state.sleepSchedule.bedtime, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CMRLimeMint.copy(alpha = 0.85f))
-                            Text(state.sleepSchedule.wakeTime, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text(state.sleepSchedule.bedtime, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = inkPrimary)
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CMRPrimary)
+                            Text(state.sleepSchedule.wakeTime, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = inkPrimary)
                         }
                         Text(
                             text = state.sleepSchedule.days.joinToString(" · "),
                             fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.72f)
+                            color = inkMuted
                         )
                     }
                 }

@@ -480,17 +480,52 @@ fun HydrationScreen(
                         }
                     }
 
-                    // Floating 3D Capi relaxing right on the water wave!
-                    Box(
+                    // Dynamic Kawaii Capi reacting to exact hydration state, riding cleanly above the water crest!
+                    val (capiHydrationMood, capiHydrationCaption) = when {
+                        percent >= 100 -> CapybaraMood.LOVE_HEART to tr("Target tercapai!", "Goal reached!")
+                        percent >= 70 -> CapybaraMood.DUCK_ON_HEAD to tr("Segar & tenang", "Fresh & chill")
+                        percent >= 35 -> CapybaraMood.PEEK_HI to tr("Lanjut minum yuk", "Keep sipping")
+                        else -> CapybaraMood.THIRSTY_DROOP to tr("Capi haus nih...", "Capi is thirsty...")
+                    }
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = ((1f - fillRatio) * 84f).coerceIn(10f, 88f).dp),
-                        contentAlignment = Alignment.Center
+                            .padding(top = ((1f - fillRatio) * 44f).coerceIn(4f, 44f).dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        CapybaraMascot(
-                            mood = CapybaraMood.CHILL_FLOAT,
-                            size = 174.dp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(156.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = if (isDark) 0.14f else 0.72f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CapybaraMascot(
+                                mood = capiHydrationMood,
+                                size = 148.dp
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isDark) DarkSurface.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.90f),
+                            shadowElevation = 2.dp
+                        ) {
+                            Text(
+                                text = capiHydrationCaption,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (percent >= 100) CMRMint else CMRSky,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
                     }
 
                     // Reference-style Circular White Quick-Add Bubbles at Bottom
