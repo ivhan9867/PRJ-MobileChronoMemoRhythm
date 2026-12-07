@@ -1,8 +1,13 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +52,7 @@ import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 private data class WaveOnboardingSlide(
@@ -54,10 +61,25 @@ private data class WaveOnboardingSlide(
     val subtitle: String,
     val mood: CapybaraMood,
     val accentColor: Color,
-    val waveColors: List<Color>,
-    val secondaryWaveColor: Color,
     val chips: List<String>
 )
+
+private data class StagePalette(
+    val start: Color,
+    val mid: Color,
+    val end: Color,
+    val ribbon: Color
+)
+
+private fun lerpPalette(a: StagePalette, b: StagePalette, t: Float): StagePalette {
+    val f = t.coerceIn(0f, 1f)
+    return StagePalette(
+        start = lerp(a.start, b.start, f),
+        mid = lerp(a.mid, b.mid, f),
+        end = lerp(a.end, b.end, f),
+        ribbon = lerp(a.ribbon, b.ribbon, f)
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,36 +102,68 @@ fun FullScreenOnboarding(
                 subtitle = "Satukan jadwal kuliah, target tidur sehat, dan energi harianmu bersama Capi si kapibara santai.",
                 mood = CapybaraMood.CHILL_FLOAT,
                 accentColor = CMRPrimary,
-                waveColors = listOf(Color(0xFF4338CA), CMRPrimary, CMRSky),
-                secondaryWaveColor = Color(0xFF60A5FA),
                 chips = listOf("Skor Ritme 0–100", "Cek Energi Harian")
             ),
             WaveOnboardingSlide(
                 badge = "Agenda & Kelas",
                 title = "Jadwal & Kelas Terpadu",
-                subtitle = "Pantau tugas pribadi, kelas bersama real-time, dan deteksi bentrok jadwal otomatis tanpa ribet.",
+                subtitle = "Pantau tugas pribadi, kolaborasi kelas real-time, dan deteksi bentrok jadwal otomatis tanpa ribet.",
                 mood = CapybaraMood.ORGANIZER,
                 accentColor = CMRTeal,
-                waveColors = listOf(Color(0xFF0F766E), CMRTeal, Color(0xFF2563EB)),
-                secondaryWaveColor = Color(0xFF34D399),
                 chips = listOf("Deteksi Bentrok", "Kelas Real-time")
             ),
             WaveOnboardingSlide(
                 badge = "Fokus & Musik",
                 title = "Fokus Mengalir, Target Tuntas",
-                subtitle = "Nyalakan Mode Zen Pomodoro ditemani playlist musik lokal dari perangkatmu agar belajar makin nyaman.",
+                subtitle = "Nyalakan Mode Zen Pomodoro ditemani playlist musik lokal perangkatmu agar belajar makin nyaman.",
                 mood = CapybaraMood.FOCUS_MUSIC,
                 accentColor = CMRPrimaryPurple,
-                waveColors = listOf(Color(0xFF4F46E5), CMRPrimaryPurple, CMRRose),
-                secondaryWaveColor = Color(0xFFA855F7),
                 chips = listOf("Mode Zen Pomodoro", "Musik Lokal")
             )
         )
     }
 
-    val totalPages = waveSlides.size + 1 // 3 Editorial Wave slides (Concept 2) + 1 Hero Portal slide (Concept 1)
+    val stagePalettes = remember {
+        listOf(
+            StagePalette(Color(0xFF3F37C9), CMRPrimary, CMRSky, Color(0xFF60A5FA)),
+            StagePalette(Color(0xFF0F766E), CMRTeal, Color(0xFF2563EB), Color(0xFF34D399)),
+            StagePalette(Color(0xFF4F46E5), CMRPrimaryPurple, CMRRose, Color(0xFFC084FC)),
+            StagePalette(Color(0xFF242878), CMRPrimary, Color(0xFF6D28D9), Color(0xFF818CF8))
+        )
+    }
+
+    val totalPages = waveSlides.size + 1
     val pagerState = rememberPagerState(pageCount = { totalPages })
     val isFinalPage = pagerState.currentPage == totalPages - 1
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val bgColor = MaterialTheme.colorScheme.background
+
+    // Continuous scroll progress across all 4 slides for truly seamless wave & color morphing
+    val scrollProgress by remember {
+        derivedStateOf {
+            (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                .coerceIn(0f, (totalPages - 1).toFloat())
+        }
+    }
+    val portalBlend = (scrollProgress - 2f).coerceIn(0f, 1f)
+
+    val activeAccent by animateColorAsState(
+        targetValue = if (isFinalPage) CMRPrimary else waveSlides[pagerState.currentPage].accentColor,
+        animationSpec = tween(320),
+        label = "onboarding_accent"
+    )
+
+    // Continuous living wave drift shared across slides (no reset or seam on swipe!)
+    val infinite = rememberInfiniteTransition(label = "continuous_onboarding_backdrop")
+    val waveDrift by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wave_drift"
+    )
 
     val triggerGoogleSignIn: () -> Unit = {
         if (!isSigningIn && context is Activity) {
@@ -120,7 +174,7 @@ fun FullScreenOnboarding(
                 scope = coroutineScope,
                 onSuccess = { user ->
                     isSigningIn = false
-                    viewModel.handleGoogleSignInSuccess(user)
+                    viewModel.handleGoogleSignInSuccess(user, isSilent = false)
                     if (canDismiss) onDismissReopened()
                 },
                 onError = { errorMsg ->
@@ -134,354 +188,369 @@ fun FullScreenOnboarding(
         }
     }
 
-    val activeAccent by animateColorAsState(
-        targetValue = if (isFinalPage) CMRPrimary else waveSlides[pagerState.currentPage].accentColor,
-        animationSpec = tween(350),
-        label = "onboarding_accent"
-    )
-
     Surface(
         modifier = modifier
             .fillMaxSize()
             .testTag("fullscreen_onboarding"),
-        color = MaterialTheme.colorScheme.background
+        color = bgColor
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize()
-            ) { page ->
-                if (page < waveSlides.size) {
-                    EditorialWaveSlideContent(
-                        slide = waveSlides[page],
-                        pageIndex = page,
-                        totalPages = totalPages,
-                        activeAccent = activeAccent,
-                        onSkip = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(totalPages - 1)
-                            }
-                        },
-                        onNext = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(page + 1)
-                            }
-                        }
-                    )
-                } else {
-                    HeroPortalFinalSlide(
-                        isSigningIn = isSigningIn,
-                        onGoogleSignIn = triggerGoogleSignIn,
-                        onContinueAsGuest = { viewModel.completeOnboarding() }
-                    )
-                }
-            }
-
-            // Floating Minimal Top Brand Pill & Optional Dismiss Action
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (isFinalPage) 0.90f else 0.88f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                    shadowElevation = 2.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CMRAppLogo(size = 24.dp, shape = CircleShape, elevation = 0.dp)
-                        Text(
-                            text = "ChronoMemo",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                if (canDismiss) {
-                    Surface(
-                        onClick = onDismissReopened,
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                    ) {
-                        Text(
-                            text = "Tutup",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Concept 2 (Editorial Illustrated Wave Stage + Clean Surface Sheet + Slim Progress Bar).
- */
-@Composable
-private fun EditorialWaveSlideContent(
-    slide: WaveOnboardingSlide,
-    pageIndex: Int,
-    totalPages: Int,
-    activeAccent: Color,
-    onSkip: () -> Unit,
-    onNext: () -> Unit
-) {
-    val bgColor = MaterialTheme.colorScheme.background
-    val infinite = rememberInfiniteTransition(label = "wave_stage_$pageIndex")
-    val waveDrift by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wave_drift"
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-    ) {
-        // Top 56% Dynamic Organic Wave Art Stage
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.56f),
-            contentAlignment = Alignment.Center
-        ) {
+            // 1. CONTINUOUS SEAMLESS PANORAMIC BACKGROUND (Morphs smoothly from Concept 2 Waves -> Concept 1 Portal)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                val driftPx = sin(waveDrift) * h * 0.025f
 
-                // Soft tinted upper-left backdrop
-                drawRect(color = bgColor)
+                val idxA = scrollProgress.toInt().coerceIn(0, stagePalettes.lastIndex)
+                val idxB = (idxA + 1).coerceIn(0, stagePalettes.lastIndex)
+                val frac = scrollProgress - idxA
+                val palette = lerpPalette(stagePalettes[idxA], stagePalettes[idxB], frac)
 
-                // Main sweeping diagonal organic ribbon (inspired by Reference Image 2)
-                val primaryRibbon = Path().apply {
-                    moveTo(0f, h * 0.14f + driftPx)
-                    quadraticTo(w * 0.35f, h * 0.03f - driftPx, w, h * 0.18f + driftPx * 0.6f)
-                    lineTo(w, h * 0.84f - driftPx * 0.5f)
-                    quadraticTo(w * 0.55f, h * 0.99f + driftPx, 0f, h * 0.86f - driftPx)
-                    close()
-                }
-                drawPath(
-                    path = primaryRibbon,
-                    brush = Brush.linearGradient(
-                        colors = slide.waveColors,
-                        start = Offset(0f, 0f),
-                        end = Offset(w, h)
+                val phaseShift = waveDrift + scrollProgress * 1.35f
+                val driftY = sin(phaseShift) * h * 0.016f
+                val waveAlpha = (1f - portalBlend * 0.92f).coerceIn(0f, 1f)
+
+                // Ambient base backdrop (morphs softly toward soft indigo-lavender on final page)
+                val portalBgTop = if (isDark) Color(0xFF10162C) else Color(0xFFEAEEFF)
+                val portalBgMid = if (isDark) Color(0xFF1A2050) else Color(0xFFDCE3FF)
+                val portalBgBot = if (isDark) Color(0xFF10162C) else Color(0xFFF6F7FF)
+
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            lerp(bgColor, portalBgTop, portalBlend),
+                            lerp(bgColor, portalBgMid, portalBlend),
+                            lerp(bgColor, portalBgBot, portalBlend)
+                        )
                     )
                 )
 
-                // Layered translucent inner wave for editorial depth
-                val innerWave = Path().apply {
-                    moveTo(0f, h * 0.27f - driftPx * 0.8f)
-                    quadraticTo(w * 0.48f, h * 0.14f + driftPx, w, h * 0.30f - driftPx * 0.5f)
-                    lineTo(w, h * 0.74f + driftPx * 0.5f)
-                    quadraticTo(w * 0.42f, h * 0.88f - driftPx, 0f, h * 0.76f + driftPx * 0.7f)
-                    close()
+                // Sweeping continuous panoramic diagonal wave (Slides 1-3, smoothly receding into Slide 4)
+                if (waveAlpha > 0.01f) {
+                    val stageBottom = h * (0.55f + portalBlend * 0.14f)
+                    val topSlopeLeft = h * (0.08f + 0.04f * sin(scrollProgress * 1.6f)) + driftY
+                    val topSlopeRight = h * (0.14f - 0.03f * sin(scrollProgress * 1.6f)) - driftY * 0.6f
+
+                    val primaryRibbon = Path().apply {
+                        moveTo(0f, topSlopeLeft)
+                        quadraticTo(w * 0.42f, topSlopeLeft - h * 0.06f - driftY, w, topSlopeRight)
+                        lineTo(w, stageBottom - h * 0.03f - driftY * 0.5f)
+                        quadraticTo(w * 0.50f, stageBottom + h * 0.08f + driftY, 0f, stageBottom - h * 0.01f - driftY)
+                        close()
+                    }
+                    drawPath(
+                        path = primaryRibbon,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                palette.start.copy(alpha = waveAlpha),
+                                palette.mid.copy(alpha = waveAlpha),
+                                palette.end.copy(alpha = waveAlpha)
+                            ),
+                            start = Offset(0f, topSlopeLeft),
+                            end = Offset(w, stageBottom)
+                        )
+                    )
+
+                    // Flowing secondary translucent inner wave ribbon
+                    val innerRibbon = Path().apply {
+                        moveTo(0f, topSlopeLeft + h * 0.09f - driftY * 0.8f)
+                        quadraticTo(w * 0.52f, topSlopeLeft + h * 0.01f + driftY, w, topSlopeRight + h * 0.09f - driftY * 0.4f)
+                        lineTo(w, stageBottom - h * 0.09f + driftY * 0.5f)
+                        quadraticTo(w * 0.42f, stageBottom + h * 0.01f - driftY, 0f, stageBottom - h * 0.08f + driftY * 0.7f)
+                        close()
+                    }
+                    drawPath(
+                        path = innerRibbon,
+                        color = palette.ribbon.copy(alpha = 0.25f * waveAlpha)
+                    )
+
+                    // Soft floating decorative spheres with horizontal parallax
+                    val orbShiftX = (scrollProgress * w * 0.12f)
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.13f * waveAlpha),
+                        radius = w * 0.16f,
+                        center = Offset((w * 0.86f - orbShiftX).coerceIn(w * 0.1f, w * 0.95f), h * 0.18f - driftY)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.09f * waveAlpha),
+                        radius = w * 0.11f,
+                        center = Offset((w * 0.14f + orbShiftX * 0.6f).coerceIn(w * 0.08f, w * 0.9f), h * 0.42f + driftY)
+                    )
+
+                    // Crisp curved organic edge separating wave art from editorial bottom area
+                    val cutY = h * (0.52f + portalBlend * 0.48f)
+                    val bottomCut = Path().apply {
+                        moveTo(0f, cutY + h * 0.03f)
+                        quadraticTo(w * 0.50f, cutY - h * 0.055f, w, cutY + h * 0.035f)
+                        lineTo(w, h)
+                        lineTo(0f, h)
+                        close()
+                    }
+                    drawPath(path = bottomCut, color = bgColor.copy(alpha = waveAlpha))
                 }
-                drawPath(
-                    path = innerWave,
-                    color = slide.secondaryWaveColor.copy(alpha = 0.26f)
-                )
 
-                // Subtle floating ambient circles
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.14f),
-                    radius = w * 0.16f,
-                    center = Offset(w * 0.84f, h * 0.28f - driftPx)
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.10f),
-                    radius = w * 0.11f,
-                    center = Offset(w * 0.16f, h * 0.72f + driftPx)
-                )
-
-                // Crisp curved organic surface edge cutting cleanly at the bottom
-                val bottomCut = Path().apply {
-                    moveTo(0f, h * 0.91f)
-                    quadraticTo(w * 0.50f, h * 0.81f, w, h * 0.92f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(path = bottomCut, color = bgColor)
-            }
-
-            // Animated Capybara Mascot centered on the wave stage
-            CapybaraMascot(
-                mood = slide.mood,
-                size = 225.dp,
-                modifier = Modifier.padding(top = 28.dp)
-            )
-        }
-
-        // Bottom 44% Crisp Editorial Typography + Slim Progress + Skip/Next Row
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.44f)
-                .padding(horizontal = 26.dp)
-                .padding(bottom = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Subtle category pill
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = slide.accentColor.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = slide.badge.uppercase(),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.sp,
-                        color = slide.accentColor,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                // Soft luminous ambient glow on Final Portal Slide (Concept 1)
+                if (portalBlend > 0.01f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                CMRPrimary.copy(alpha = 0.20f * portalBlend),
+                                CMRPrimaryPurple.copy(alpha = 0.08f * portalBlend),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.5f, h * 0.34f),
+                            radius = w * 0.62f
+                        ),
+                        radius = w * 0.62f,
+                        center = Offset(w * 0.5f, h * 0.34f)
                     )
                 }
-
-                Text(
-                    text = slide.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Text(
-                    text = slide.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 21.sp,
-                    modifier = Modifier.padding(horizontal = 6.dp)
-                )
-
-                // Compact 2-chip highlights (clean, airy, zero clutter)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 4.dp)
-                ) {
-                    slide.chips.forEach { chip ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = slide.accentColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = chip,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
             }
 
-            // Sleek Horizontal Segmented Progress Bar + Skip / Next (Reference Image 2 Footer)
+            // 2. FOREGROUND LAYOUT: TOP BAR + SEAMLESS PAGER + PERSISTENT MORPHING FOOTER
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
+                // Clean Minimal Header Pill
                 Row(
-                    modifier = Modifier.fillMaxWidth(0.56f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(totalPages) { idx ->
-                        val isActive = idx == pageIndex
-                        val isPassed = idx < pageIndex
-                        val targetWeight = if (isActive) 2.2f else 1f
-                        val barColor by animateColorAsState(
-                            targetValue = when {
-                                isActive -> activeAccent
-                                isPassed -> activeAccent.copy(alpha = 0.45f)
-                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
-                            },
-                            animationSpec = tween(300),
-                            label = "bar_color_$idx"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(targetWeight)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(barColor)
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onSkip) {
-                        Text(
-                            text = "Lewati",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                        shadowElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CMRAppLogo(size = 24.dp, shape = CircleShape, elevation = 0.dp)
+                            Text(
+                                text = "ChronoMemo",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = onNext,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = activeAccent),
-                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-                        modifier = Modifier.testTag("onboarding_next_button")
+                    if (canDismiss) {
+                        Surface(
+                            onClick = onDismissReopened,
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        ) {
+                            Text(
+                                text = "Tutup",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Seamless Horizontal Pager with Smooth Page-Offset Parallax
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) { page ->
+                    val relOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                    val absOffset = abs(relOffset).coerceIn(0f, 1f)
+
+                    if (page < waveSlides.size) {
+                        EditorialWaveSlideBody(
+                            slide = waveSlides[page],
+                            relOffset = relOffset,
+                            absOffset = absOffset
+                        )
+                    } else {
+                        HeroPortalFinalSlideBody(
+                            relOffset = relOffset,
+                            absOffset = absOffset,
+                            isDark = isDark,
+                            isSigningIn = isSigningIn,
+                            onGoogleSignIn = triggerGoogleSignIn
+                        )
+                    }
+                }
+
+                // Persistent Smoothly Morphing Footer (Never jumps or cuts between slides)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 6.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Continuous Animated Segmented Pill Progress Bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.50f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Lanjutkan",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        repeat(totalPages) { idx ->
+                            val isActive = pagerState.currentPage == idx
+                            val isPassed = idx < pagerState.currentPage
+                            val barWeight by animateFloatAsState(
+                                targetValue = if (isActive) 2.3f else 1f,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "bar_weight_$idx"
+                            )
+                            val barColor by animateColorAsState(
+                                targetValue = when {
+                                    isActive -> activeAccent
+                                    isPassed -> activeAccent.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
+                                },
+                                animationSpec = tween(280),
+                                label = "bar_color_$idx"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(barWeight)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(barColor)
+                            )
+                        }
+                    }
+
+                    // Morphing Bottom Controls (Slides 1-3: Lewati / Lanjutkan -> Slide 4: Google / Guest)
+                    AnimatedContent(
+                        targetState = isFinalPage,
+                        transitionSpec = {
+                            (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 4 })
+                                .togetherWith(fadeOut(tween(180)))
+                        },
+                        label = "onboarding_footer_actions"
+                    ) { onFinal ->
+                        if (!onFinal) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(totalPages - 1)
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Lewati",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Button(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(
+                                                (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
+                                            )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = activeAccent),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                    modifier = Modifier.testTag("onboarding_next_button")
+                                ) {
+                                    Text(
+                                        text = "Lanjutkan",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        color = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = triggerGoogleSignIn,
+                                    enabled = !isSigningIn,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CMRPrimary,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("google_signin_button")
+                                ) {
+                                    if (isSigningIn) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.2.dp,
+                                            color = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text("Menghubungkan ke Google...", fontWeight = FontWeight.SemiBold)
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "Masuk dengan Akun Google",
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        if (canDismiss) {
+                                            onDismissReopened()
+                                        } else {
+                                            viewModel.completeOnboarding(showWelcomeAnimation = true)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .testTag("skip_signin_button"),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    )
+                                ) {
+                                    Text("Mulai Tanpa Akun", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -490,22 +559,146 @@ private fun EditorialWaveSlideContent(
 }
 
 /**
- * Concept 1 (Dynamic Tilted Layered Cards + Hero Capybara Popping Out + Glowing Portal Ring).
+ * Slides 1-3 Body (Concept 2): Floating animated Capybara over the continuous panoramic wave
+ * + clean Poppins editorial copy below with silky parallax choreography.
  */
 @Composable
-private fun HeroPortalFinalSlide(
-    isSigningIn: Boolean,
-    onGoogleSignIn: () -> Unit,
-    onContinueAsGuest: () -> Unit
+private fun EditorialWaveSlideBody(
+    slide: WaveOnboardingSlide,
+    relOffset: Float,
+    absOffset: Float
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkBg
-    val infinite = rememberInfiniteTransition(label = "portal_hero")
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Upper visual stage framing Capi cleanly over the continuous wave ribbon
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.57f),
+            contentAlignment = Alignment.Center
+        ) {
+            CapybaraMascot(
+                mood = slide.mood,
+                size = 216.dp,
+                modifier = Modifier.graphicsLayer {
+                    val s = 1f - absOffset * 0.14f
+                    scaleX = s
+                    scaleY = s
+                    translationX = relOffset * -44f
+                    rotationZ = relOffset * -5f
+                    alpha = (1f - absOffset * 0.35f).coerceIn(0.25f, 1f)
+                }
+            )
+        }
+
+        // Lower crisp editorial typography area
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.43f)
+                .graphicsLayer {
+                    translationX = relOffset * -18f
+                    alpha = (1f - absOffset * 0.75f).coerceIn(0f, 1f)
+                }
+                .padding(top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = slide.accentColor.copy(alpha = 0.12f)
+            ) {
+                Text(
+                    text = slide.badge.uppercase(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                    color = slide.accentColor,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = slide.title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = slide.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                lineHeight = 21.sp,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                slide.chips.forEach { chip ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = slide.accentColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = chip,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Slide 4 Body (Concept 1): Dynamic tilted layered glass cards + Hero Capybara popping out
+ * + glowing animated launch ring, balanced cleanly above the persistent auth footer.
+ */
+@Composable
+private fun HeroPortalFinalSlideBody(
+    relOffset: Float,
+    absOffset: Float,
+    isDark: Boolean,
+    isSigningIn: Boolean,
+    onGoogleSignIn: () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "portal_hero_body")
 
     val ringRotation by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = LinearEasing),
+            animation = tween(durationMillis = 4000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ring_rotation"
@@ -514,45 +707,41 @@ private fun HeroPortalFinalSlide(
         initialValue = 0.94f,
         targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_scale"
     )
     val cardFloat by infinite.animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
+        initialValue = -3.5f,
+        targetValue = 3.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "card_float"
     )
 
-    val ambientBackdrop = if (isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF10162C), Color(0xFF1A1F4B), Color(0xFF10162C)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFFEEF1FF), Color(0xFFDDE3FF), Color(0xFFF6F7FF)))
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ambientBackdrop)
-            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        // Peeking Decorative Mini Floating Cards on Left & Right (Reference Image 1 depth vibe)
+        // Subtle peeking side mini cards (Reference Image 1 depth)
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = CMRPrimary.copy(alpha = if (isDark) 0.35f else 0.22f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+            shape = RoundedCornerShape(16.dp),
+            color = CMRPrimary.copy(alpha = if (isDark) 0.32f else 0.20f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = (-34).dp, y = (-70).dp)
-                .size(width = 84.dp, height = 112.dp)
+                .offset(x = (-30).dp, y = (-54).dp)
+                .size(width = 76.dp, height = 98.dp)
                 .graphicsLayer {
                     rotationZ = -12f
                     translationY = cardFloat
+                    alpha = (1f - absOffset).coerceIn(0f, 1f)
                 }
         ) {
             Column(
@@ -560,21 +749,22 @@ private fun HeroPortalFinalSlide(
                 verticalArrangement = Arrangement.Bottom
             ) {
                 Text("09:00", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
-                Text("Kuliah", fontSize = 9.sp, color = Color.White.copy(alpha = 0.7f))
+                Text("Kuliah", fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
             }
         }
 
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = CMRPrimaryPurple.copy(alpha = if (isDark) 0.35f else 0.22f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+            shape = RoundedCornerShape(16.dp),
+            color = CMRPrimaryPurple.copy(alpha = if (isDark) 0.32f else 0.20f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = 32.dp, y = 40.dp)
-                .size(width = 86.dp, height = 116.dp)
+                .offset(x = 28.dp, y = 44.dp)
+                .size(width = 78.dp, height = 102.dp)
                 .graphicsLayer {
                     rotationZ = 11f
                     translationY = -cardFloat
+                    alpha = (1f - absOffset).coerceIn(0f, 1f)
                 }
         ) {
             Column(
@@ -582,270 +772,205 @@ private fun HeroPortalFinalSlide(
                 verticalArrangement = Arrangement.Bottom
             ) {
                 Text("Fokus", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
-                Text("25 mnt", fontSize = 9.sp, color = Color.White.copy(alpha = 0.7f))
+                Text("25 mnt", fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
             }
         }
 
-        // Scrollable Main Composition so it fits gracefully on every Android screen size
-        Column(
+        // Centered Layered Tilted Hero Composition
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(top = 56.dp, bottom = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .height(412.dp)
+                .graphicsLayer {
+                    val s = 1f - absOffset * 0.08f
+                    scaleX = s
+                    scaleY = s
+                    translationX = relOffset * -28f
+                    alpha = (1f - absOffset * 0.45f).coerceIn(0.15f, 1f)
+                },
+            contentAlignment = Alignment.TopCenter
         ) {
-            // Layered Dynamic Tilted Hero Stage (Image 1 Signature Layout)
-            Box(
+            // Back Tall Tilted Gradient Card
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = Color.Transparent,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(430.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                // Back Tall Tilted Gradient Card
-                Surface(
-                    shape = RoundedCornerShape(32.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .height(315.dp)
-                        .padding(top = 18.dp)
-                        .graphicsLayer {
-                            rotationZ = -4.2f
-                            translationY = cardFloat * 0.7f
-                        }
-                        .shadow(16.dp, RoundedCornerShape(32.dp))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color(0xFF5B6DF6),
-                                        CMRPrimary,
-                                        CMRPrimaryPurple
-                                    )
-                                )
-                            )
-                    )
-                }
-
-                // Animated Hero Capybara Popping Boldly Out Over the Tilted Card!
-                CapybaraMascot(
-                    mood = CapybaraMood.HERO_WAVE,
-                    size = 215.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = (-6).dp)
-                )
-
-                // Overlapping Foreground Deep-Indigo Glass Card ("Masuk ke ChronoMemo" + Glowing Ring)
-                Surface(
-                    shape = RoundedCornerShape(30.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.30f)),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(0.94f)
-                        .graphicsLayer {
-                            rotationZ = 1.6f
-                        }
-                        .shadow(20.dp, RoundedCornerShape(30.dp))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF1E2A8A).copy(alpha = 0.94f),
-                                        CMRPrimary.copy(alpha = 0.96f),
-                                        Color(0xFF6D28D9).copy(alpha = 0.95f)
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 22.dp, vertical = 20.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = Color.White.copy(alpha = 0.16f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = Color(0xFFFDE68A),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = "Ditenagai Taurus AI · Gemini",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "Masuk ke",
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White,
-                                    letterSpacing = 0.4.sp
-                                )
-                                Text(
-                                    text = "ChronoMemo",
-                                    fontSize = 27.sp,
-                                    fontWeight = FontWeight.Light,
-                                    color = Color(0xFFE0E7FF),
-                                    letterSpacing = 2.6.sp
-                                )
-                            }
-
-                            Text(
-                                text = "Sinkronkan agenda, kelas, dan ritme belajar lintas perangkat bersama Capi & Taurus AI.",
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.84f),
-                                textAlign = TextAlign.Center,
-                                lineHeight = 17.sp
-                            )
-
-                            // Signature Animated Glowing Portal Ring Button (Inspired by Image 1)
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 4.dp)
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .clickable(enabled = !isSigningIn, onClick = onGoogleSignIn),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            scaleX = pulseScale
-                                            scaleY = pulseScale
-                                        }
-                                ) {
-                                    val strokeW = 3.dp.toPx()
-                                    val inset = strokeW
-                                    drawCircle(
-                                        color = Color.White.copy(alpha = 0.14f),
-                                        radius = size.minDimension * 0.46f
-                                    )
-                                    drawCircle(
-                                        color = Color.White.copy(alpha = 0.25f),
-                                        radius = size.minDimension * 0.46f,
-                                        style = Stroke(width = 1.5.dp.toPx())
-                                    )
-                                    drawArc(
-                                        brush = Brush.sweepGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                Color(0xFF93C5FD),
-                                                Color.White,
-                                                Color.Transparent
-                                            )
-                                        ),
-                                        startAngle = ringRotation,
-                                        sweepAngle = 220f,
-                                        useCenter = false,
-                                        topLeft = Offset(inset, inset),
-                                        size = Size(size.width - inset * 2, size.height - inset * 2),
-                                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                                    )
-                                }
-
-                                if (isSigningIn) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(26.dp),
-                                        strokeWidth = 2.4.dp,
-                                        color = Color.White
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Fingerprint,
-                                        contentDescription = "Masuk ke ChronoMemo",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
-                            }
-                        }
+                    .fillMaxWidth(0.86f)
+                    .height(290.dp)
+                    .padding(top = 20.dp)
+                    .graphicsLayer {
+                        rotationZ = -3.8f
+                        translationY = cardFloat * 0.6f
                     }
-                }
+                    .shadow(14.dp, RoundedCornerShape(30.dp))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF5B6DF6),
+                                    CMRPrimary,
+                                    CMRPrimaryPurple
+                                )
+                            )
+                        )
+                )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // Hero Capybara popping cheerfully out over the tilted card!
+            CapybaraMascot(
+                mood = CapybaraMood.HERO_WAVE,
+                size = 198.dp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-4).dp)
+            )
 
-            // Primary Auth Actions (Clear IMK Affordance + Existing Test Tags Preserved)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = onGoogleSignIn,
-                    enabled = !isSigningIn,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CMRPrimary,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("google_signin_button")
-                ) {
-                    if (isSigningIn) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.2.dp,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Menghubungkan ke Google...", fontWeight = FontWeight.Bold)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Masuk dengan Akun Google",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
+            // Foreground Deep-Indigo Glass Card ("Masuk ke ChronoMemo" + Glowing Ring)
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.30f)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.94f)
+                    .graphicsLayer {
+                        rotationZ = 1.2f
                     }
-                }
-
-                OutlinedButton(
-                    onClick = onContinueAsGuest,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    .shadow(18.dp, RoundedCornerShape(28.dp))
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("skip_signin_button"),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF1E2A8A).copy(alpha = 0.95f),
+                                    CMRPrimary.copy(alpha = 0.96f),
+                                    Color(0xFF6D28D9).copy(alpha = 0.96f)
+                                )
+                            )
+                        )
+                        .padding(horizontal = 22.dp, vertical = 18.dp)
                 ) {
-                    Text("Mulai Tanpa Akun", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.White.copy(alpha = 0.16f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFDE68A),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Ditenagai Taurus AI · Gemini",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "Masuk ke",
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                letterSpacing = 0.3.sp
+                            )
+                            Text(
+                                text = "ChronoMemo",
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Light,
+                                color = Color(0xFFE0E7FF),
+                                letterSpacing = 2.4.sp
+                            )
+                        }
+
+                        Text(
+                            text = "Sinkronkan agenda, kelas, dan ritme belajar lintas perangkat bersama Capi & Taurus AI.",
+                            fontSize = 11.5.sp,
+                            color = Color.White.copy(alpha = 0.86f),
+                            textAlign = TextAlign.Center,
+                            lineHeight = 17.sp
+                        )
+
+                        // Glowing Animated Portal Launch Ring (Reference Image 1 Signature)
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .size(66.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !isSigningIn, onClick = onGoogleSignIn),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = pulseScale
+                                        scaleY = pulseScale
+                                    }
+                            ) {
+                                val strokeW = 2.8.dp.toPx()
+                                val inset = strokeW
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    radius = size.minDimension * 0.46f
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.26f),
+                                    radius = size.minDimension * 0.46f,
+                                    style = Stroke(width = 1.4.dp.toPx())
+                                )
+                                drawArc(
+                                    brush = Brush.sweepGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color(0xFF93C5FD),
+                                            Color.White,
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    startAngle = ringRotation,
+                                    sweepAngle = 220f,
+                                    useCenter = false,
+                                    topLeft = Offset(inset, inset),
+                                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                )
+                            }
+
+                            if (isSigningIn) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 2.2.dp,
+                                    color = Color.White
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Fingerprint,
+                                    contentDescription = "Masuk ke ChronoMemo",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

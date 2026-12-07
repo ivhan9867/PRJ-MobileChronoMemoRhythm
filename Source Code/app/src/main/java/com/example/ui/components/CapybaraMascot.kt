@@ -2,9 +2,13 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -18,9 +22,15 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -928,4 +938,195 @@ private fun DrawScope.drawMusicNote(origin: Offset, scale: Float, color: Color) 
         topLeft = Offset(origin.x - scale * 0.15f, origin.y - scale * 0.16f),
         size = Size(scale * 0.48f, scale * 0.34f)
     )
+}
+
+/**
+ * Smooth animated post-login / post-onboarding transition where Capi joyfully
+ * dives into a luminous portal before revealing the main app workspace.
+ */
+@Composable
+fun CapybaraWelcomeTransitionOverlay(
+    userName: String,
+    isGoogleAccount: Boolean,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val overlayAlpha = remember { Animatable(0f) }
+    val mascotScale = remember { Animatable(0.55f) }
+    val mascotOffsetY = remember { Animatable(48f) }
+    val textAlpha = remember { Animatable(0f) }
+    val portalProgress = remember { Animatable(0f) }
+
+    val infinite = rememberInfiniteTransition(label = "welcome_portal_spin")
+    val ringSpin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ring_spin"
+    )
+
+    LaunchedEffect(userName, isGoogleAccount) {
+        // Phase 1: Soft portal entrance + Capi bouncy hop-in
+        launch {
+            overlayAlpha.animateTo(1f, tween(durationMillis = 240, easing = FastOutSlowInEasing))
+        }
+        launch {
+            mascotScale.animateTo(
+                targetValue = 1.0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+        }
+        launch {
+            mascotOffsetY.animateTo(0f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        }
+        launch {
+            portalProgress.animateTo(0.42f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+        }
+
+        delay(180)
+        textAlpha.animateTo(1f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+
+        // Hold briefly so user enjoys Capi's wave while HomeScreen settles beneath
+        delay(680)
+
+        // Phase 2: Capi dives smoothly forward into the expanding luminous portal
+        launch {
+            textAlpha.animateTo(0f, tween(durationMillis = 220))
+        }
+        launch {
+            mascotScale.animateTo(1.38f, tween(durationMillis = 440, easing = FastOutSlowInEasing))
+        }
+        launch {
+            mascotOffsetY.animateTo(-44f, tween(durationMillis = 440, easing = FastOutSlowInEasing))
+        }
+        launch {
+            portalProgress.animateTo(1.25f, tween(durationMillis = 460, easing = FastOutSlowInEasing))
+        }
+        delay(120)
+        overlayAlpha.animateTo(0f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
+        onFinished()
+    }
+
+    val safeName = userName.trim().ifBlank { "Teman" }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = overlayAlpha.value }
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF1A1E5A),
+                        CMRPrimary,
+                        CMRPrimaryPurple
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        // Expanding luminous portal rings behind Capi
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width * 0.5f, size.height * 0.45f)
+            val maxRadius = maxOf(size.width, size.height) * 0.78f
+            val r = (maxRadius * portalProgress.value).coerceAtLeast(size.minDimension * 0.18f)
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF93C5FD).copy(alpha = 0.36f),
+                        Color(0xFFA855F7).copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = r * 1.15f
+                ),
+                radius = r * 1.15f,
+                center = center
+            )
+
+            val ringRadius = (size.minDimension * 0.30f) * (0.85f + portalProgress.value * 0.65f)
+            drawCircle(
+                color = Color.White.copy(alpha = (0.28f * (1f - portalProgress.value * 0.5f)).coerceIn(0f, 0.3f)),
+                radius = ringRadius,
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF93C5FD),
+                        Color.White,
+                        Color.Transparent
+                    ),
+                    center = center
+                ),
+                startAngle = ringSpin,
+                sweepAngle = 210f,
+                useCenter = false,
+                topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                size = Size(ringRadius * 2f, ringRadius * 2f),
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            CapybaraMascot(
+                mood = CapybaraMood.HERO_WAVE,
+                size = 210.dp,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = mascotScale.value
+                    scaleY = mascotScale.value
+                    translationY = mascotOffsetY.value
+                }
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.graphicsLayer { alpha = textAlpha.value }
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color.White.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = if (isGoogleAccount) "AKUN GOOGLE TERHUBUNG" else "MEMULAI RUANG RITME",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = Color(0xFFE0E7FF),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+
+                Text(
+                    text = "Selamat datang, $safeName!",
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = "Capi sedang menyiapkan jadwal & ritme terbaikmu...",
+                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
 }

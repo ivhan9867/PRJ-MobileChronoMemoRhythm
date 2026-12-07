@@ -67,6 +67,11 @@ data class FirebaseDiagnosticsInfo(
     val isDirectApiKeyActive: Boolean
 )
 
+data class WelcomeTransitionState(
+    val userName: String,
+    val isGoogleAccount: Boolean
+)
+
 class CMRViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CMRRepository(application)
     private val classRepository by lazy { ClassFirestoreRepository(application) }
@@ -136,6 +141,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isReopeningIntro = MutableStateFlow(false)
     val isReopeningIntro: StateFlow<Boolean> = _isReopeningIntro.asStateFlow()
+
+    private val _welcomeTransition = MutableStateFlow<WelcomeTransitionState?>(null)
+    val welcomeTransition: StateFlow<WelcomeTransitionState?> = _welcomeTransition.asStateFlow()
 
     private val _agentGenerating = MutableStateFlow(false)
     val agentGenerating: StateFlow<Boolean> = _agentGenerating.asStateFlow()
@@ -2888,12 +2896,24 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Petunjuk sesi akan ditampilkan kembali pada setiap layar")
     }
 
-    fun completeOnboarding() {
+    fun clearWelcomeTransition() {
+        _welcomeTransition.value = null
+    }
+
+    fun completeOnboarding(showWelcomeAnimation: Boolean = false) {
         _isReopeningIntro.value = false
+        val name = _state.value.userName
         _state.update { it.copy(introSeen = true) }
         persist()
         closeSheet()
-        showToast("Selamat datang di ChronoMemo!")
+        if (showWelcomeAnimation) {
+            _welcomeTransition.value = WelcomeTransitionState(
+                userName = name,
+                isGoogleAccount = false
+            )
+        } else {
+            showToast("Selamat datang di ChronoMemo!")
+        }
     }
 
     fun handleGoogleSignInSuccess(user: FirebaseUser, isSilent: Boolean = false) {
@@ -2925,11 +2945,13 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         }
         persist()
         if (!isSilent) {
+            _welcomeTransition.value = WelcomeTransitionState(
+                userName = safeName,
+                isGoogleAccount = true
+            )
             val guestItemsCount = guestEvents.size + guestTasks.size + guestNotes.size
             if (guestItemsCount > 0) {
-                showToast("Masuk sebagai $safeName · Menyinkronkan $guestItemsCount data lokal")
-            } else {
-                showToast("Masuk sebagai $safeName")
+                showToast("Menyinkronkan $guestItemsCount data lokal ke akun Google")
             }
         }
         startClassSync(user.uid)

@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
             val toast by viewModel.toast.collectAsState()
             val isReopeningIntro by viewModel.isReopeningIntro.collectAsState()
             val zenFocusMode by viewModel.zenFocusMode.collectAsState()
+            val welcomeTransition by viewModel.welcomeTransition.collectAsState()
 
             CMRTheme(darkTheme = state.darkTheme) {
                 val isAgentFullScreen = state.introSeen && destination == ScreenDestination.Sub(SubRoute.AsistenAI)
@@ -230,6 +231,16 @@ class MainActivity : ComponentActivity() {
                             sheetType = activeSheet,
                             viewModel = viewModel,
                             state = state
+                        )
+                    }
+
+                    // Animated Capybara welcome portal transition after login / onboarding
+                    welcomeTransition?.let { transition ->
+                        CapybaraWelcomeTransitionOverlay(
+                            userName = transition.userName,
+                            isGoogleAccount = transition.isGoogleAccount,
+                            onFinished = { viewModel.clearWelcomeTransition() },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
 
