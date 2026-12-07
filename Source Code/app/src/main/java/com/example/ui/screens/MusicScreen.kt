@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -28,9 +29,15 @@ import androidx.compose.ui.unit.sp
 import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.SheetType
+import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CapybaraMascot
+import com.example.ui.components.CapybaraMood
+import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.theme.CMRDanger
+import com.example.ui.theme.CMRLimeMint
+import com.example.ui.theme.CMRObsidian
 import com.example.ui.theme.CMRPrimary
-import com.example.ui.theme.MusicGradient
+import com.example.ui.theme.ObsidianHeroGradient
 import com.example.ui.theme.trackCoverBrush
 import com.example.viewmodel.CMRViewModel
 
@@ -88,20 +95,20 @@ fun MusicScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Card
+        // Hero Card (Obsidian High-Contrast)
         item {
             val currentTrack = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(26.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(8.dp, RoundedCornerShape(18.dp)),
+                    .shadow(14.dp, RoundedCornerShape(26.dp), spotColor = CMRObsidian.copy(alpha = 0.35f)),
                 color = Color.Transparent
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MusicGradient)
+                        .background(ObsidianHeroGradient)
                         .padding(22.dp)
                 ) {
                     if (currentTrack != null) {
@@ -111,23 +118,34 @@ fun MusicScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = if (state.music.isPlaying) "SEDANG DIPUTAR" else "FOKUS DENGAN MUSIK",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    letterSpacing = 1.sp
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (state.music.isPlaying) CMRLimeMint else Color.White.copy(alpha = 0.45f))
+                                    )
+                                    Text(
+                                        text = if (state.music.isPlaying) "SEDANG DIPUTAR" else "FOKUS DENGAN MUSIK",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (state.music.isPlaying) CMRLimeMint else Color.White.copy(alpha = 0.8f),
+                                        letterSpacing = 1.sp
+                                    )
+                                }
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color.White.copy(alpha = 0.25f)
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.14f)
                                 ) {
                                     Text(
                                         text = "${state.tracks.size} Lagu",
                                         color = Color.White,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -142,7 +160,7 @@ fun MusicScreen(
                             Text(
                                 text = currentTrack.artist,
                                 fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = Color.White.copy(alpha = 0.72f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -157,8 +175,8 @@ fun MusicScreen(
                                     }
                                     viewModel.openSheet(SheetType.Player)
                                 },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF17213C))
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = CMRLimeMint, contentColor = CMRObsidian)
                             ) {
                                 Icon(
                                     imageVector = if (state.music.isPlaying) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
@@ -178,7 +196,7 @@ fun MusicScreen(
                                 text = "MUSIK PENGIRING BELAJAR",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = CMRLimeMint,
                                 letterSpacing = 1.sp
                             )
                             Text(
@@ -190,7 +208,7 @@ fun MusicScreen(
                             Text(
                                 text = "Pindai folder download atau pilih file lagu dari memori HP Anda untuk memutar musik saat belajar di Pomodoro.",
                                 fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = Color.White.copy(alpha = 0.76f)
                             )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -198,8 +216,8 @@ fun MusicScreen(
                             ) {
                                 Button(
                                     onClick = { folderPickerLauncher.launch(null) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF17213C))
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(containerColor = CMRLimeMint, contentColor = CMRObsidian)
                                 ) {
                                     Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -207,9 +225,9 @@ fun MusicScreen(
                                 }
                                 OutlinedButton(
                                     onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = CircleShape,
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f))
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
                                 ) {
                                     Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -224,26 +242,24 @@ fun MusicScreen(
 
         // Folder & File Import Card
         item {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.35f)),
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("scan_music_card")
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(42.dp)
+                                .clip(CircleShape)
                                 .background(CMRPrimary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -270,11 +286,15 @@ fun MusicScreen(
                     ) {
                         Button(
                             onClick = { folderPickerLauncher.launch(null) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CircleShape,
                             modifier = Modifier
                                 .weight(1.3f)
+                                .height(46.dp)
                                 .testTag("scan_folder_button"),
-                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cmrActivePillContainerColor(),
+                                contentColor = Color.White
+                            )
                         ) {
                             Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -283,14 +303,15 @@ fun MusicScreen(
 
                         OutlinedButton(
                             onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CircleShape,
                             modifier = Modifier
                                 .weight(1f)
+                                .height(46.dp)
                                 .testTag("pick_audio_button")
                         ) {
                             Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Pilih File", fontSize = 13.sp)
+                            Text("Pilih File", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -324,23 +345,22 @@ fun MusicScreen(
 
         if (state.tracks.isEmpty()) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                CMRBentoCard(
+                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MusicOff,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(40.dp)
+                        CapybaraMascot(
+                            mood = CapybaraMood.FOCUS_MUSIC,
+                            size = 114.dp
                         )
-                        Text("Playlist Masih Kosong", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Playlist Masih Kosong", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(
                             text = "Tekan 'Pindai Folder' atau 'Pilih File' di atas untuk memasukkan musik dari perangkat Anda.",
                             fontSize = 12.sp,
@@ -355,7 +375,7 @@ fun MusicScreen(
         itemsIndexed(state.tracks, key = { _, track -> track.id }) { actualIndex, track ->
             val isCurrent = state.music.trackIndex == actualIndex && state.music.isStarted
 
-            Surface(
+            CMRBentoCard(
                 onClick = {
                     if (isCurrent) {
                         viewModel.togglePlayPause()
@@ -363,12 +383,9 @@ fun MusicScreen(
                         viewModel.playTrack(actualIndex)
                     }
                 },
-                shape = RoundedCornerShape(14.dp),
-                color = if (isCurrent) CMRPrimary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = if (isCurrent) 1.5.dp else 1.dp,
-                    color = if (isCurrent) CMRPrimary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                ),
+                shape = RoundedCornerShape(20.dp),
+                containerColor = if (isCurrent) CMRPrimary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+                borderColor = if (isCurrent) CMRPrimary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("track_item_${track.id}")
@@ -380,8 +397,8 @@ fun MusicScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .background(trackCoverBrush(track.color)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -434,7 +451,7 @@ fun MusicScreen(
                         Icon(
                             imageVector = if (isCurrent && state.music.isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
                             contentDescription = if (isCurrent && state.music.isPlaying) "Jeda" else "Putar",
-                            tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isCurrent) cmrActivePillContainerColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(32.dp)
                         )
                     }
@@ -443,7 +460,7 @@ fun MusicScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
     }
 }

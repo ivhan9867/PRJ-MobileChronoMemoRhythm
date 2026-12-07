@@ -37,6 +37,8 @@ import com.example.ai.AgendaAgentService
 import com.example.auth.AuthManager
 import com.example.model.CMRState
 import com.example.ui.components.CMRAppLogo
+import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.theme.CMRAmber
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRPrimary
@@ -92,10 +94,8 @@ fun ProfileScreen(
             val credentialManager = remember { CredentialManager.create(context) }
             var isAuthenticating by remember { mutableStateOf(false) }
 
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -137,21 +137,21 @@ fun ProfileScreen(
 
                         if (state.isLoggedIn) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = CMRSuccess.copy(alpha = 0.12f)
+                                shape = CircleShape,
+                                color = CMRSuccess.copy(alpha = 0.14f)
                             ) {
                                 Text(
                                     text = "Google ✓",
                                     color = CMRSuccess,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
                     if (state.isLoggedIn) {
                         OutlinedButton(
@@ -160,10 +160,13 @@ fun ProfileScreen(
                                     viewModel.signOut(context)
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = CMRDanger),
                             border = BorderStroke(1.dp, CMRDanger.copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth().testTag("profile_signout_button")
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("profile_signout_button")
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
@@ -193,9 +196,15 @@ fun ProfileScreen(
                                 }
                             },
                             enabled = !isAuthenticating,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
-                            modifier = Modifier.fillMaxWidth().testTag("profile_google_signin_button")
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cmrActivePillContainerColor(),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("profile_google_signin_button")
                         ) {
                             if (isAuthenticating) {
                                 CircularProgressIndicator(
@@ -239,10 +248,8 @@ fun ProfileScreen(
             } else {
                 "Named DB (${diagnostics.firestoreDatabaseId.take(18)}…)"
             }
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -262,7 +269,7 @@ fun ProfileScreen(
                             Text("Taurus AI · Dual-Mode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = CircleShape,
                             color = (if (isApiKeyActive) CMRSuccess else CMRPrimary).copy(alpha = 0.14f)
                         ) {
                             Text(
@@ -270,16 +277,16 @@ fun ProfileScreen(
                                 color = if (isApiKeyActive) CMRSuccess else MaterialTheme.colorScheme.primary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
 
                     // Compact live Firebase & AI diagnostics strip
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -351,7 +358,7 @@ fun ProfileScreen(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     )
 
                     Row(
@@ -360,9 +367,14 @@ fun ProfileScreen(
                     ) {
                         Button(
                             onClick = { viewModel.saveRuntimeGeminiApiKey(geminiApiKeyInput) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
-                            modifier = Modifier.weight(1f)
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cmrActivePillContainerColor(),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
                         ) {
                             Text("Simpan API Key", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
@@ -372,7 +384,8 @@ fun ProfileScreen(
                                     geminiApiKeyInput = ""
                                     viewModel.saveRuntimeGeminiApiKey("")
                                 },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = CircleShape,
+                                modifier = Modifier.height(46.dp)
                             ) {
                                 Text("Hapus", fontSize = 12.sp)
                             }
@@ -384,10 +397,8 @@ fun ProfileScreen(
 
         // Settings Form Card
         item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -400,7 +411,7 @@ fun ProfileScreen(
                         label = { Text("Nama pengguna") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp)
                     )
 
                     Row(
@@ -455,15 +466,26 @@ fun ProfileScreen(
                         )
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val activePillBg = cmrActivePillContainerColor()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Zona Waktu", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("WIB", "WITA", "WIT").forEach { tz ->
-                                FilterChip(
-                                    selected = state.timezone == tz,
+                                val selected = state.timezone == tz
+                                Surface(
                                     onClick = { viewModel.setTimezone(tz) },
-                                    label = { Text(tz) }
-                                )
+                                    shape = CircleShape,
+                                    color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Text(
+                                        text = tz,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -473,10 +495,8 @@ fun ProfileScreen(
 
         // App About & Version Card
         item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -499,8 +519,10 @@ fun ProfileScreen(
                     )
                     OutlinedButton(
                         onClick = { viewModel.openIntro() },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
                     ) {
                         Text("Buka Panduan & Onboarding Aplikasi", fontWeight = FontWeight.SemiBold)
                     }
@@ -509,7 +531,7 @@ fun ProfileScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
     }
 }

@@ -92,16 +92,16 @@ fun CMRSheetContainer(
     ModalBottomSheet(
         onDismissRequest = { viewModel.closeSheet() },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.background,
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(vertical = 12.dp)
-                    .width(44.dp)
+                    .width(46.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
             )
         }
     ) {
@@ -161,14 +161,12 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
         }
 
         // Smart 1-Line Quick Capture
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        CMRBentoCard(
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -181,7 +179,13 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedBorderColor = CMRPrimary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("quick_capture_input")
@@ -251,11 +255,14 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
 
                         Button(
                             onClick = { viewModel.saveQuickCapture(activeParsed) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cmrActivePillContainerColor(),
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
+                                .height(48.dp)
                                 .testTag("quick_capture_save_button")
                         ) {
                             Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -296,24 +303,22 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 rowItems.forEach { (label, icon, target) ->
-                    Surface(
+                    CMRBentoCard(
                         onClick = { viewModel.openSheet(target) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("quick_action_${label.lowercase()}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 15.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(38.dp)
+                                    .clip(CircleShape)
                                     .background(CMRPrimary.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1412,7 +1417,8 @@ private fun TaskEditorContent(
                     task != null -> "Ubah Tugas"
                     else -> "Tambah Tugas"
                 },
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold
             )
             if (isClassMode && course != null) {
                 Text(
@@ -1428,10 +1434,16 @@ private fun TaskEditorContent(
             onValueChange = { title = it; errorMessage = "" },
             label = { Text("Judul Tugas *") },
             isError = errorMessage.isNotBlank(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = CMRPrimary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("task_input_title"),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(18.dp)
         )
 
         OutlinedTextField(
@@ -1439,8 +1451,14 @@ private fun TaskEditorContent(
             onValueChange = { description = it },
             label = { Text("Deskripsi") },
             minLines = 2,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = CMRPrimary
+            ),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(18.dp)
         )
 
         // Optional Image Attachment with full-screen preview
@@ -1523,12 +1541,13 @@ private fun TaskEditorContent(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .height(48.dp),
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Tambah Foto Terkait Tugas (Opsional)")
+                Text("Tambah Foto Terkait Tugas (Opsional)", fontWeight = FontWeight.Medium)
             }
         }
 
@@ -1554,17 +1573,36 @@ private fun TaskEditorContent(
             )
         }
 
-        Text("Prioritas", style = MaterialTheme.typography.labelLarge)
+        Text("Prioritas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Tinggi", "Sedang", "Rendah").forEach { item ->
-                FilterChip(
-                    selected = priority == item,
+            listOf("Rendah", "Sedang", "Tinggi").forEach { item ->
+                val isSelected = priority == item
+                val (prioBg, prioFg) = cmrPriorityColors(item)
+                Surface(
                     onClick = { priority = item },
-                    label = { Text(item) }
-                )
+                    shape = CircleShape,
+                    color = if (isSelected) prioBg else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) prioFg else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = item,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) prioFg else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
@@ -1572,8 +1610,14 @@ private fun TaskEditorContent(
             value = label,
             onValueChange = { label = it },
             label = { Text("Label / Kategori") },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = CMRPrimary
+            ),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(18.dp)
         )
 
         ReminderLeadTimeSelector(
@@ -1641,12 +1685,15 @@ private fun TaskEditorContent(
                     }
                 }
             },
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(54.dp)
                 .testTag("save_task_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = cmrActivePillContainerColor(),
+                contentColor = Color.White
+            )
         ) {
             Text(
                 when {
@@ -1654,17 +1701,18 @@ private fun TaskEditorContent(
                     isClassMode -> "Bagikan Tugas Kelas"
                     else -> "Simpan Tugas"
                 },
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
             )
         }
 
         if (!isClassMode && task != null) {
             Button(
                 onClick = { viewModel.deleteTask(task.id) },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
             ) {
                 Text("Hapus Tugas", fontWeight = FontWeight.Bold)
@@ -1672,10 +1720,10 @@ private fun TaskEditorContent(
         } else if (isClassMode && classAssignment != null) {
             Button(
                 onClick = { showDeleteConfirm = true },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(50.dp)
                     .testTag("delete_class_assignment_button"),
                 colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
             ) {
@@ -1854,7 +1902,8 @@ private fun EventEditorContent(
                     event != null -> "Ubah Acara"
                     else -> "Tambah Acara"
                 },
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold
             )
             if (isClassMode && course != null) {
                 Text(
@@ -1869,10 +1918,16 @@ private fun EventEditorContent(
             value = title,
             onValueChange = { title = it; errorMessage = "" },
             label = { Text("Judul Acara *") },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = CMRPrimary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("event_input_title"),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(18.dp)
         )
 
         // Online vs Offline Mode Selector
@@ -1905,8 +1960,11 @@ private fun EventEditorContent(
             // OFFLINE: Place Search Picker + Location name + auto-linked Maps URL
             Button(
                 onClick = { showMapsPicker = true },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = cmrActivePillContainerColor(),
+                    contentColor = Color.White
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -1922,10 +1980,16 @@ private fun EventEditorContent(
                 onValueChange = { location = it },
                 label = { Text("Nama Lokasi / Alamat Tempat") },
                 placeholder = { Text("Cari lokasi atau ketik nama tempat...") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedBorderColor = CMRPrimary
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("event_input_location"),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(18.dp)
             )
 
             if (mapsUrl.isNotBlank()) {
@@ -2484,12 +2548,15 @@ private fun EventEditorContent(
                     performSave(EventEditScope.SINGLE)
                 }
             },
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(54.dp)
                 .testTag("save_event_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = cmrActivePillContainerColor(),
+                contentColor = Color.White
+            )
         ) {
             Text(
                 when {
@@ -2497,7 +2564,8 @@ private fun EventEditorContent(
                     isClassMode -> "Bagikan Jadwal Kelas"
                     else -> "Simpan Acara"
                 },
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
             )
         }
 
@@ -2511,10 +2579,10 @@ private fun EventEditorContent(
                         viewModel.deleteEvent(event.id)
                     }
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(50.dp)
                     .testTag("delete_event_button"),
                 colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
             ) {
@@ -2523,10 +2591,10 @@ private fun EventEditorContent(
         } else if (isClassMode && classSchedule != null) {
             Button(
                 onClick = { showClassScheduleDeleteConfirm = true },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(50.dp)
                     .testTag("delete_class_schedule_button"),
                 colors = ButtonDefaults.buttonColors(containerColor = CMRDanger.copy(alpha = 0.12f), contentColor = CMRDanger)
             ) {

@@ -108,35 +108,52 @@ fun AgentScreen(
         }
     }
 
-    Scaffold(
+    val activePillBg = cmrActivePillContainerColor()
+
+    CMRAuroraBackground(
         modifier = modifier
             .fillMaxSize()
-            .testTag("agent_screen"),
+            .testTag("agent_screen")
+    ) {
+    Scaffold(
+        containerColor = Color.Transparent,
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { viewModel.navigateBack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                    Surface(
+                        onClick = { viewModel.navigateBack() },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.width(10.dp))
 
                     CMRAppLogo(
                         size = 38.dp,
                         shape = CircleShape,
-                        elevation = 2.dp
+                        elevation = 3.dp
                     )
 
                     Spacer(modifier = Modifier.width(10.dp))
@@ -148,19 +165,19 @@ fun AgentScreen(
                         ) {
                             Text(
                                 text = "Taurus",
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp
                             )
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                shape = CircleShape,
+                                color = activePillBg
                             ) {
                                 Text(
                                     text = "Asisten AI",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -176,12 +193,20 @@ fun AgentScreen(
                     }
 
                     if (state.agentMessages.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.clearAgentHistory() }) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = "Hapus Riwayat",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Surface(
+                            onClick = { viewModel.clearAgentHistory() },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteSweep,
+                                    contentDescription = "Hapus Riwayat",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -189,28 +214,29 @@ fun AgentScreen(
         },
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                shadowElevation = 10.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Context-Aware Quick Prompts Row (clean, no emoji clutter)
+                    // Context-Aware Quick Prompts Row (clean editorial pills)
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(horizontal = 2.dp)
                     ) {
                         items(quickPrompts) { (chipLabel, fullPrompt) ->
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.25f)),
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.clickable {
                                     if (!isGenerating) {
                                         viewModel.sendAgentPrompt(fullPrompt)
@@ -221,8 +247,8 @@ fun AgentScreen(
                                     text = chipLabel,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -243,11 +269,13 @@ fun AgentScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("agent_input_field"),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(26.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                                 focusedBorderColor = CMRPrimary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                             )
                         )
 
@@ -262,11 +290,11 @@ fun AgentScreen(
                             enabled = inputText.isNotBlank() && !isGenerating,
                             shape = CircleShape,
                             colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = CMRPrimary,
+                                containerColor = activePillBg,
                                 contentColor = Color.White
                             ),
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(50.dp)
                                 .testTag("agent_send_button")
                         ) {
                             Icon(
@@ -292,26 +320,23 @@ fun AgentScreen(
             // Welcome Card when empty
             if (state.agentMessages.isEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(26.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
+                            modifier = Modifier.padding(22.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CMRAppLogo(
-                                size = 68.dp,
-                                shape = CircleShape,
-                                elevation = 6.dp
+                            CapybaraMascot(
+                                mood = CapybaraMood.HERO_WAVE,
+                                size = 104.dp
                             )
                             Text(
                                 text = "Halo, ${state.userName}!",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 text = "Saya Taurus, Asisten AI Agenda pintar di ChronoMemo. Jelaskan rencana kegiatan, ujian, jadwal kuliah, atau tugas Anda. Taurus akan membuatkan jadwal rapi yang bisa langsung diterapkan ke kalender!",
@@ -368,6 +393,7 @@ fun AgentScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -377,15 +403,16 @@ private fun UserMessageBubble(text: String) {
         horizontalArrangement = Arrangement.End
     ) {
         Surface(
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
-            color = CMRPrimary,
-            modifier = Modifier.widthIn(max = 280.dp)
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+            color = cmrActivePillContainerColor(),
+            shadowElevation = 3.dp,
+            modifier = Modifier.widthIn(max = 285.dp)
         ) {
             Text(
                 text = text,
                 color = Color.White,
                 fontSize = 14.sp,
-                modifier = Modifier.padding(14.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
         }
     }
@@ -432,13 +459,12 @@ private fun AgentMessageCard(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            CMRBentoCard(
+                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val badgeLabel = message.modelUsed?.takeIf { it.isNotBlank() }
@@ -455,7 +481,7 @@ private fun AgentMessageCard(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = CircleShape,
                             color = if (message.isOfflineFallback) {
                                 MaterialTheme.colorScheme.surfaceVariant
                             } else {
@@ -471,7 +497,7 @@ private fun AgentMessageCard(
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -700,21 +726,17 @@ private fun AgentMessageCard(
                                         }
                                         Text("${task.date} jam ${task.time}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    val prioColor = when (task.priority) {
-                                        "Tinggi" -> MaterialTheme.colorScheme.error
-                                        "Sedang" -> MaterialTheme.colorScheme.tertiary
-                                        else -> MaterialTheme.colorScheme.secondary
-                                    }
+                                    val (prioBg, prioColor) = cmrPriorityColors(task.priority)
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = prioColor.copy(alpha = 0.14f)
+                                        shape = CircleShape,
+                                        color = prioBg
                                     ) {
                                         Text(
                                             text = task.priority,
                                             color = prioColor,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -748,9 +770,15 @@ private fun AgentMessageCard(
                             Button(
                                 onClick = { onApply(selectedEventIds, selectedTaskIds) },
                                 enabled = totalSelected > 0,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
-                                modifier = Modifier.fillMaxWidth().testTag("apply_agenda_button")
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = cmrActivePillContainerColor(),
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .testTag("apply_agenda_button")
                             ) {
                                 Icon(Icons.Default.AddAlarm, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))

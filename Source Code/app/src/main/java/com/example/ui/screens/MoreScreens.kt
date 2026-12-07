@@ -30,6 +30,8 @@ import coil.compose.AsyncImage
 import com.example.model.CMRState
 import com.example.model.SubRoute
 import com.example.ui.components.AllSessionTutorials
+import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.PrimaryGradient
 import com.example.viewmodel.CMRViewModel
@@ -73,15 +75,13 @@ fun MoreScreen(
 
         // Profile card
         item {
-            Surface(
+            CMRBentoCard(
                 onClick = { viewModel.navigateToSub(SubRoute.Profil) },
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -196,7 +196,7 @@ fun MoreScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
     }
 
@@ -229,10 +229,8 @@ fun MenuGroupCard(title: String, items: List<MenuItemData>) {
             letterSpacing = 1.1.sp,
             modifier = Modifier.padding(start = 4.dp)
         )
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        CMRBentoCard(
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column {
@@ -241,21 +239,21 @@ fun MenuGroupCard(title: String, items: List<MenuItemData>) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(onClick = item.onClick)
-                            .padding(14.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(item.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(item.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(
@@ -267,8 +265,8 @@ fun MenuGroupCard(title: String, items: List<MenuItemData>) {
                     }
                     if (index < items.size - 1) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                         )
                     }
                 }
@@ -481,8 +479,11 @@ fun TutorialCenterDialog(
                     }
                     Button(
                         onClick = onDismissRequest,
-                        colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
-                        shape = RoundedCornerShape(12.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cmrActivePillContainerColor(),
+                            contentColor = Color.White
+                        ),
+                        shape = CircleShape
                     ) {
                         Text("Tutup", fontWeight = FontWeight.Bold)
                     }

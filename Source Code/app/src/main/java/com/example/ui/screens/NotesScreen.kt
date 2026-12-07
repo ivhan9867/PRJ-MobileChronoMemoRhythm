@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +30,11 @@ import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.NoteItem
 import com.example.model.SheetType
+import com.example.ui.components.CapybaraMascot
+import com.example.ui.components.CapybaraMood
+import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.theme.CMRDanger
+import com.example.ui.theme.CMRObsidian
 import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.noteBrush
 import com.example.viewmodel.CMRViewModel
@@ -91,36 +97,52 @@ fun NotesScreen(
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .testTag("notes_screen_container")
     ) {
-        // Search Bar
+        // Search Bar (Ref 1 Clean Pill Input)
         OutlinedTextField(
             value = search,
             onValueChange = { viewModel.setNoteSearch(it) },
             placeholder = { Text("Cari judul atau isi catatan") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = CMRPrimary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp)
+                .padding(bottom = 10.dp)
                 .testTag("note_search_input"),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(22.dp)
         )
 
-        // Filters
+        // Filters (Obsidian x Surface Pill Chips)
+        val activePillBg = cmrActivePillContainerColor()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(bottom = 12.dp),
+                .padding(bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("Semua", "Disematkan", "Pribadi", "Kelas", "Belajar", "Ide").forEach { f ->
                 val selected = filter == f
-                FilterChip(
-                    selected = selected,
+                Surface(
                     onClick = { viewModel.setNoteFilter(f) },
-                    label = { Text(f, fontSize = 12.sp) },
-                    shape = RoundedCornerShape(20.dp)
-                )
+                    shape = CircleShape,
+                    color = if (selected) activePillBg else MaterialTheme.colorScheme.surface,
+                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = if (selected) 4.dp else 1.dp
+                ) {
+                    Text(
+                        text = f,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
 
@@ -134,37 +156,42 @@ fun NotesScreen(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp)
                 ) {
-                    Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CapybaraMascot(
+                        mood = CapybaraMood.CHILL_FLOAT,
+                        size = 116.dp
+                    )
                     Text(
                         text = if (state.notes.isNotEmpty()) "Tidak ada catatan yang cocok." else "Catatan pertamamu menunggu untuk ditulis.",
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 items(filteredNotes, key = { it.id }) { note ->
                     Surface(
                         onClick = { viewModel.openSheet(SheetType.Note, note.id) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(22.dp),
                         modifier = Modifier
-                            .height(168.dp)
-                            .shadow(4.dp, RoundedCornerShape(16.dp)),
+                            .height(174.dp)
+                            .shadow(8.dp, RoundedCornerShape(22.dp), spotColor = CMRObsidian.copy(alpha = 0.2f)),
                         color = Color.Transparent
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(noteBrush(note.color))
-                                .padding(12.dp)
+                                .padding(14.dp)
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
@@ -179,11 +206,11 @@ fun NotesScreen(
                                         text = note.label,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White.copy(alpha = 0.9f),
+                                        color = Color.White,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color.Black.copy(alpha = 0.2f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.22f))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -277,19 +304,22 @@ fun NotesScreen(
 
         Button(
             onClick = { viewModel.openSheet(SheetType.Note) },
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             modifier = Modifier
-                .padding(top = 10.dp)
+                .padding(top = 12.dp)
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(52.dp)
                 .testTag("notes_new_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = activePillBg,
+                contentColor = Color.White
+            )
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
             Text("Catatan baru", fontWeight = FontWeight.Bold)
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
     }
 }

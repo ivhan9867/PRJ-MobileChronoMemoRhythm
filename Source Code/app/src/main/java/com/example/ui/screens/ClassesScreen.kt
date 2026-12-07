@@ -53,8 +53,13 @@ import com.example.model.ClassScheduleItem
 import com.example.model.CourseItem
 import com.example.model.NoteItem
 import com.example.model.SheetType
+import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CapybaraMascot
+import com.example.ui.components.CapybaraMood
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.SessionTutorialCard
+import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrPriorityColors
 import com.example.ui.components.openExternalUrl
 import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
@@ -218,14 +223,13 @@ fun ClassesScreen(
         if (selectedCourse == null) {
             if (!state.isLoggedIn) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.4f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(22.dp),
+                        borderColor = CMRPrimary.copy(alpha = 0.3f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
@@ -261,11 +265,14 @@ fun ClassesScreen(
                                     }
                                 },
                                 enabled = !isAuthenticating,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = cmrActivePillContainerColor(),
+                                    contentColor = Color.White
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(44.dp)
+                                    .height(48.dp)
                                     .testTag("classes_google_signin_button")
                             ) {
                                 if (isAuthenticating) {
@@ -293,10 +300,13 @@ fun ClassesScreen(
                     onClick = { viewModel.openSheet(SheetType.ClassSheet) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(52.dp)
                         .testTag("join_create_class_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cmrActivePillContainerColor(),
+                        contentColor = Color.White
+                    )
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -311,24 +321,20 @@ fun ClassesScreen(
             // Courses list
             if (state.courses.isEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(24.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(horizontal = 24.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                Icons.Outlined.School,
-                                contentDescription = null,
-                                modifier = Modifier.size(40.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            CapybaraMascot(
+                                mood = CapybaraMood.ORGANIZER,
+                                size = 112.dp
                             )
                             Text(
                                 text = "Belum Ada Kelas",
@@ -383,10 +389,10 @@ fun ClassesScreen(
 
                     OutlinedButton(
                         onClick = { courseToLeave = selectedCourse },
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier.testTag("leave_selected_class_button")
                     ) {
                         Icon(
@@ -415,14 +421,12 @@ fun ClassesScreen(
 
             if (selectedCourse.memberNames.isNotEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
@@ -440,9 +444,9 @@ fun ClassesScreen(
                                 selectedCourse.memberNames.entries.forEach { (uid, memberName) ->
                                     val isCreator = uid == selectedCourse.creatorUid
                                     Surface(
-                                        shape = RoundedCornerShape(20.dp),
+                                        shape = CircleShape,
                                         color = if (isCreator) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                            cmrActivePillContainerColor()
                                         } else {
                                             MaterialTheme.colorScheme.surfaceVariant
                                         }
@@ -451,8 +455,8 @@ fun ClassesScreen(
                                             text = if (isCreator) "$memberName (Pembuat)" else memberName,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isCreator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            color = if (isCreator) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                         )
                                     }
                                 }
@@ -487,10 +491,8 @@ fun ClassesScreen(
 
             if (courseAssignments.isEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -542,10 +544,8 @@ fun ClassesScreen(
 
             if (courseSchedules.isEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -597,10 +597,8 @@ fun ClassesScreen(
 
             if (linkedNotes.isEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -626,10 +624,10 @@ fun ClassesScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Button(
                     onClick = { courseToLeave = selectedCourse },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(50.dp)
                         .testTag("leave_class_bottom_button"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = CMRDanger.copy(alpha = 0.12f),
@@ -644,7 +642,7 @@ fun ClassesScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
     }
 }
@@ -658,20 +656,12 @@ fun ClassAssignmentCard(
     onDelete: () -> Unit = {},
     onPreviewPhoto: (String) -> Unit = {}
 ) {
-    val prioColor = when (assignment.priority) {
-        "Tinggi" -> CMRDanger
-        "Rendah" -> CMRMint
-        else -> CMRAmber
-    }
+    val (prioBg, prioColor) = cmrPriorityColors(assignment.priority)
 
-    Surface(
+    CMRBentoCard(
         onClick = onToggleDone,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (assignment.completed) CMRMint.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        ),
+        shape = RoundedCornerShape(22.dp),
+        borderColor = if (assignment.completed) CMRMint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -689,15 +679,15 @@ fun ClassAssignmentCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = prioColor.copy(alpha = 0.14f)
+                            shape = CircleShape,
+                            color = prioBg
                         ) {
                             Text(
                                 text = assignment.priority,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = prioColor,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                         if (assignment.label.isNotBlank()) {
@@ -849,7 +839,7 @@ fun ClassAssignmentCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     color = if (assignment.completed) CMRMint.copy(alpha = 0.15f) else CMRAmber.copy(alpha = 0.15f)
                 ) {
                     Text(
@@ -857,7 +847,7 @@ fun ClassAssignmentCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (assignment.completed) CMRMint else CMRAmber,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -875,11 +865,9 @@ fun ClassScheduleCard(
 ) {
     val activeLink = if (schedule.isOnline) schedule.onlineMeetingUrl else schedule.mapsUrl
 
-    Surface(
+    CMRBentoCard(
         onClick = onEdit,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1021,11 +1009,9 @@ fun ClassNoteCard(
     onDelete: () -> Unit
 ) {
     val totalMedia = note.images.size + note.videos.size + note.audios.size + note.links.size
-    Surface(
+    CMRBentoCard(
         onClick = onEdit,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1151,10 +1137,10 @@ fun CourseCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(18.dp)),
+            .shadow(10.dp, RoundedCornerShape(24.dp), spotColor = CMRObsidian.copy(alpha = 0.25f)),
         color = Color.Transparent
     ) {
         Box(
@@ -1174,26 +1160,30 @@ fun CourseCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = if (onCopyLinkClick != null) {
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
                                 .clickable { onCopyLinkClick() }
-                                .padding(vertical = 2.dp, horizontal = 2.dp)
+                                .padding(vertical = 4.dp, horizontal = 10.dp)
                                 .testTag("copy_class_link_${course.id}")
                         } else {
                             Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .padding(vertical = 4.dp, horizontal = 10.dp)
                         }
                     ) {
                         Text(
                             text = "KODE ${course.code}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = Color.White,
                             letterSpacing = 1.sp
                         )
                         if (onCopyLinkClick != null) {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
                                 contentDescription = "Salin link undangan kelas ${course.name}",
-                                tint = Color.White.copy(alpha = 0.85f),
+                                tint = Color.White.copy(alpha = 0.9f),
                                 modifier = Modifier.size(13.dp)
                             )
                         }
@@ -1206,7 +1196,7 @@ fun CourseCard(
                         if (onShareClick != null) {
                             FilledTonalButton(
                                 onClick = onShareClick,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .height(30.dp)
                                     .testTag("share_class_card_button_${course.id}"),
@@ -1214,7 +1204,7 @@ fun CourseCard(
                                     containerColor = Color.White.copy(alpha = 0.22f),
                                     contentColor = Color.White
                                 ),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = CircleShape
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Share,
@@ -1229,7 +1219,7 @@ fun CourseCard(
                         if (onLeaveClick != null) {
                             FilledTonalButton(
                                 onClick = onLeaveClick,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .height(30.dp)
                                     .testTag("leave_class_card_button_${course.id}"),
@@ -1237,7 +1227,7 @@ fun CourseCard(
                                     containerColor = Color.Black.copy(alpha = 0.28f),
                                     contentColor = Color.White
                                 ),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = CircleShape
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ExitToApp,
