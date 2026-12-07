@@ -7,9 +7,14 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
+import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.coroutines.resume
 
 data class DetectedUserLocation(
     val cityName: String,
@@ -21,9 +26,9 @@ data class DetectedUserLocation(
 )
 
 /**
- * Pure Android SDK location & region detector (zero Play Services dependency required).
- * Uses LocationManager + Geocoder when location permission is granted, with smart
- * device timezone estimation as an instant offline fallback.
+ * Pure Android SDK live GPS & region detector (zero Play Services dependency).
+ * Prioritizes fresh GPS/Network location via LocationManager + reverse Geocoder,
+ * with clean timezone coordinate estimation when GPS permission is unavailable.
  */
 object LocationHelper {
 
@@ -74,30 +79,31 @@ object LocationHelper {
         else -> "UTC${utcOffset.toInt()}"
     }
 
+    /**
+     * Suspends safely on IO thread to acquire a fresh GPS/Network fix (API 30+ getCurrentLocation)
+     * or best recent last-known fix, then reverse-geocodes the actual user city.
+     */
     @SuppressLint("MissingPermission")
-    fun resolveBestLocation(context: Context): DetectedUserLocation {
+    suspend fun resolveBestLocationAsync(context: Context): DetectedUserLocation {
         val utcOffset = currentUtcOffsetHours()
         val tzLabel = currentTimezoneLabel(utcOffset)
 
         if (hasLocationPermission(context)) {
             val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             if (lm != null) {
-                val providers = listOf(
-                    LocationManager.GPS_PROVIDER,
-                    LocationManager.NETWORK_PROVIDER,
-                    LocationManager.PASSIVE_PROVIDER
-                )
-                var bestLoc: Location? = null
-                for (provider in providers) {
-                    val candidate = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
-                    if (bestLoc == null || candidate.time > bestLoc.time) {
-                        bestLoc = candidate
+                var bestLoc: Location? = getBestLastKnownLocation(lm)
+                val isStale = bestLoc == null || (System.currentTimeMillis() - bestLoc.time) > 15 * 60_000L
+
+                if (isStale && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val fresh = requestFreshLocationApi30(context, lm)
+                    if (fresh != null) {
+                        bestLoc = fresh
                     }
                 }
+
                 if (bestLoc != null) {
                     val cityName = reverseGeocodeCity(context, bestLoc.latitude, bestLoc.longitude)
-                        ?: findNearestPresetCity(bestLoc.latitude, bestLoc.longitude)?.name
-                        ?: tzCityNameFallback()
+                        ?: formatCoordLabel(bestLoc.latitude, bestLoc.longitude)
                     return DetectedUserLocation(
                         cityName = cityName,
                         latitude = bestLoc.latitude,
@@ -111,6 +117,76 @@ object LocationHelper {
         }
 
         return estimateFromTimezone(utcOffset, tzLabel)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun resolveBestLocation(context: Context): DetectedUserLocation {
+        val utcOffset = currentUtcOffsetHours()
+        val tzLabel = currentTimezoneLabel(utcOffset)
+
+        if (hasLocationPermission(context)) {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            val bestLoc = lm?.let { getBestLastKnownLocation(it) }
+            if (bestLoc != null) {
+                val cityName = reverseGeocodeCity(context, bestLoc.latitude, bestLoc.longitude)
+                    ?: formatCoordLabel(bestLoc.latitude, bestLoc.longitude)
+                return DetectedUserLocation(
+                    cityName = cityName,
+                    latitude = bestLoc.latitude,
+                    longitude = bestLoc.longitude,
+                    utcOffsetHours = utcOffset,
+                    timezoneLabel = tzLabel,
+                    isFromGps = true
+                )
+            }
+        }
+
+        return estimateFromTimezone(utcOffset, tzLabel)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun getBestLastKnownLocation(lm: LocationManager): Location? {
+        val providers = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
+        var best: Location? = null
+        for (provider in providers) {
+            val candidate = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
+            if (best == null || candidate.time > best.time) {
+                best = candidate
+            }
+        }
+        return best
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestFreshLocationApi30(context: Context, lm: LocationManager): Location? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val provider = when {
+            runCatching { lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> LocationManager.FUSED_PROVIDER
+            runCatching { lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false) ->
+                LocationManager.NETWORK_PROVIDER
+            runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) ->
+                LocationManager.GPS_PROVIDER
+            else -> return null
+        }
+
+        return withTimeoutOrNull(4_500L) {
+            suspendCancellableCoroutine { cont ->
+                val signal = CancellationSignal()
+                cont.invokeOnCancellation { signal.cancel() }
+                runCatching {
+                    lm.getCurrentLocation(provider, signal, context.mainExecutor) { loc ->
+                        if (cont.isActive) cont.resume(loc)
+                    }
+                }.onFailure {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -127,21 +203,8 @@ object LocationHelper {
         }.getOrNull()
     }
 
-    private fun findNearestPresetCity(lat: Double, lon: Double): IndonesianCityCoord? {
-        val nearest = PrayerTimesCalculator.PRESET_CITIES.minByOrNull { city ->
-            val dLat = city.latitude - lat
-            val dLon = city.longitude - lon
-            dLat * dLat + dLon * dLon
-        } ?: return null
-        val dLat = nearest.latitude - lat
-        val dLon = nearest.longitude - lon
-        // Only snap to an Indonesian preset if within ~250 km (~2.3 deg)
-        return if (dLat * dLat + dLon * dLon <= 5.5) nearest else null
-    }
-
-    private fun tzCityNameFallback(): String {
-        val id = TimeZone.getDefault().id
-        return id.substringAfterLast('/').replace('_', ' ').ifBlank { "Jakarta" }
+    private fun formatCoordLabel(lat: Double, lon: Double): String {
+        return String.format(Locale.US, "%.2f°, %.2f°", lat, lon)
     }
 
     fun estimateFromTimezone(
@@ -149,28 +212,9 @@ object LocationHelper {
         tzLabel: String = currentTimezoneLabel(utcOffset)
     ): DetectedUserLocation {
         val tzId = TimeZone.getDefault().id
-        val preset = when {
-            tzId == "Asia/Makassar" || tzId == "Asia/Ujung_Pandang" ->
-                PrayerTimesCalculator.PRESET_CITIES.first { it.name == "Makassar" }
-            tzId == "Asia/Jayapura" ->
-                PrayerTimesCalculator.PRESET_CITIES.first { it.name == "Jayapura" }
-            tzId == "Asia/Jakarta" || tzId == "Asia/Pontianak" ->
-                PrayerTimesCalculator.PRESET_CITIES.first { it.name == "Jakarta" }
-            else -> null
-        }
-        if (preset != null) {
-            return DetectedUserLocation(
-                cityName = preset.name,
-                latitude = preset.latitude,
-                longitude = preset.longitude,
-                utcOffsetHours = preset.utcOffsetHours,
-                timezoneLabel = preset.timezoneLabel,
-                isFromGps = false
-            )
-        }
-        // International fallback using timezone longitude approximation
         val approxLon = (utcOffset * 15.0).coerceIn(-180.0, 180.0)
         val approxLat = when {
+            tzId in INDONESIA_TZ_IDS -> -6.5
             tzId.startsWith("America/") -> 39.0
             tzId.startsWith("Europe/") -> 48.8
             tzId.startsWith("Australia/") -> -33.8
@@ -179,8 +223,13 @@ object LocationHelper {
             tzId.startsWith("Asia/Kuala_Lumpur") -> 3.14
             else -> 0.0
         }
+        val label = if (detectDefaultLanguageFromRegion() == "id") {
+            "Lokasi ($tzLabel)"
+        } else {
+            "Region ($tzLabel)"
+        }
         return DetectedUserLocation(
-            cityName = tzCityNameFallback(),
+            cityName = label,
             latitude = approxLat,
             longitude = approxLon,
             utcOffsetHours = utcOffset,

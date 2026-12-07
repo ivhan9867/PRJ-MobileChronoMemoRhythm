@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -50,6 +53,7 @@ import com.example.ui.components.CapybaraMood
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.tr
 import com.example.ui.theme.*
+import com.example.util.LocationHelper
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -197,7 +201,7 @@ fun FullScreenOnboarding(
         label = "wave_drift"
     )
 
-    val triggerGoogleSignIn: () -> Unit = {
+    val executeGoogleSignIn: () -> Unit = {
         if (!isSigningIn && context is Activity) {
             isSigningIn = true
             AuthManager.signInWithGoogle(
@@ -206,6 +210,7 @@ fun FullScreenOnboarding(
                 scope = coroutineScope,
                 onSuccess = { user ->
                     isSigningIn = false
+                    viewModel.detectAndApplyUserLocation(silent = true)
                     viewModel.handleGoogleSignInSuccess(user, isSilent = false)
                     if (canDismiss) onDismissReopened()
                 },
@@ -216,6 +221,57 @@ fun FullScreenOnboarding(
                 onCancelled = {
                     isSigningIn = false
                 }
+            )
+        }
+    }
+
+    val executeGuestEntry: () -> Unit = {
+        viewModel.detectAndApplyUserLocation(silent = true)
+        if (canDismiss) {
+            onDismissReopened()
+        } else {
+            viewModel.completeOnboarding(showWelcomeAnimation = true)
+        }
+    }
+
+    // Request location permission right before entering the app so prayer times immediately match user's real location
+    var pendingEntryAction by remember { mutableStateOf<String?>(null) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.detectAndApplyUserLocation(silent = true)
+        val next = pendingEntryAction
+        pendingEntryAction = null
+        when (next) {
+            "google" -> executeGoogleSignIn()
+            "guest" -> executeGuestEntry()
+        }
+    }
+
+    val triggerGoogleSignIn: () -> Unit = {
+        if (LocationHelper.hasLocationPermission(context)) {
+            executeGoogleSignIn()
+        } else {
+            pendingEntryAction = "google"
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            )
+        }
+    }
+
+    val triggerGuestEntry: () -> Unit = {
+        if (LocationHelper.hasLocationPermission(context)) {
+            executeGuestEntry()
+        } else {
+            pendingEntryAction = "guest"
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
             )
         }
     }
@@ -542,13 +598,7 @@ fun FullScreenOnboarding(
                                 }
 
                                 OutlinedButton(
-                                    onClick = {
-                                        if (canDismiss) {
-                                            onDismissReopened()
-                                        } else {
-                                            viewModel.completeOnboarding(showWelcomeAnimation = true)
-                                        }
-                                    },
+                                    onClick = triggerGuestEntry,
                                     shape = RoundedCornerShape(16.dp),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
                                     modifier = Modifier

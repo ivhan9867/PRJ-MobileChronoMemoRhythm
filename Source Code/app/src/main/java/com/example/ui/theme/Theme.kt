@@ -15,14 +15,18 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkBg,
-    primaryContainer = CMRPrimary,
-    onPrimaryContainer = Color.White,
+    primary = CMRPrimaryLight,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF282F66),
+    onPrimaryContainer = Color(0xFFE4E8FF),
     secondary = DarkTeal,
-    onSecondary = DarkBg,
+    onSecondary = Color(0xFF091D20),
+    secondaryContainer = Color(0xFF163A3E),
+    onSecondaryContainer = Color(0xFFCFFAF3),
     tertiary = DarkAmber,
-    onTertiary = DarkBg,
+    onTertiary = Color(0xFF211604),
+    tertiaryContainer = Color(0xFF3E3019),
+    onTertiaryContainer = Color(0xFFFFECC2),
     background = DarkBg,
     onBackground = DarkText,
     surface = DarkSurface,
@@ -30,11 +34,11 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSoft,
     onSurfaceVariant = DarkMuted,
     outline = DarkBorder,
-    outlineVariant = Color(0xFF2B3654),
+    outlineVariant = Color(0xFF313D64),
     error = DarkDanger,
-    onError = DarkBg,
-    errorContainer = Color(0xFF4C192A),
-    onErrorContainer = DarkDanger
+    onError = Color.White,
+    errorContainer = Color(0xFF4D1A2D),
+    onErrorContainer = Color(0xFFFFD5E0)
 )
 
 private val LightColorScheme = lightColorScheme(

@@ -42,7 +42,7 @@ fun CMRAuroraBackground(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        (if (isDark) CMRPrimary else AuroraLavender).copy(alpha = if (isDark) 0.22f else 0.42f),
+                        (if (isDark) CMRPrimaryLight else AuroraLavender).copy(alpha = if (isDark) 0.24f else 0.42f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.18f, h * 0.04f),
@@ -56,7 +56,7 @@ fun CMRAuroraBackground(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        (if (isDark) CMRPrimaryPurple else AuroraPeach).copy(alpha = if (isDark) 0.16f else 0.46f),
+                        (if (isDark) CMRPrimaryPurple else AuroraPeach).copy(alpha = if (isDark) 0.20f else 0.46f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.88f, h * 0.09f),
@@ -70,7 +70,7 @@ fun CMRAuroraBackground(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        (if (isDark) CMRSky else AuroraSunny).copy(alpha = if (isDark) 0.08f else 0.26f),
+                        (if (isDark) DarkSky else AuroraSunny).copy(alpha = if (isDark) 0.12f else 0.26f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.50f, h * 0.26f),
@@ -121,14 +121,35 @@ fun CMRBentoCard(
 }
 
 /**
- * Adaptive vibrant pill container color: Bright Indigo across Light & Dark Mode
- * so primary buttons, tabs, and chips always feel lively and luminous (never heavy black).
+ * Adaptive vibrant pill container color: Bright Indigo in Light Mode, Luminous Periwinkle in Dark Mode
+ * so primary buttons, tabs, and chips always stay lively, crisp, and legible.
  */
 @Composable
 fun cmrActivePillContainerColor(): Color {
     val isDark = MaterialTheme.colorScheme.background == DarkBg
     return if (isDark) CMRPrimaryLight else CMRPrimary
 }
+
+/**
+ * Adaptive high-contrast semantic accent colors so icons & text never look dull/dead in Dark Mode.
+ */
+@Composable
+fun cmrPrimaryAccent(): Color = if (MaterialTheme.colorScheme.background == DarkBg) DarkPrimary else CMRPrimary
+
+@Composable
+fun cmrSkyAccent(): Color = if (MaterialTheme.colorScheme.background == DarkBg) DarkSky else CMRSky
+
+@Composable
+fun cmrMintAccent(): Color = if (MaterialTheme.colorScheme.background == DarkBg) DarkMint else CMRMint
+
+@Composable
+fun cmrAmberAccent(): Color = if (MaterialTheme.colorScheme.background == DarkBg) DarkAmber else CMRAmber
+
+@Composable
+fun cmrTealAccent(): Color = if (MaterialTheme.colorScheme.background == DarkBg) DarkTeal else CMRTeal
+
+@Composable
+fun cmrDangerAccent(): Color = if (MaterialTheme.colorScheme.background == DarkBg) DarkDanger else CMRDanger
 
 /**
  * High-contrast pastel priority badge colors matching Reference 1's clean editorial pills.

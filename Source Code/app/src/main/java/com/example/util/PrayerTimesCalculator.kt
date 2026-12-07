@@ -118,7 +118,7 @@ object PrayerTimesCalculator {
             val utc = state.prayerUtcOffset ?: LocationHelper.currentUtcOffsetHours()
             val tzLabel = LocationHelper.currentTimezoneLabel(utc)
             return calculateForCoordinates(
-                cityName = state.prayerCity.ifBlank { "Jakarta" },
+                cityName = state.prayerCity.ifBlank { tzLabel },
                 latitude = lat,
                 longitude = lon,
                 utcOffsetHours = utc,
@@ -126,10 +126,14 @@ object PrayerTimesCalculator {
                 date = date
             )
         }
-        return calculate(
-            cityName = state.prayerCity,
-            date = date,
-            fallbackTimezone = state.timezone
+        val est = LocationHelper.estimateFromTimezone()
+        return calculateForCoordinates(
+            cityName = state.prayerCity.ifBlank { est.cityName },
+            latitude = est.latitude,
+            longitude = est.longitude,
+            utcOffsetHours = est.utcOffsetHours,
+            timezoneLabel = est.timezoneLabel,
+            date = date
         )
     }
 

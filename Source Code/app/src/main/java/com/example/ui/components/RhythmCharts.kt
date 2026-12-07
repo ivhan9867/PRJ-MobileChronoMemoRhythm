@@ -144,7 +144,7 @@ fun RhythmMiniPillarsRow(
             valueLabel = "${snapshot.sleepScore}%",
             subLabel = snapshot.averageSleepQuality?.let { String.format(Locale.US, "%.1f/5 ★", it) } ?: tr("Terjadwal", "Scheduled"),
             progress = snapshot.sleepScore / 100f,
-            accentColor = Color(0xFFF59E0B),
+            accentColor = cmrAmberAccent(),
             cardTone = CMRCardTone.SUNNY,
             onClick = onSleepClick,
             modifier = Modifier.weight(1f)
@@ -154,7 +154,7 @@ fun RhythmMiniPillarsRow(
             valueLabel = "${snapshot.todayFocusMinutes}m",
             subLabel = "${tr("dari", "of")} ${dailyGoalMinutes}m",
             progress = snapshot.focusScore / 100f,
-            accentColor = CMRPrimary,
+            accentColor = cmrPrimaryAccent(),
             cardTone = CMRCardTone.LAVENDER,
             onClick = onFocusClick,
             modifier = Modifier.weight(1f)
@@ -164,7 +164,7 @@ fun RhythmMiniPillarsRow(
             valueLabel = "${snapshot.taskScore}%",
             subLabel = tr("Terkendali", "On track"),
             progress = snapshot.taskScore / 100f,
-            accentColor = CMRSuccess,
+            accentColor = cmrMintAccent(),
             cardTone = CMRCardTone.MINT,
             onClick = onTaskClick,
             modifier = Modifier.weight(1f)
@@ -721,9 +721,9 @@ fun WeeklyRhythmChartCard(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     RhythmSubScoreRow(tr("Keteraturan Tidur", "Sleep Consistency"), snapshot.sleepScore, sleepColor)
-                    RhythmSubScoreRow(tr("Fokus Harian", "Daily Focus"), snapshot.focusScore, MaterialTheme.colorScheme.primary)
-                    RhythmSubScoreRow(tr("Kendali Tugas", "Task Control"), snapshot.taskScore, CMRMint)
-                    RhythmSubScoreRow(tr("Keseimbangan Jadwal", "Schedule Balance"), snapshot.scheduleScore, CMRTeal)
+                    RhythmSubScoreRow(tr("Fokus Harian", "Daily Focus"), snapshot.focusScore, cmrPrimaryAccent())
+                    RhythmSubScoreRow(tr("Kendali Tugas", "Task Control"), snapshot.taskScore, cmrMintAccent())
+                    RhythmSubScoreRow(tr("Keseimbangan Jadwal", "Schedule Balance"), snapshot.scheduleScore, cmrTealAccent())
                 }
             }
         }

@@ -507,14 +507,15 @@ fun ClassesScreen(
             // Papan Info Cepat (Pinned Class Notice)
             item {
                 val hasNotice = selectedCourse.pinnedNotice.isNotBlank()
+                val amberAccent = com.example.ui.components.cmrAmberAccent()
                 CMRBentoCard(
                     onClick = {
                         pinnedNoticeDraft = selectedCourse.pinnedNotice
                         editingPinnedNoticeCourse = selectedCourse
                     },
                     shape = RoundedCornerShape(20.dp),
-                    containerColor = if (hasNotice) PastelAmberBg.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
-                    borderColor = if (hasNotice) CMRAmber.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                    containerColor = if (hasNotice) cmrTintedCardColor(CMRCardTone.SUNNY) else MaterialTheme.colorScheme.surface,
+                    borderColor = if (hasNotice) amberAccent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("class_pinned_notice_card")
@@ -530,13 +531,13 @@ fun ClassesScreen(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(CMRAmber.copy(alpha = 0.16f)),
+                                .background(amberAccent.copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Campaign,
                                 contentDescription = null,
-                                tint = CMRAmber,
+                                tint = amberAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -545,7 +546,7 @@ fun ClassesScreen(
                                 text = tr("Papan Info Cepat", "Quick Notice Board"),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = CMRAmber
+                                color = amberAccent
                             )
                             Text(
                                 text = if (hasNotice) {

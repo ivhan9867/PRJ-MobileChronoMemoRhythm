@@ -676,9 +676,9 @@ private fun IntegratedPomodoroSegment(
                                     onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.FOCUS) },
                                     shape = CircleShape,
                                     color = if (!isBreak) {
-                                        if (isDark) CMRPrimary else Color(0xFFE7DFFF)
+                                        if (isDark) CMRPrimaryLight else Color(0xFFE7DFFF)
                                     } else {
-                                        if (isDark) Color.White.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.65f)
+                                        if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.65f)
                                     }
                                 ) {
                                     Text(
@@ -696,9 +696,9 @@ private fun IntegratedPomodoroSegment(
                                         onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.BREAK) },
                                         shape = CircleShape,
                                         color = if (isBreak) {
-                                            if (isDark) CMRAmber else PastelSunnyBg
+                                            if (isDark) DarkAmber.copy(alpha = 0.24f) else PastelSunnyBg
                                         } else {
-                                            if (isDark) Color.White.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.65f)
+                                            if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.65f)
                                         }
                                     ) {
                                         Text(
@@ -706,7 +706,7 @@ private fun IntegratedPomodoroSegment(
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isBreak) {
-                                                if (isDark) CMRObsidian else CMRAmber
+                                                if (isDark) DarkAmber else CMRAmber
                                             } else mutedTextColor,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
@@ -905,7 +905,7 @@ private fun IntegratedPomodoroSegment(
                                     .testTag("focus_toggle_button"),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = CMRPrimary,
+                                    containerColor = cmrActivePillContainerColor(),
                                     contentColor = Color.White
                                 )
                             ) {

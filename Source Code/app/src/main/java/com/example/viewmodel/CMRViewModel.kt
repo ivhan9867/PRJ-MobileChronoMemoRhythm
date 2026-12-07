@@ -444,7 +444,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
 
     fun detectAndApplyUserLocation(silent: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            val detected = com.example.util.LocationHelper.resolveBestLocation(getApplication())
+            val detected = com.example.util.LocationHelper.resolveBestLocationAsync(getApplication())
             _state.update {
                 it.copy(
                     prayerCity = detected.cityName,
@@ -460,11 +460,11 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 val isEn = _state.value.language == "en"
                 showToast(
                     if (detected.isFromGps) {
-                        if (isEn) "Prayer times updated for ${detected.cityName}"
-                        else "Jadwal sholat disesuaikan ke ${detected.cityName}"
+                        if (isEn) "Prayer times synced to ${detected.cityName}"
+                        else "Jadwal ibadah disesuaikan ke ${detected.cityName}"
                     } else {
-                        if (isEn) "Estimated region: ${detected.cityName} (${detected.timezoneLabel})"
-                        else "Estimasi wilayah: ${detected.cityName} (${detected.timezoneLabel})"
+                        if (isEn) "Using timezone region: ${detected.cityName}"
+                        else "Menggunakan wilayah zona waktu: ${detected.cityName}"
                     }
                 )
             }

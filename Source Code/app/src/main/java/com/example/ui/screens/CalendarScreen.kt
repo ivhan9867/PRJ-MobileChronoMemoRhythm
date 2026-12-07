@@ -791,7 +791,7 @@ fun CalendarScreen(
                             Surface(
                                 onClick = recAction,
                                 shape = CircleShape,
-                                color = CMRPrimary,
+                                color = cmrActivePillContainerColor(),
                                 shadowElevation = 2.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {

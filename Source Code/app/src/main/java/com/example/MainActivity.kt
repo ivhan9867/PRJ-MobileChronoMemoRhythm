@@ -1,11 +1,14 @@
 package com.example
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -17,8 +20,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +82,25 @@ class MainActivity : ComponentActivity() {
             val isReopeningIntro by viewModel.isReopeningIntro.collectAsState()
             val zenFocusMode by viewModel.zenFocusMode.collectAsState()
             val welcomeTransition by viewModel.welcomeTransition.collectAsState()
+
+            // For returning users who already completed onboarding, prompt location permission once so prayer times match real GPS
+            var promptedLocationOnEntry by rememberSaveable { mutableStateOf(false) }
+            val entryLocationLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) {
+                viewModel.detectAndApplyUserLocation(silent = true)
+            }
+            LaunchedEffect(state.introSeen) {
+                if (state.introSeen && !promptedLocationOnEntry && !com.example.util.LocationHelper.hasLocationPermission(this@MainActivity)) {
+                    promptedLocationOnEntry = true
+                    entryLocationLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        )
+                    )
+                }
+            }
 
             CompositionLocalProvider(LocalAppLanguage provides state.language) {
             CMRTheme(darkTheme = state.darkTheme) {

@@ -533,11 +533,12 @@ class CMRRepository(private val context: Context) {
                 }
             } else emptyList()
             val prayerReminderEnabled = root.optBoolean("prayerReminderEnabled", true)
-            val prayerCity = root.optString("prayerCity", "Jakarta").ifBlank { "Jakarta" }
             val prayerLatitude = if (root.has("prayerLatitude") && !root.isNull("prayerLatitude")) root.optDouble("prayerLatitude") else null
             val prayerLongitude = if (root.has("prayerLongitude") && !root.isNull("prayerLongitude")) root.optDouble("prayerLongitude") else null
             val prayerUtcOffset = if (root.has("prayerUtcOffset") && !root.isNull("prayerUtcOffset")) root.optDouble("prayerUtcOffset") else null
             val prayerAutoLocation = root.optBoolean("prayerAutoLocation", true)
+            val rawPrayerCity = root.optString("prayerCity", "")
+            val prayerCity = if (prayerLatitude == null && rawPrayerCity.equals("Jakarta", ignoreCase = true)) "" else rawPrayerCity
             val language = root.optString("language", "id").let { if (it == "en") "en" else "id" }
             val languageManuallySet = root.optBoolean("languageManuallySet", false)
 

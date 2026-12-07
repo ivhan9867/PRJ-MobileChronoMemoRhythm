@@ -548,26 +548,61 @@ fun ProfileScreen(
                                 viewModel.detectAndApplyUserLocation(silent = false)
                             } else {
                                 viewModel.showToast(
-                                    if (state.language == "en") "Location permission denied, using timezone estimate"
-                                    else "Izin lokasi ditolak, memakai estimasi zona waktu"
+                                    if (state.language == "en") "Location permission denied, using timezone region"
+                                    else "Izin lokasi ditolak, memakai wilayah zona waktu"
                                 )
                                 viewModel.detectAndApplyUserLocation(silent = true)
                             }
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "${tr("Lokasi Ibadah", "Prayer Location")} (${state.prayerCity})",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.weight(1f)
-                                )
-                                TextButton(
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(
+                                            text = state.prayerCity.ifBlank { tr("Menunggu lokasi GPS", "Awaiting GPS location") },
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (state.prayerLatitude != null && state.prayerLongitude != null) {
+                                                String.format(
+                                                    java.util.Locale.US,
+                                                    "GPS · %.2f°, %.2f°",
+                                                    state.prayerLatitude,
+                                                    state.prayerLongitude
+                                                )
+                                            } else {
+                                                tr("Otomatis mengikuti lokasi perangkat", "Automatically synced to device GPS")
+                                            },
+                                            fontSize = 10.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Surface(
                                     onClick = {
                                         if (com.example.util.LocationHelper.hasLocationPermission(localContext)) {
                                             viewModel.detectAndApplyUserLocation(silent = false)
@@ -580,34 +615,16 @@ fun ProfileScreen(
                                             )
                                         }
                                     },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    shape = CircleShape,
+                                    color = activePillBg
                                 ) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(tr("Deteksi GPS", "Use GPS"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                PrayerTimesCalculator.PRESET_CITIES.forEach { city ->
-                                    val selected = state.prayerCity.equals(city.name, ignoreCase = true)
-                                    Surface(
-                                        onClick = { viewModel.setPrayerCity(city.name) },
-                                        shape = CircleShape,
-                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text(
-                                            text = city.name,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                        )
+                                        Icon(Icons.Default.MyLocation, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                        Text(tr("Perbarui", "Refresh"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
                                 }
                             }

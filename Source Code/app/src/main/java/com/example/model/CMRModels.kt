@@ -310,7 +310,7 @@ data class CMRState(
     val waterGoalMl: Int = 2000,
     val waterLogs: List<WaterLogRecord> = emptyList(),
     val prayerReminderEnabled: Boolean = true,
-    val prayerCity: String = "Jakarta",
+    val prayerCity: String = "",
     val prayerLatitude: Double? = null,
     val prayerLongitude: Double? = null,
     val prayerUtcOffset: Double? = null,

@@ -3454,6 +3454,14 @@ fun ReminderLeadTimeSelector(
 @Composable
 fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
     val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val primaryAccent = cmrPrimaryAccent()
+    val skyAccent = cmrSkyAccent()
+    val mintAccent = cmrMintAccent()
+    val amberAccent = cmrAmberAccent()
+    val dangerAccent = cmrDangerAccent()
+    val activePillBg = cmrActivePillContainerColor()
+
     var hasNotificationPermission by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -3469,13 +3477,28 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
     ) { granted ->
         hasNotificationPermission = granted
         if (granted) {
-            viewModel.showToast("Izin notifikasi sistem diaktifkan")
+            viewModel.showToast(
+                if (state.language == "en") "System notifications enabled"
+                else "Izin notifikasi sistem diaktifkan"
+            )
         }
     }
 
-    val timeFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag("id-ID")) }
+    val timeFormatter = remember(state.language) {
+        val loc = if (state.language == "en") Locale.US else Locale.forLanguageTag("id-ID")
+        SimpleDateFormat("d MMM, HH:mm", loc)
+    }
+    var selectedFilter by remember { mutableStateOf("all") } // all, unread, event, task
     val notifications = state.notifications
-    val checkedCount = notifications.count { it.isRead }
+    val checkedCount = remember(notifications) { notifications.count { it.isRead } }
+    val filteredNotifications = remember(notifications, selectedFilter) {
+        when (selectedFilter) {
+            "unread" -> notifications.filter { !it.isRead }
+            "event" -> notifications.filter { it.type == "event" }
+            "task" -> notifications.filter { it.type == "task" || it.type == "class_assignment" }
+            else -> notifications
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -3483,65 +3506,146 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
             .padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 1. Clean Editorial Header with Unread Pill & Clear Icon
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = tr("Notifikasi", "Notifications"),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    if (state.unreadNotifications > 0) {
+                        Surface(
+                            shape = CircleShape,
+                            color = primaryAccent.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "${state.unreadNotifications} ${tr("baru", "new")}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryAccent,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "Notifikasi (${notifications.size})",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = if (state.unreadNotifications > 0) {
-                        "${state.unreadNotifications} pengingat belum dicek"
+                    text = if (notifications.isEmpty()) {
+                        tr("Semua pengingat terbaru tampil rapi di sini.", "Your latest reminders appear neatly here.")
                     } else {
-                        "Centang satu per satu atau hapus agar tetap rapi."
+                        tr("Ketuk kartu untuk langsung membuka detailnya.", "Tap any card to jump straight to it.")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (notifications.isNotEmpty()) {
-                IconButton(
+                Surface(
                     onClick = { viewModel.deleteAllNotifications() },
+                    shape = CircleShape,
+                    color = dangerAccent.copy(alpha = 0.12f),
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(40.dp)
                         .testTag("delete_all_notifications_icon")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteSweep,
-                        contentDescription = "Hapus Semua Notifikasi",
-                        tint = CMRDanger
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteSweep,
+                            contentDescription = tr("Hapus Semua Notifikasi", "Clear All Notifications"),
+                            tint = dangerAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
 
+        // 2. Category Filter Chips (only shown when notifications exist)
+        if (notifications.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "all" to "${tr("Semua", "All")} (${notifications.size})",
+                    "unread" to "${tr("Belum Dibaca", "Unread")} (${state.unreadNotifications})",
+                    "event" to tr("Agenda", "Events"),
+                    "task" to tr("Tugas", "Tasks")
+                ).forEach { (key, label) ->
+                    val selected = selectedFilter == key
+                    Surface(
+                        onClick = { selectedFilter = key },
+                        shape = CircleShape,
+                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. System Permission Banner
         if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = CMRPrimary.copy(alpha = 0.1f),
-                border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.3f)),
+                shape = RoundedCornerShape(18.dp),
+                color = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = CMRPrimary)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(primaryAccent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                    }
                     Text(
-                        text = "Izinkan notifikasi agar alarm agenda & tugas muncul di layar perangkat.",
-                        fontSize = 12.sp,
+                        text = tr(
+                            "Aktifkan izin agar alarm jadwal & tugas muncul di layar HP.",
+                            "Allow notifications so schedule & task alerts pop up on your phone."
+                        ),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(
+                    Surface(
                         onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        shape = CircleShape,
+                        color = activePillBg,
                         modifier = Modifier.testTag("grant_notification_permission_button")
                     ) {
-                        Text("Izinkan", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = tr("Izinkan", "Allow"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
@@ -3549,57 +3653,63 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
 
         if (!state.notificationsEnabled) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = CMRDanger)
+                    Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = dangerAccent)
                     Text(
-                        text = "Alarm & pengingat lokal sedang dimatikan.",
+                        text = tr("Pengingat lokal sedang dimatikan.", "Local reminders are currently paused."),
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { viewModel.toggleNotificationsEnabled() }) {
-                        Text("Aktifkan", fontWeight = FontWeight.Bold)
+                        Text(tr("Aktifkan", "Enable"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        if (notifications.isEmpty()) {
+        // 4. Notification Feed or Kawaii Empty State
+        if (filteredNotifications.isEmpty()) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(22.dp),
+                color = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                border = BorderStroke(1.dp, if (isDark) DarkBorder else Color.White),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(horizontal = 24.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.NotificationsNone,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(36.dp)
+                    CapybaraMascot(mood = CapybaraMood.CHILL_FLOAT, size = 84.dp)
+                    Text(
+                        text = if (notifications.isEmpty()) {
+                            tr("Belum Ada Notifikasi", "All Caught Up")
+                        } else {
+                            tr("Kosong di Kategori Ini", "Nothing in This Filter")
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Tidak ada notifikasi",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = "Setiap pengingat dari agenda atau tugas yang jatuh tempo akan muncul di sini.",
+                        text = tr(
+                            "Pengingat agenda, tenggat tugas, dan jam tidur akan muncul otomatis di sini.",
+                            "Event alerts, task deadlines, and sleep reminders will appear here automatically."
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        lineHeight = 17.sp
                     )
                 }
             }
@@ -3607,32 +3717,34 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
+                    .heightIn(max = 390.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                notifications.forEach { notif ->
-                    val typeIcon = when (notif.type) {
-                        "event" -> Icons.Default.Event
-                        "task" -> Icons.Default.TaskAlt
-                        "class_assignment" -> Icons.Default.School
-                        "note" -> Icons.Outlined.EditNote
-                        "sleep_bedtime" -> Icons.Default.NightsStay
-                        "sleep_wake" -> Icons.Default.WbSunny
-                        else -> Icons.Outlined.Notifications
+                filteredNotifications.forEach { notif ->
+                    val (typeIcon, typeAccent, typeLabel) = when (notif.type) {
+                        "event" -> Triple(Icons.Default.Event, primaryAccent, tr("Agenda", "Event"))
+                        "task" -> Triple(Icons.Default.TaskAlt, mintAccent, tr("Tugas", "Task"))
+                        "class_assignment" -> Triple(Icons.Default.School, CMRPrimaryPurple, tr("Kelas", "Class"))
+                        "note" -> Triple(Icons.Outlined.EditNote, amberAccent, tr("Catatan", "Note"))
+                        "sleep_bedtime" -> Triple(Icons.Default.NightsStay, skyAccent, tr("Tidur", "Sleep"))
+                        "sleep_wake" -> Triple(Icons.Default.WbSunny, amberAccent, tr("Bangun", "Wake"))
+                        else -> Triple(Icons.Outlined.Notifications, primaryAccent, tr("Info", "Info"))
                     }
+
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = if (notif.isRead) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.40f)
                         } else {
                             MaterialTheme.colorScheme.surface
                         },
                         border = BorderStroke(
                             1.dp,
-                            if (notif.isRead) MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            if (notif.isRead) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            else typeAccent.copy(alpha = 0.42f)
                         ),
+                        shadowElevation = if (notif.isRead) 0.dp else 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -3692,76 +3804,157 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
                             }
                             .testTag("notification_card_${notif.id}")
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Checkbox(
-                                checked = notif.isRead,
-                                onCheckedChange = { viewModel.toggleNotificationRead(notif.id) },
-                                modifier = Modifier.testTag("notif_checkbox_${notif.id}")
-                            )
-                            Icon(
-                                imageVector = typeIcon,
-                                contentDescription = null,
-                                tint = if (notif.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                // Category Icon Badge with crisp Unread Dot
+                                Box(modifier = Modifier.size(40.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .background(typeAccent.copy(alpha = if (notif.isRead) 0.10f else 0.18f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = typeIcon,
+                                            contentDescription = null,
+                                            tint = if (notif.isRead) MaterialTheme.colorScheme.onSurfaceVariant else typeAccent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    if (!notif.isRead) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .align(Alignment.TopEnd)
+                                                .clip(CircleShape)
+                                                .background(typeAccent)
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = typeAccent.copy(alpha = 0.14f)
+                                        ) {
+                                            Text(
+                                                text = typeLabel,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = typeAccent,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = timeFormatter.format(Date(notif.timestamp)),
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
                                     Text(
                                         text = notif.title,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
+                                        fontSize = 13.5.sp,
                                         color = if (notif.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                         textDecoration = if (notif.isRead) TextDecoration.LineThrough else null,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = timeFormatter.format(Date(notif.timestamp)),
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = notif.message,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        lineHeight = 16.5.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                }
-                                Text(
-                                    text = notif.message,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textDecoration = if (notif.isRead) TextDecoration.LineThrough else null
-                                )
-                                if (notif.type == "sleep_wake") {
-                                    Text(
-                                        text = "Ketuk untuk beri penilaian tidurmu →",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CMRPrimary
-                                    )
+                                    if (notif.type == "sleep_wake") {
+                                        Text(
+                                            text = tr("Ketuk untuk nilai kualitas tidur →", "Tap to rate your sleep quality →"),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = primaryAccent
+                                        )
+                                    }
                                 }
                             }
-                            IconButton(
-                                onClick = { viewModel.deleteNotification(notif.id) },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("notif_delete_${notif.id}")
+
+                            // Clean Compact Footer Strip inside Card (Mark Read / Delete)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = "Hapus Notifikasi",
-                                    tint = CMRDanger,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                Surface(
+                                    onClick = { viewModel.toggleNotificationRead(notif.id) },
+                                    shape = CircleShape,
+                                    color = if (notif.isRead) mintAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.testTag("notif_checkbox_${notif.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (notif.isRead) Icons.Default.CheckCircle else Icons.Outlined.Circle,
+                                            contentDescription = null,
+                                            tint = if (notif.isRead) mintAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (notif.isRead) tr("Dibaca", "Read") else tr("Tandai baca", "Mark read"),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (notif.isRead) mintAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    onClick = { viewModel.deleteNotification(notif.id) },
+                                    shape = CircleShape,
+                                    color = dangerAccent.copy(alpha = 0.12f),
+                                    modifier = Modifier.testTag("notif_delete_${notif.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = tr("Hapus Notifikasi", "Delete Notification"),
+                                            tint = dangerAccent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = tr("Hapus", "Delete"),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = dangerAccent
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -3776,29 +3969,30 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
                     if (checkedCount > 0) {
                         OutlinedButton(
                             onClick = { viewModel.deleteReadNotifications() },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(44.dp)
                                 .testTag("delete_read_notifications_button")
                         ) {
-                            Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Hapus Tercentang ($checkedCount)", fontSize = 12.sp)
+                            Text("${tr("Hapus Dibaca", "Clear Read")} ($checkedCount)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     OutlinedButton(
                         onClick = { viewModel.deleteAllNotifications() },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CMRDanger),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = dangerAccent),
+                        border = BorderStroke(1.dp, dangerAccent.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp)
                             .testTag("delete_all_notifications_button")
                     ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Hapus Semua", fontSize = 12.sp)
+                        Text(tr("Hapus Semua", "Clear All"), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -3807,24 +4001,24 @@ fun NotificationsSheet(viewModel: CMRViewModel, state: CMRState) {
         if (state.unreadNotifications > 0) {
             Button(
                 onClick = { viewModel.clearUnreadNotifications() },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("mark_all_read_notifications_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+                colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White)
             ) {
-                Text("Tandai semua sudah dibaca", fontWeight = FontWeight.Bold)
+                Text(tr("Tandai semua sudah dibaca", "Mark all as read"), fontWeight = FontWeight.Bold)
             }
         } else {
             OutlinedButton(
                 onClick = { viewModel.closeSheet() },
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Tutup", fontWeight = FontWeight.SemiBold)
+                Text(tr("Tutup", "Close"), fontWeight = FontWeight.SemiBold)
             }
         }
     }

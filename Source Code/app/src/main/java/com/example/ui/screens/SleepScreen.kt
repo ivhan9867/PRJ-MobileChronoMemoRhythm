@@ -63,20 +63,21 @@ fun SleepScreen(
         // Bright Pastel Twilight Sleep Hero Card
         item {
             val isDark = MaterialTheme.colorScheme.background == DarkBg
+            val primaryAccent = com.example.ui.components.cmrPrimaryAccent()
             val sleepHeroBrush = if (isDark) {
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1F234A), Color(0xFF2B1F54)))
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF212654), Color(0xFF2E225B)))
             } else {
                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEEF0FF), Color(0xFFF3ECFF), Color(0xFFE7F3FF)))
             }
             val inkPrimary = if (isDark) Color.White else CMRObsidian
-            val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.65f)
+            val inkMuted = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.65f)
 
             Surface(
                 shape = RoundedCornerShape(28.dp),
-                border = BorderStroke(1.2.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.White),
+                border = BorderStroke(1.2.dp, if (isDark) primaryAccent.copy(alpha = 0.30f) else Color.White),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(10.dp, RoundedCornerShape(28.dp), spotColor = CMRPrimary.copy(alpha = 0.18f)),
+                    .shadow(10.dp, RoundedCornerShape(28.dp), spotColor = primaryAccent.copy(alpha = 0.18f)),
                 color = Color.Transparent
             ) {
                 Box(
@@ -93,19 +94,19 @@ fun SleepScreen(
                         CapybaraMascot(mood = CapybaraMood.CHILL_FLOAT, size = 76.dp)
                         Surface(
                             shape = CircleShape,
-                            color = if (isDark) CMRPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.88f)
+                            color = if (isDark) primaryAccent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.88f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Default.NightsStay, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.NightsStay, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = "${tr("Target Istirahat", "Rest Target")} · $sleepDurationLabel",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CMRPrimary
+                                    color = primaryAccent
                                 )
                             }
                         }
@@ -114,7 +115,7 @@ fun SleepScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Text(state.sleepSchedule.bedtime, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = inkPrimary)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CMRPrimary)
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = primaryAccent)
                             Text(state.sleepSchedule.wakeTime, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = inkPrimary)
                         }
                         Text(

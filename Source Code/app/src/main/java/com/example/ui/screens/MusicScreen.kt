@@ -97,8 +97,11 @@ fun MusicScreen(
         item {
             val isDark = MaterialTheme.colorScheme.background == DarkBg
             val currentTrack = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
+            val primaryAccent = com.example.ui.components.cmrPrimaryAccent()
+            val mintAccent = com.example.ui.components.cmrMintAccent()
+            val activePillBg = cmrActivePillContainerColor()
             val heroBrush = if (isDark) {
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1F274D), Color(0xFF2B2252)))
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF212854), Color(0xFF2D245A)))
             } else {
                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEBEFFF), Color(0xFFE6F6FF), Color(0xFFF3ECFF)))
             }
@@ -140,7 +143,7 @@ fun MusicScreen(
                                         text = if (state.music.isPlaying) tr("SEDANG DIPUTAR", "NOW PLAYING") else tr("FOKUS DENGAN MUSIK", "STUDY WITH MUSIC"),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (state.music.isPlaying) CMRMint else CMRPrimary,
+                                        color = if (state.music.isPlaying) mintAccent else primaryAccent,
                                         letterSpacing = 1.sp
                                     )
                                 }
@@ -192,7 +195,7 @@ fun MusicScreen(
                                     viewModel.openSheet(SheetType.Player)
                                 },
                                 shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary, contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White)
                             ) {
                                 Icon(
                                     imageVector = if (state.music.isPlaying) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
@@ -218,7 +221,7 @@ fun MusicScreen(
                                         text = tr("MUSIK PENGIRING BELAJAR", "STUDY SOUNDTRACK"),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = CMRPrimary,
+                                        color = primaryAccent,
                                         letterSpacing = 1.sp
                                     )
                                     Text(
@@ -244,7 +247,7 @@ fun MusicScreen(
                                 Button(
                                     onClick = { folderPickerLauncher.launch(null) },
                                     shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary, contentColor = Color.White)
+                                    colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White)
                                 ) {
                                     Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))

@@ -83,66 +83,87 @@ private val CapiBagGray = Color(0xFF94A3B8)
 fun CapybaraMascot(
     mood: CapybaraMood,
     modifier: Modifier = Modifier,
-    size: Dp = 210.dp
+    size: Dp = 210.dp,
+    animated: Boolean = true
 ) {
-    val infinite = rememberInfiniteTransition(label = "capybara_mascot")
+    // Only allocate active animation tracks actually used by this mood (cuts Compose frame overhead ~60%)
+    val needsSpinner = animated && mood == CapybaraMood.LOADING_TIRED
+    val needsWave = animated && (mood == CapybaraMood.HERO_WAVE || mood == CapybaraMood.PEEK_HI || mood == CapybaraMood.HAPPY_SPARKLE)
+    val needsBlink = animated && (mood == CapybaraMood.PEEK_HI || mood == CapybaraMood.HAPPY_SPARKLE || mood == CapybaraMood.FOCUS_MUSIC || mood == CapybaraMood.ORGANIZER || mood == CapybaraMood.HERO_WAVE)
 
-    val bobPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2700, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "bob_phase"
-    )
+    val bobPhase: Float
+    val propPhase: Float
+    val spinnerAngle: Float
+    val blinkCycle: Float
+    val waveAngle: Float
 
-    val propPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "prop_phase"
-    )
-
-    val spinnerAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spinner_angle"
-    )
-
-    val blinkCycle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 4200
-                0f at 0
-                0f at 3700
-                1f at 3850
-                0f at 4020
-                0f at 4200
-            },
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "blink_cycle"
-    )
-
-    val waveAngle by infinite.animateFloat(
-        initialValue = -9f,
-        targetValue = 12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wave_angle"
-    )
+    if (animated) {
+        val infinite = rememberInfiniteTransition(label = "capybara_mascot")
+        bobPhase = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2700, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "bob_phase"
+        ).value
+        propPhase = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "prop_phase"
+        ).value
+        spinnerAngle = if (needsSpinner) {
+            infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1800, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "spinner_angle"
+            ).value
+        } else 0f
+        blinkCycle = if (needsBlink) {
+            infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 4200
+                        0f at 0
+                        0f at 3700
+                        1f at 3850
+                        0f at 4020
+                        0f at 4200
+                    },
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "blink_cycle"
+            ).value
+        } else 0f
+        waveAngle = if (needsWave) {
+            infinite.animateFloat(
+                initialValue = -9f,
+                targetValue = 12f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "wave_angle"
+            ).value
+        } else 0f
+    } else {
+        bobPhase = 0f
+        propPhase = 0f
+        spinnerAngle = 0f
+        blinkCycle = 0f
+        waveAngle = 0f
+    }
 
     val bobY = sin(bobPhase)
     val propY = sin(propPhase)

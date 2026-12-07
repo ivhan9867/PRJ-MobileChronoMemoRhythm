@@ -257,7 +257,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Editorial Greeting Header
-        item {
+        item(key = "home_greeting", contentType = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = CMRLang.formatDateKey(today, lang).uppercase(),
@@ -276,7 +276,7 @@ fun HomeScreen(
         }
 
         // 2. Uniform-Size Auto-Sliding Looping 3-Card Hero Carousel (Rhythm / Hydration Capi / Energy Capi)
-        item {
+        item(key = "home_hero_carousel", contentType = "carousel") {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -368,24 +368,33 @@ fun HomeScreen(
         }
 
         // 2a. Ornamented Wellness & Ibadah 2-Column Bento Strip (Hydration -> HydrationScreen, Prayer -> PrayerScreen)
-        item {
+        item(key = "home_wellness_strip", contentType = "bento_row") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Left: Ornamented Hydration Card -> opens dedicated HydrationScreen
+                val skyAccent = cmrSkyAccent()
+                val mintAccent = cmrMintAccent()
                 val waterRatio = (waterMlToday.toFloat() / waterGoalMl.toFloat()).coerceIn(0f, 1f)
                 val waterPct = ((waterMlToday.toFloat() / waterGoalMl.toFloat()) * 100f).toInt().coerceAtMost(999)
+                val sep = if (lang == "en") "," else "."
                 val formattedMl = if (waterMlToday >= 1000) {
-                    "${waterMlToday / 1000} ${String.format(Locale.US, "%03d", waterMlToday % 1000)}"
+                    "${waterMlToday / 1000}$sep${String.format(Locale.US, "%03d", waterMlToday % 1000)}"
                 } else {
                     "$waterMlToday"
+                }
+                val formattedGoalMl = if (waterGoalMl >= 1000) {
+                    "${waterGoalMl / 1000}$sep${String.format(Locale.US, "%03d", waterGoalMl % 1000)}"
+                } else {
+                    "$waterGoalMl"
                 }
 
                 CMRBentoCard(
                     onClick = { viewModel.navigateToSub(SubRoute.Hidrasi) },
                     shape = RoundedCornerShape(24.dp),
                     containerColor = cmrTintedCardColor(CMRCardTone.SKY),
+                    borderColor = if (isDark) skyAccent.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.92f),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("home_water_card")
@@ -409,7 +418,7 @@ fun HomeScreen(
                             }
                             drawPath(
                                 path = backWave,
-                                color = CMRSky.copy(alpha = if (isDark) 0.14f else 0.13f)
+                                color = skyAccent.copy(alpha = if (isDark) 0.16f else 0.13f)
                             )
                             val frontWave = Path().apply {
                                 moveTo(0f, waveY)
@@ -425,15 +434,15 @@ fun HomeScreen(
                             }
                             drawPath(
                                 path = frontWave,
-                                color = CMRSky.copy(alpha = if (isDark) 0.20f else 0.20f)
+                                color = skyAccent.copy(alpha = if (isDark) 0.24f else 0.20f)
                             )
                             drawCircle(
-                                color = Color.White.copy(alpha = if (isDark) 0.16f else 0.65f),
+                                color = Color.White.copy(alpha = if (isDark) 0.14f else 0.65f),
                                 radius = 5.dp.toPx(),
                                 center = Offset(w * 0.84f, h * 0.26f)
                             )
                             drawCircle(
-                                color = CMRSky.copy(alpha = 0.24f),
+                                color = skyAccent.copy(alpha = 0.24f),
                                 radius = 3.dp.toPx(),
                                 center = Offset(w * 0.74f, h * 0.44f)
                             )
@@ -450,66 +459,73 @@ fun HomeScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(26.dp)
                                             .clip(CircleShape)
-                                            .background(CMRSky.copy(alpha = 0.20f)),
+                                            .background(skyAccent.copy(alpha = 0.20f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.WaterDrop,
                                             contentDescription = null,
-                                            tint = CMRSky,
-                                            modifier = Modifier.size(15.dp)
+                                            tint = skyAccent,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                     Text(
                                         text = tr("Air Minum", "Drink"),
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 Surface(
                                     shape = CircleShape,
-                                    color = CMRSky.copy(alpha = 0.18f)
+                                    color = skyAccent.copy(alpha = 0.18f)
                                 ) {
                                     Text(
                                         text = "$waterPct%",
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = CMRSky,
+                                        color = skyAccent,
+                                        maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
                             }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.Bottom,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
                                         text = formattedMl,
-                                        fontSize = 21.sp,
+                                        fontSize = 20.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
                                     )
                                     Text(
                                         text = "ml",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = skyAccent,
                                         modifier = Modifier.padding(bottom = 2.dp)
                                     )
                                 }
                                 Text(
-                                    text = "${tr("Target", "Goal")} $waterGoalMl ml",
+                                    text = "${tr("Target", "Goal")} $formattedGoalMl ml",
                                     fontSize = 10.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
 
@@ -524,7 +540,7 @@ fun HomeScreen(
                                         viewModel.addWaterMl(250)
                                     },
                                     shape = CircleShape,
-                                    color = if (isDark) CMRSky else Color.White.copy(alpha = 0.94f),
+                                    color = if (isDark) skyAccent else Color.White.copy(alpha = 0.94f),
                                     shadowElevation = 2.dp,
                                     modifier = Modifier
                                         .weight(1f)
@@ -538,29 +554,30 @@ fun HomeScreen(
                                         Icon(
                                             imageVector = Icons.Default.Add,
                                             contentDescription = null,
-                                            tint = if (isDark) Color.White else CMRSky,
-                                            modifier = Modifier.size(15.dp)
+                                            tint = if (isDark) DarkBg else skyAccent,
+                                            modifier = Modifier.size(14.dp)
                                         )
-                                        Spacer(Modifier.width(3.dp))
+                                        Spacer(Modifier.width(2.dp))
                                         Text(
                                             text = "250ml",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isDark) Color.White else CMRObsidian
+                                            color = if (isDark) DarkBg else CMRObsidian,
+                                            maxLines = 1
                                         )
                                     }
                                 }
                                 Surface(
                                     onClick = { viewModel.navigateToSub(SubRoute.Hidrasi) },
                                     shape = CircleShape,
-                                    color = CMRSky.copy(alpha = 0.18f),
+                                    color = skyAccent.copy(alpha = 0.18f),
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.ChevronRight,
                                             contentDescription = tr("Buka Hidrasi", "Open Drink"),
-                                            tint = CMRSky,
+                                            tint = skyAccent,
                                             modifier = Modifier.size(17.dp)
                                         )
                                     }
@@ -572,10 +589,12 @@ fun HomeScreen(
 
                 // Right: Ornamented Atmospheric Prayer Card -> opens dedicated PrayerScreen
                 if (state.prayerReminderEnabled) {
+                    val prayerCityDisplay = prayerSchedule.cityName.ifBlank { tr("Lokasi Anda", "Your Location") }
                     CMRBentoCard(
                         onClick = { viewModel.navigateToSub(SubRoute.Ibadah) },
                         shape = RoundedCornerShape(24.dp),
                         containerColor = cmrTintedCardColor(CMRCardTone.MINT),
+                        borderColor = if (isDark) mintAccent.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.92f),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("home_prayer_card")
@@ -584,8 +603,8 @@ fun HomeScreen(
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val w = size.width
                                 val h = size.height
-                                val domeColor = CMRMint.copy(alpha = if (isDark) 0.16f else 0.15f)
-                                val glowColor = CMRMint.copy(alpha = if (isDark) 0.14f else 0.12f)
+                                val domeColor = mintAccent.copy(alpha = if (isDark) 0.18f else 0.15f)
+                                val glowColor = mintAccent.copy(alpha = if (isDark) 0.16f else 0.12f)
 
                                 drawCircle(
                                     color = glowColor,
@@ -593,7 +612,7 @@ fun HomeScreen(
                                     center = Offset(w * 0.84f, h * 0.24f)
                                 )
                                 drawCircle(
-                                    color = Color.White.copy(alpha = if (isDark) 0.18f else 0.65f),
+                                    color = Color.White.copy(alpha = if (isDark) 0.16f else 0.65f),
                                     radius = w * 0.11f,
                                     center = Offset(w * 0.84f, h * 0.24f)
                                 )
@@ -637,20 +656,20 @@ fun HomeScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(28.dp)
+                                                .size(26.dp)
                                                 .clip(CircleShape)
-                                                .background(CMRMint.copy(alpha = 0.20f)),
+                                                .background(mintAccent.copy(alpha = 0.20f)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Mosque,
                                                 contentDescription = null,
-                                                tint = CMRMint,
-                                                modifier = Modifier.size(15.dp)
+                                                tint = mintAccent,
+                                                modifier = Modifier.size(14.dp)
                                             )
                                         }
                                         Text(
-                                            text = prayerSchedule.cityName,
+                                            text = prayerCityDisplay,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -661,7 +680,7 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Default.ChevronRight,
                                         contentDescription = null,
-                                        tint = CMRMint,
+                                        tint = mintAccent,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -675,22 +694,23 @@ fun HomeScreen(
                                     )
                                     Text(
                                         text = nextPrayer.timeHHmm,
-                                        fontSize = 21.sp,
+                                        fontSize = 20.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
                                     )
                                 }
 
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (isDark) CMRMint.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.88f),
+                                    color = if (isDark) mintAccent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.90f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = CMRLang.prayerCountdown(nextPrayer.minutesRemaining, lang),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = CMRMint,
+                                        color = mintAccent,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -770,7 +790,7 @@ fun HomeScreen(
         }
 
         // 2b. 3-Column Bento Mini Ring Row (Sleep / Focus / Tasks)
-        item {
+        item(key = "home_mini_pillars", contentType = "pillars") {
             RhythmMiniPillarsRow(
                 snapshot = rhythm,
                 dailyGoalMinutes = dailyGoalMinutes,
@@ -1049,6 +1069,9 @@ fun HomeScreen(
                                 center = Offset(size.width * 0.92f, size.height * 0.12f)
                             )
                         }
+                        val mintAccent = cmrMintAccent()
+                        val primaryAccent = cmrPrimaryAccent()
+                        val activePillBg = cmrActivePillContainerColor()
                         Column(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1064,7 +1087,7 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (isDark) CMRMint.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.88f)
+                                    color = if (isDark) mintAccent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.88f)
                                 ) {
                                     Text(
                                         text = if (unifiedTodayAndPriorityTasks.isEmpty()) {
@@ -1074,7 +1097,7 @@ fun HomeScreen(
                                         },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = CMRMint,
+                                        color = mintAccent,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1084,15 +1107,15 @@ fun HomeScreen(
                                         .width(104.dp)
                                         .height(6.dp)
                                         .clip(CircleShape),
-                                    color = CMRMint,
-                                    trackColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.78f)
+                                    color = mintAccent,
+                                    trackColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f)
                                 )
                             }
 
                             if (unifiedTodayAndPriorityTasks.isEmpty()) {
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
-                                    color = if (isDark) DarkSurface.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.84f),
+                                    color = if (isDark) DarkSurface.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.84f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -1102,7 +1125,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 46.dp)
+                                        CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 46.dp, animated = false)
                                         Text(
                                             text = tr("Belum ada tugas hari ini. Tambah satu yuk!", "No tasks for today yet. Add one!"),
                                             fontSize = 12.sp,
@@ -1112,7 +1135,7 @@ fun HomeScreen(
                                         Surface(
                                             onClick = { viewModel.openSheet(SheetType.Task) },
                                             shape = CircleShape,
-                                            color = CMRPrimary
+                                            color = activePillBg
                                         ) {
                                             Text(
                                                 text = tr("Tambah", "Add"),
@@ -1138,7 +1161,7 @@ fun HomeScreen(
                                                 }
                                             },
                                             shape = RoundedCornerShape(16.dp),
-                                            color = if (isDark) DarkSurface.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f),
+                                            color = if (isDark) DarkSurface.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
@@ -1162,7 +1185,7 @@ fun HomeScreen(
                                                     Icon(
                                                         imageVector = if (item.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
                                                         contentDescription = if (item.done) tr("Selesai", "Done") else tr("Belum selesai", "Pending"),
-                                                        tint = if (item.done) CMRMint else CMRPrimary
+                                                        tint = if (item.done) mintAccent else primaryAccent
                                                     )
                                                 }
                                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1204,14 +1227,14 @@ fun HomeScreen(
                                                     Surface(
                                                         onClick = { viewModel.startFocusForTask(item.title) },
                                                         shape = CircleShape,
-                                                        color = CMRPrimary.copy(alpha = 0.12f),
+                                                        color = primaryAccent.copy(alpha = 0.16f),
                                                         modifier = Modifier.size(32.dp)
                                                     ) {
                                                         Box(contentAlignment = Alignment.Center) {
                                                             Icon(
                                                                 imageVector = Icons.Default.Timer,
                                                                 contentDescription = tr("Mulai Fokus", "Start Focus"),
-                                                                tint = CMRPrimary,
+                                                                tint = primaryAccent,
                                                                 modifier = Modifier.size(16.dp)
                                                             )
                                                         }
@@ -1321,7 +1344,7 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    CapybaraMascot(mood = CapybaraMood.CHILL_FLOAT, size = 46.dp)
+                                    CapybaraMascot(mood = CapybaraMood.CHILL_FLOAT, size = 46.dp, animated = false)
                                     Text(
                                         text = tr("Simpan ide kuliah atau rangkuman cepat di sini.", "Jot down lecture ideas or quick notes here."),
                                         fontSize = 12.sp,
@@ -1348,12 +1371,16 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                val skyA = cmrSkyAccent()
+                                val mintA = cmrMintAccent()
+                                val amberA = cmrAmberAccent()
+                                val primA = cmrPrimaryAccent()
                                 sortedRecentNotes.forEach { note ->
                                     val (noteBg, noteAccent) = when (note.color.lowercase()) {
-                                        "sky" -> (if (isDark) DarkTintSky else Color(0xFFE7F4FF)) to CMRSky
-                                        "mint", "sage" -> (if (isDark) DarkTintMint else Color(0xFFE4FAEF)) to CMRMint
-                                        "peach", "amber" -> (if (isDark) DarkTintPeach else Color(0xFFFFEFE3)) to CMRAmber
-                                        else -> (if (isDark) DarkTintLavender else Color(0xFFEEEBFF)) to CMRPrimary
+                                        "sky" -> (if (isDark) DarkTintSky else Color(0xFFE7F4FF)) to skyA
+                                        "mint", "sage" -> (if (isDark) DarkTintMint else Color(0xFFE4FAEF)) to mintA
+                                        "peach", "amber" -> (if (isDark) DarkTintPeach else Color(0xFFFFEFE3)) to amberA
+                                        else -> (if (isDark) DarkTintLavender else Color(0xFFEEEBFF)) to primA
                                     }
                                     Surface(
                                         onClick = { viewModel.openSheet(SheetType.Note, note.id) },
@@ -1621,7 +1648,7 @@ private fun HomeRhythmHeroSlide(
                     Button(
                         onClick = onAskCapi,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CMRPrimary,
+                            containerColor = cmrActivePillContainerColor(),
                             contentColor = Color.White
                         ),
                         shape = CircleShape,
@@ -1669,6 +1696,13 @@ private fun HomeHydrationCapiSlide(
     val ratio = (waterMlToday.toFloat() / waterGoalMl.toFloat()).coerceIn(0f, 1f)
     val pct = ((waterMlToday.toFloat() / waterGoalMl.toFloat()) * 100f).toInt().coerceAtMost(999)
 
+    val skyAccent = cmrSkyAccent()
+    val mintAccent = cmrMintAccent()
+    val lang = LocalAppLanguage.current
+    val sep = if (lang == "en") "," else "."
+    val formattedToday = if (waterMlToday >= 1000) "${waterMlToday / 1000}$sep${String.format(Locale.US, "%03d", waterMlToday % 1000)}" else "$waterMlToday"
+    val formattedGoal = if (waterGoalMl >= 1000) "${waterGoalMl / 1000}$sep${String.format(Locale.US, "%03d", waterGoalMl % 1000)}" else "$waterGoalMl"
+
     val (mood, title, subtitle) = when {
         pct >= 100 -> Triple(
             CapybaraMood.LOVE_HEART,
@@ -1678,27 +1712,27 @@ private fun HomeHydrationCapiSlide(
         pct >= 70 -> Triple(
             CapybaraMood.DUCK_ON_HEAD,
             tr("Tinggal sedikit lagi!", "Almost at your goal!"),
-            tr("Sudah $waterMlToday / $waterGoalMl ml. Lanjut santai sampai penuh.", "$waterMlToday / $waterGoalMl ml logged. Almost there.")
+            tr("Sudah $formattedToday / $formattedGoal ml. Lanjut santai sampai penuh.", "$formattedToday / $formattedGoal ml logged. Almost there.")
         )
         pct >= 35 -> Triple(
             CapybaraMood.PEEK_HI,
             tr("Jangan lupa minum ya!", "Keep sipping water!"),
-            tr("Baru $waterMlToday / $waterGoalMl ml. Yuk tambah segelas biar fokus.", "$waterMlToday / $waterGoalMl ml so far. Grab a glass to stay sharp.")
+            tr("Baru $formattedToday / $formattedGoal ml. Yuk tambah segelas biar fokus.", "$formattedToday / $formattedGoal ml so far. Grab a glass to stay sharp.")
         )
         else -> Triple(
             CapybaraMood.THIRSTY_DROOP,
             tr("Waktunya minum air!", "Time to drink water!"),
-            tr("Capi mulai haus nih ($waterMlToday / $waterGoalMl ml). Minum dulu yuk.", "Capi is thirsty ($waterMlToday / $waterGoalMl ml). Take a sip now.")
+            tr("Capi mulai haus nih ($formattedToday / $formattedGoal ml). Minum dulu yuk.", "Capi is thirsty ($formattedToday / $formattedGoal ml). Take a sip now.")
         )
     }
 
     val slideBrush = if (isDark) {
-        Brush.linearGradient(listOf(Color(0xFF142A48), Color(0xFF1A3A5C), Color(0xFF12233E)))
+        Brush.linearGradient(listOf(Color(0xFF163052), Color(0xFF1A3F63), Color(0xFF142744)))
     } else {
         Brush.linearGradient(listOf(Color(0xFFE3F4FF), Color(0xFFF0F9FF), Color(0xFFDAF0FF)))
     }
     val inkPrimary = if (isDark) Color.White else CMRObsidian
-    val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.65f)
+    val inkMuted = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.65f)
 
     Surface(
         modifier = Modifier
@@ -1707,12 +1741,12 @@ private fun HomeHydrationCapiSlide(
             .shadow(
                 elevation = if (isDark) 8.dp else 10.dp,
                 shape = RoundedCornerShape(28.dp),
-                spotColor = CMRSky.copy(alpha = 0.22f)
+                spotColor = skyAccent.copy(alpha = 0.22f)
             )
             .testTag("home_living_capi_card"),
         shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.2.dp, if (isDark) CMRSky.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.94f))
+        border = BorderStroke(1.2.dp, if (isDark) skyAccent.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.94f))
     ) {
         Box(
             modifier = Modifier
@@ -1731,9 +1765,9 @@ private fun HomeHydrationCapiSlide(
                     lineTo(0f, h)
                     close()
                 }
-                drawPath(wave, CMRSky.copy(alpha = if (isDark) 0.18f else 0.18f))
+                drawPath(wave, skyAccent.copy(alpha = if (isDark) 0.18f else 0.18f))
                 drawCircle(Color.White.copy(alpha = if (isDark) 0.12f else 0.70f), 14.dp.toPx(), Offset(w * 0.88f, h * 0.18f))
-                drawCircle(CMRSky.copy(alpha = 0.20f), 8.dp.toPx(), Offset(w * 0.76f, h * 0.14f))
+                drawCircle(skyAccent.copy(alpha = 0.22f), 8.dp.toPx(), Offset(w * 0.76f, h * 0.14f))
             }
 
             Column(
@@ -1751,7 +1785,7 @@ private fun HomeHydrationCapiSlide(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Default.WaterDrop, contentDescription = null, tint = CMRSky, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.WaterDrop, contentDescription = null, tint = skyAccent, modifier = Modifier.size(16.dp))
                         Text(
                             text = tr("Pengingat Hidrasi", "Hydration Check"),
                             fontWeight = FontWeight.ExtraBold,
@@ -1761,13 +1795,13 @@ private fun HomeHydrationCapiSlide(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = if (isDark) CMRSky.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.90f)
+                        color = if (isDark) skyAccent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.90f)
                     ) {
                         Text(
-                            text = "$pct% · $waterMlToday ml",
+                            text = "$pct% · $formattedToday ml",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = CMRSky,
+                            color = skyAccent,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -1782,7 +1816,7 @@ private fun HomeHydrationCapiSlide(
                         modifier = Modifier
                             .size(98.dp)
                             .clip(CircleShape)
-                            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.78f)),
+                            .background(if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.78f)),
                         contentAlignment = Alignment.Center
                     ) {
                         CapybaraMascot(mood = mood, size = 90.dp)
@@ -1814,7 +1848,7 @@ private fun HomeHydrationCapiSlide(
                                 .fillMaxWidth()
                                 .height(7.dp)
                                 .clip(CircleShape),
-                            color = if (pct >= 100) CMRMint else CMRSky,
+                            color = if (pct >= 100) mintAccent else skyAccent,
                             trackColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f)
                         )
                     }
@@ -1827,8 +1861,8 @@ private fun HomeHydrationCapiSlide(
                     Button(
                         onClick = onAddWater,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CMRSky,
-                            contentColor = Color.White
+                            containerColor = skyAccent,
+                            contentColor = if (isDark) DarkBg else Color.White
                         ),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -2025,10 +2059,12 @@ private fun HomeEnergyCapiSlide(
                 ) {
                     moods.forEach { (key, label, icon) ->
                         val isSelected = selectedMood == key
+                        val amberAccent = cmrAmberAccent()
+                        val activeMoodBg = cmrActivePillContainerColor()
                         Surface(
                             onClick = { onSelectMood(key) },
                             shape = CircleShape,
-                            color = if (isSelected) CMRPrimary else if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.90f),
+                            color = if (isSelected) activeMoodBg else if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.90f),
                             shadowElevation = if (isSelected) 3.dp else 0.dp,
                             modifier = Modifier
                                 .weight(1f)
@@ -2042,7 +2078,7 @@ private fun HomeEnergyCapiSlide(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = label,
-                                    tint = if (isSelected) Color.White else CMRAmber,
+                                    tint = if (isSelected) Color.White else amberAccent,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))

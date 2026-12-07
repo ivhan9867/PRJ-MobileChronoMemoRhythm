@@ -32,9 +32,15 @@ import androidx.compose.ui.unit.sp
 import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CMRCardTone
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrAmberAccent
+import com.example.ui.components.cmrMintAccent
+import com.example.ui.components.cmrPrimaryAccent
+import com.example.ui.components.cmrSkyAccent
+import com.example.ui.components.cmrTintedCardColor
 import com.example.ui.i18n.CMRLang
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.tr
@@ -341,14 +347,15 @@ fun HydrationScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Giant Intake Readout (2 000 ml / 133%)
-                val formattedMl = remember(currentMl) {
-                    NumberFormat.getNumberInstance(Locale.US).format(currentMl).replace(",", " ")
-                }
+                // Crisp Intake Readout (e.g. 2.000 ml / 100% · Target 2.000 ml)
+                val formattedMl = remember(currentMl, lang) { formatHydrationMl(currentMl, lang) }
+                val formattedGoal = remember(goalMl, lang) { formatHydrationMl(goalMl, lang) }
+                val skyColor = cmrSkyAccent()
+                val mintColor = cmrMintAccent()
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
@@ -356,25 +363,32 @@ fun HydrationScreen(
                     ) {
                         Text(
                             text = formattedMl,
-                            fontSize = 44.sp,
+                            fontSize = 42.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = inkPrimary,
+                            maxLines = 1,
                             style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum")
                         )
                         Text(
                             text = "ml",
-                            fontSize = 20.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = inkPrimary,
+                            color = skyColor,
                             modifier = Modifier.padding(bottom = 7.dp)
                         )
                     }
-                    Text(
-                        text = "$percent%  ·  ${tr("Target", "Goal")} $goalMl ml",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = inkMuted
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = "$percent% · ${tr("Target", "Goal")} $formattedGoal ml",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (percent >= 100) mintColor else inkMuted,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -665,6 +679,11 @@ private fun HydrationCircleButton(
     }
 }
 
+private fun formatHydrationMl(ml: Int, lang: String): String {
+    val sep = if (lang == "en") "," else "."
+    return NumberFormat.getNumberInstance(Locale.US).format(ml).replace(",", sep)
+}
+
 @Composable
 private fun HydrationTrendsContent(
     state: CMRState,
@@ -674,6 +693,12 @@ private fun HydrationTrendsContent(
     inkMuted: Color
 ) {
     val lang = LocalAppLanguage.current
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val skyAccent = cmrSkyAccent()
+    val mintAccent = cmrMintAccent()
+    val amberAccent = cmrAmberAccent()
+    val primaryAccent = cmrPrimaryAccent()
+
     val last7Days = remember(state.waterLogs, state.waterMlToday, state.waterDate, todayKey, lang) {
         val logMap = state.waterLogs.associate { it.date to it.totalMl }.toMutableMap()
         if (state.waterDate == todayKey) {
@@ -690,8 +715,52 @@ private fun HydrationTrendsContent(
             Triple(key, label, logMap[key] ?: 0)
         }
     }
-    val avgMl = last7Days.map { it.third }.average().toInt()
-    val goalHitDays = last7Days.count { it.third >= goalMl }
+
+    var selectedIdx by remember { mutableIntStateOf(6) } // Default selected: Today (last bar)
+    val safeSelectedIdx = selectedIdx.coerceIn(0, last7Days.lastIndex.coerceAtLeast(0))
+    val selectedDay = last7Days[safeSelectedIdx]
+    val selectedPct = ((selectedDay.third.toFloat() / goalMl.toFloat()) * 100f).toInt().coerceAtLeast(0)
+
+    val weeklyTotalMl = remember(last7Days) { last7Days.sumOf { it.third } }
+    val avgMl = remember(last7Days) { last7Days.map { it.third }.average().toInt() }
+    val goalHitDays = remember(last7Days, goalMl) { last7Days.count { it.third >= goalMl } }
+    val bestDayMl = remember(last7Days) { last7Days.maxOfOrNull { it.third } ?: 0 }
+    val streakDays = remember(last7Days, goalMl) {
+        var streak = 0
+        for (i in last7Days.lastIndex downTo 0) {
+            if (last7Days[i].third >= goalMl) streak++ else break
+        }
+        streak
+    }
+
+    val (trendMood, trendTitle, trendSub) = when {
+        avgMl >= goalMl -> Triple(
+            CapybaraMood.LOVE_HEART,
+            tr("Hidrasi minggu ini luar biasa!", "Amazing hydration week!"),
+            tr("Rata-rata ${formatHydrationMl(avgMl, lang)} ml/hari. Tubuh dan fokusmu terjaga optimal.", "Averaging ${formatHydrationMl(avgMl, lang)} ml/day. Your focus stays sharp.")
+        )
+        avgMl >= (goalMl * 0.7f) -> Triple(
+            CapybaraMood.DUCK_ON_HEAD,
+            tr("Ritme minum sudah stabil!", "Steady hydration rhythm!"),
+            tr("Rata-rata ${formatHydrationMl(avgMl, lang)} ml/hari. Tambah 1 gelas lagi biar tembus target.", "Averaging ${formatHydrationMl(avgMl, lang)} ml/day. One more glass hits goal.")
+        )
+        avgMl >= (goalMl * 0.35f) -> Triple(
+            CapybaraMood.PEEK_HI,
+            tr("Yuk tingkatkan pelan-pelan!", "Let's build the habit!"),
+            tr("Total minggu ini ${String.format(Locale.US, "%.1f", weeklyTotalMl / 1000.0)} L. Coba minum setiap jeda Pomodoro.", "Weekly total ${String.format(Locale.US, "%.1f", weeklyTotalMl / 1000.0)} L. Sip during Pomodoro breaks.")
+        )
+        else -> Triple(
+            CapybaraMood.THIRSTY_DROOP,
+            tr("Capi nunggu kamu minum nih", "Capi is waiting for a sip"),
+            tr("Mulai catat segelas air hari ini agar grafik 7 harimu hidup!", "Log your first glass today to bring your 7-day trend alive!")
+        )
+    }
+
+    val heroBrush = if (isDark) {
+        Brush.linearGradient(listOf(Color(0xFF163254), Color(0xFF1A3E5E), Color(0xFF182A4A)))
+    } else {
+        Brush.linearGradient(listOf(Color(0xFFE0F2FE), Color(0xFFECFDF5), Color(0xFFEFF6FF)))
+    }
 
     Column(
         modifier = Modifier
@@ -700,91 +769,394 @@ private fun HydrationTrendsContent(
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // 1. Creative Capi Hydration Insights Hero Card
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.2.dp, if (isDark) skyAccent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.94f)),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            CMRBentoCard(
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.weight(1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(heroBrush)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("Rata-rata 7 hari", "7-day average"), fontSize = 11.sp, color = inkMuted)
-                    Text("$avgMl ml", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = CMRSky)
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawCircle(
+                        color = skyAccent.copy(alpha = if (isDark) 0.14f else 0.12f),
+                        radius = size.width * 0.28f,
+                        center = Offset(size.width * 0.90f, size.height * 0.16f)
+                    )
+                    drawCircle(
+                        color = mintAccent.copy(alpha = if (isDark) 0.12f else 0.14f),
+                        radius = size.width * 0.20f,
+                        center = Offset(size.width * 0.12f, size.height * 0.90f)
+                    )
                 }
-            }
-            CMRBentoCard(
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("Target tercapai", "Goal reached"), fontSize = 11.sp, color = inkMuted)
-                    Text("$goalHitDays / 7 ${tr("hari", "days")}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = CMRMint)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.85f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CapybaraMascot(mood = trendMood, size = 70.dp)
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = trendTitle,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = inkPrimary
+                        )
+                        Text(
+                            text = trendSub,
+                            fontSize = 11.5.sp,
+                            color = inkMuted,
+                            lineHeight = 16.sp
+                        )
+                    }
                 }
             }
         }
 
+        // 2. 3-Metric Crisp Summary Strip (Weekly Liters | Streak | Best Day)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            HydrationStatMiniCard(
+                label = tr("Total 7 Hari", "7-Day Total"),
+                value = "${String.format(Locale.US, "%.1f", weeklyTotalMl / 1000.0)} L",
+                accent = skyAccent,
+                tone = CMRCardTone.SKY,
+                modifier = Modifier.weight(1f)
+            )
+            HydrationStatMiniCard(
+                label = tr("Target Penuh", "Goals Hit"),
+                value = "$goalHitDays/7 ${tr("hari", "d")}",
+                accent = mintAccent,
+                tone = CMRCardTone.MINT,
+                modifier = Modifier.weight(1f)
+            )
+            HydrationStatMiniCard(
+                label = tr("Rekor", "Best Day"),
+                value = "${String.format(Locale.US, "%.1f", bestDayMl / 1000.0)} L",
+                accent = amberAccent,
+                tone = CMRCardTone.SUNNY,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        // 3. Interactive 7-Day Tap-to-Inspect Bar Chart with Dashed Goal Line
         CMRBentoCard(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
+            containerColor = if (isDark) DarkSurface else Color.White,
+            borderColor = if (isDark) DarkBorder else Color.White.copy(alpha = 0.94f),
+            shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = tr("Asupan Air 7 Hari Terakhir", "Last 7 Days Intake"),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = inkPrimary
-                )
-                val maxVal = maxOf(goalMl, last7Days.maxOfOrNull { it.third } ?: goalMl).coerceAtLeast(1000)
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = tr("Grafik Asupan 7 Hari", "7-Day Intake Chart"),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = inkPrimary
+                        )
+                        Text(
+                            text = tr("Ketuk batang hari untuk melihat detail", "Tap any day bar for breakdown"),
+                            fontSize = 11.sp,
+                            color = inkMuted
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = skyAccent.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "${tr("Target", "Goal")} ${formatHydrationMl(goalMl, lang)} ml",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = skyAccent,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // Selected Day Inspector Pill
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = cmrTintedCardColor(if (selectedDay.third >= goalMl) CMRCardTone.MINT else CMRCardTone.SKY),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (selectedDay.third >= goalMl) Icons.Default.EmojiEvents else Icons.Default.WaterDrop,
+                                contentDescription = null,
+                                tint = if (selectedDay.third >= goalMl) mintAccent else skyAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = CMRLang.formatDateKey(selectedDay.first, lang, "EEEE, d MMM", "EEE, MMM d"),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = inkPrimary
+                                )
+                                Text(
+                                    text = "${selectedDay.third / 250} ${tr("gelas", "cups")} · $selectedPct% ${tr("dari target", "of goal")}",
+                                    fontSize = 10.5.sp,
+                                    color = inkMuted
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${formatHydrationMl(selectedDay.third, lang)} ml",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (selectedDay.third >= goalMl) mintAccent else skyAccent
+                        )
+                    }
+                }
+
+                val maxVal = maxOf(goalMl, last7Days.maxOfOrNull { it.third } ?: goalMl).coerceAtLeast(1000)
+                val goalLineFraction = (goalMl.toFloat() / maxVal.toFloat()).coerceIn(0.2f, 0.95f)
+
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom
+                        .height(176.dp)
                 ) {
-                    last7Days.forEach { (key, dayLabel, ml) ->
-                        val ratio = (ml.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
-                        val isToday = key == todayKey
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom
-                        ) {
-                            Text(
-                                text = if (ml > 0) "${ml / 1000.0}".take(3) + "L" else "",
-                                fontSize = 9.sp,
-                                color = inkMuted,
-                                maxLines = 1
+                    // Dashed horizontal daily goal reference line
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(142.dp)
+                            .align(Alignment.TopCenter)
+                    ) {
+                        val goalY = size.height * (1f - goalLineFraction * 0.84f)
+                        drawLine(
+                            color = mintAccent.copy(alpha = 0.55f),
+                            start = Offset(0f, goalY),
+                            end = Offset(size.width, goalY),
+                            strokeWidth = 1.4.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        last7Days.forEachIndexed { idx, (key, dayLabel, ml) ->
+                            val targetRatio = (ml.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
+                            val animRatio by animateFloatAsState(
+                                targetValue = targetRatio,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                                label = "trend_bar_$idx"
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Box(
+                            val isToday = key == todayKey
+                            val isSelected = idx == safeSelectedIdx
+                            val hitGoal = ml >= goalMl
+
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth(0.65f)
-                                    .fillMaxHeight(ratio * 0.78f)
-                                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                                    .background(
-                                        when {
-                                            ml >= goalMl -> CMRMint
-                                            isToday -> CMRSky
-                                            else -> CMRSky.copy(alpha = 0.45f)
-                                        }
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { selectedIdx = idx }
+                                    .padding(vertical = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom
+                            ) {
+                                if (hitGoal) {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = null,
+                                        tint = amberAccent,
+                                        modifier = Modifier.size(12.dp)
                                     )
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = dayLabel,
-                                fontSize = 11.sp,
-                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isToday) CMRPrimary else inkMuted
-                            )
+                                } else {
+                                    Text(
+                                        text = if (ml > 0) String.format(Locale.US, "%.1fL", ml / 1000.0) else "",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) inkPrimary else inkMuted,
+                                        maxLines = 1
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(if (isSelected) 0.76f else 0.62f)
+                                            .fillMaxHeight(animRatio * 0.88f)
+                                            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 6.dp, bottomEnd = 6.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    colors = when {
+                                                        hitGoal -> listOf(mintAccent, mintAccent.copy(alpha = 0.65f))
+                                                        isSelected || isToday -> listOf(skyAccent, primaryAccent.copy(alpha = 0.78f))
+                                                        else -> listOf(skyAccent.copy(alpha = 0.55f), skyAccent.copy(alpha = 0.28f))
+                                                    }
+                                                )
+                                            )
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isSelected) primaryAccent else Color.Transparent
+                                ) {
+                                    Text(
+                                        text = dayLabel,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else if (isToday) primaryAccent else inkMuted,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+
+        // 4. Playful Hydration Milestones Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HydrationBadgePill(
+                icon = Icons.Default.LocalFireDepartment,
+                label = tr("Streak ${streakDays}h", "${streakDays}d Streak"),
+                unlocked = streakDays >= 2,
+                accent = amberAccent,
+                modifier = Modifier.weight(1f)
+            )
+            HydrationBadgePill(
+                icon = Icons.Default.Verified,
+                label = tr("Target Penuh", "Daily Goal"),
+                unlocked = goalHitDays >= 1,
+                accent = mintAccent,
+                modifier = Modifier.weight(1f)
+            )
+            HydrationBadgePill(
+                icon = Icons.Default.Waves,
+                label = "10L / ${tr("Pekan", "Week")}",
+                unlocked = weeklyTotalMl >= 10_000,
+                accent = skyAccent,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun HydrationStatMiniCard(
+    label: String,
+    value: String,
+    accent: Color,
+    tone: CMRCardTone,
+    modifier: Modifier = Modifier
+) {
+    CMRBentoCard(
+        shape = RoundedCornerShape(20.dp),
+        containerColor = cmrTintedCardColor(tone),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                fontSize = 16.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun HydrationBadgePill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    unlocked: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (unlocked) accent.copy(alpha = if (isDark) 0.22f else 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, if (unlocked) accent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (unlocked) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = if (unlocked) FontWeight.Bold else FontWeight.Medium,
+                color = if (unlocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
         }
     }
 }

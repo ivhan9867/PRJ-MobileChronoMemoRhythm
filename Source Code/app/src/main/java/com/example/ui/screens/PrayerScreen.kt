@@ -3,10 +3,11 @@ package com.example.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,21 +19,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CMRDefaults
 import com.example.model.CMRState
-import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.i18n.CMRLang
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.tr
@@ -44,9 +45,14 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private data class PrayerAtmosphere(
-    val skyColors: List<Color>,
+    val skyTop: Color,
+    val skyMid: Color,
+    val skyBot: Color,
     val farDomeColor: Color,
     val nearDomeColor: Color,
     val panelColor: Color,
@@ -62,9 +68,10 @@ fun PrayerScreen(
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
-    var showCityPicker by remember { mutableStateOf(false) }
+    // Optional preview override so users can tap any of the 5 prayer slots to experience its unique live animation!
+    var previewPrayerName by remember { mutableStateOf<String?>(null) }
 
-    // Live 1-second countdown ticker (HH:MM:SS like reference!)
+    // Live 1-second countdown ticker (HH:MM:SS)
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -84,29 +91,44 @@ fun PrayerScreen(
             viewModel.showToast(
                 CMRLang.tr(
                     lang,
-                    "Izin lokasi tidak aktif. Kamu tetap bisa memilih kota secara manual.",
-                    "Location permission not granted. You can still pick your city manually."
+                    "Izin lokasi diperlukan agar jadwal sholat tepat sesuai posisi Anda.",
+                    "Location permission is needed to match prayer times to your exact position."
                 )
             )
-            showCityPicker = true
+            viewModel.detectAndApplyUserLocation(silent = true)
         }
     }
 
-    // Automatically refresh GPS location if permission is already granted and auto-location is enabled
-    LaunchedEffect(state.prayerAutoLocation) {
-        if (state.prayerAutoLocation && LocationHelper.hasLocationPermission(context)) {
+    // Always sync live GPS location on screen entry (prompts if permission not yet granted)
+    LaunchedEffect(Unit) {
+        if (LocationHelper.hasLocationPermission(context)) {
             viewModel.detectAndApplyUserLocation(silent = true)
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            )
         }
     }
 
     val nowDate = remember(nowMillis) { Date(nowMillis) }
     val todayKey = remember(nowMillis / 60_000L) { CMRDefaults.toDateKey(nowDate) }
-    val schedule = remember(state.prayerCity, state.prayerLatitude, state.prayerLongitude, state.prayerUtcOffset, state.timezone, todayKey) {
+    val schedule = remember(
+        state.prayerCity,
+        state.prayerLatitude,
+        state.prayerLongitude,
+        state.prayerUtcOffset,
+        state.timezone,
+        todayKey
+    ) {
         PrayerTimesCalculator.calculateForState(state, nowDate)
     }
     val nextPrayer = remember(schedule, nowMillis / 10_000L) {
         PrayerTimesCalculator.getNextPrayer(schedule, nowDate)
     }
+    val activeAtmosphereName = previewPrayerName ?: nextPrayer.name
 
     // Exact HH:MM:SS remaining until next prayer
     val countdownHHmmss = remember(schedule, nextPrayer, nowMillis) {
@@ -121,195 +143,242 @@ fun PrayerScreen(
         String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
     }
 
-    // Dynamic atmospheric sky palette matching the reference's 5 time-of-day moods
-    val atmosphere = remember(nextPrayer.name) {
-        when (nextPrayer.name) {
+    // 5 Dynamic Atmospheric Sky Palettes (Subuh / Dzuhur / Ashar / Maghrib / Isya)
+    val targetAtmo = remember(activeAtmosphereName) {
+        when (activeAtmosphereName) {
             "Subuh" -> PrayerAtmosphere(
-                skyColors = listOf(Color(0xFF151238), Color(0xFF28235D), Color(0xFF3F387E)),
-                farDomeColor = Color(0xFF211C4C),
-                nearDomeColor = Color(0xFF0E0B24),
-                panelColor = Color(0xFF12102B),
+                skyTop = Color(0xFF141136),
+                skyMid = Color(0xFF2B2466),
+                skyBot = Color(0xFF53479B),
+                farDomeColor = Color(0xFF231D54),
+                nearDomeColor = Color(0xFF0E0B26),
+                panelColor = Color(0xFF12102C),
                 showMoon = true,
-                celestialColor = Color(0xFFE9E6FF)
+                celestialColor = Color(0xFFEAE6FF)
             )
             "Dzuhur" -> PrayerAtmosphere(
-                skyColors = listOf(Color(0xFF27A7DF), Color(0xFF66CCF2), Color(0xFFBBEAFB)),
+                skyTop = Color(0xFF1B9EE0),
+                skyMid = Color(0xFF5AC8F5),
+                skyBot = Color(0xFFC2EEFF),
                 farDomeColor = Color(0xFF4CA5C9),
-                nearDomeColor = Color(0xFF4F667C),
-                panelColor = Color(0xFF435D73),
+                nearDomeColor = Color(0xFF3E5B73),
+                panelColor = Color(0xFF2E4960),
                 showMoon = false,
-                celestialColor = Color(0xFFFFF4B8)
+                celestialColor = Color(0xFFFFF6BF)
             )
             "Ashar" -> PrayerAtmosphere(
-                skyColors = listOf(Color(0xFFF45C3E), Color(0xFFFA8E68), Color(0xFFFCD8B0)),
-                farDomeColor = Color(0xFFD17A6A),
-                nearDomeColor = Color(0xFF7B4947),
-                panelColor = Color(0xFF6A3D3E),
+                skyTop = Color(0xFFEB543A),
+                skyMid = Color(0xFFFA8D62),
+                skyBot = Color(0xFFFEDBB0),
+                farDomeColor = Color(0xFFC97362),
+                nearDomeColor = Color(0xFF6B3E40),
+                panelColor = Color(0xFF593236),
                 showMoon = false,
-                celestialColor = Color(0xFFFFF2C2)
+                celestialColor = Color(0xFFFFF1BD)
             )
             "Maghrib" -> PrayerAtmosphere(
-                skyColors = listOf(Color(0xFF6A4AB8), Color(0xFF9477CF), Color(0xFFD6C9EE)),
-                farDomeColor = Color(0xFF7D67AC),
-                nearDomeColor = Color(0xFF4B4774),
-                panelColor = Color(0xFF413D69),
+                skyTop = Color(0xFF5E3FA8),
+                skyMid = Color(0xFF976EC7),
+                skyBot = Color(0xFFE7B8D7),
+                farDomeColor = Color(0xFF725B9E),
+                nearDomeColor = Color(0xFF3F3B66),
+                panelColor = Color(0xFF35325B),
                 showMoon = true,
-                celestialColor = Color(0xFFF5F3FF)
+                celestialColor = Color(0xFFF8F4FF)
             )
-            else -> PrayerAtmosphere(
-                skyColors = listOf(Color(0xFF5D1D66), Color(0xFF932D7E), Color(0xFF3E1959)),
-                farDomeColor = Color(0xFF682369),
-                nearDomeColor = Color(0xFF270F38),
-                panelColor = Color(0xFF220D32),
+            else -> PrayerAtmosphere( // Isya
+                skyTop = Color(0xFF281042),
+                skyMid = Color(0xFF5E1E6B),
+                skyBot = Color(0xFF2E1448),
+                farDomeColor = Color(0xFF4C1B59),
+                nearDomeColor = Color(0xFF1C0A2C),
+                panelColor = Color(0xFF180927),
                 showMoon = true,
                 celestialColor = Color(0xFFFCE7F3)
             )
         }
     }
 
-    if (showCityPicker) {
-        AlertDialog(
-            onDismissRequest = { showCityPicker = false },
-            shape = RoundedCornerShape(26.dp),
-            title = { Text(tr("Lokasi Jadwal Ibadah", "Prayer Location"), fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = {
-                            showCityPicker = false
-                            if (LocationHelper.hasLocationPermission(context)) {
-                                viewModel.detectAndApplyUserLocation(silent = false)
-                            } else {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                        Manifest.permission.ACCESS_FINE_LOCATION
-                                    )
-                                )
-                            }
-                        },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = cmrActivePillContainerColor(),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(tr("Deteksi Lokasi Otomatis (GPS)", "Auto-Detect My Location"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
+    // Silky smooth cross-fade when switching between the 5 prayer atmospheres
+    val skyTop by animateColorAsState(targetAtmo.skyTop, tween(650), label = "sky_top")
+    val skyMid by animateColorAsState(targetAtmo.skyMid, tween(650), label = "sky_mid")
+    val skyBot by animateColorAsState(targetAtmo.skyBot, tween(650), label = "sky_bot")
+    val farDome by animateColorAsState(targetAtmo.farDomeColor, tween(650), label = "far_dome")
+    val nearDome by animateColorAsState(targetAtmo.nearDomeColor, tween(650), label = "near_dome")
+    val panelColor by animateColorAsState(targetAtmo.panelColor, tween(650), label = "panel_bg")
 
-                    Text(
-                        text = tr("Atau pilih kota manual:", "Or select a city manually:"),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+    // Lightweight 60fps atmospheric animation phases (clouds, sunbeams, birds, twinkling stars, meteors, lanterns)
+    val infinite = rememberInfiniteTransition(label = "prayer_sky_atmosphere")
+    val driftPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "drift_phase"
+    )
+    val twinklePhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3_600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "twinkle_phase"
+    )
+    val meteorPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6_200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "meteor_phase"
+    )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PrayerTimesCalculator.PRESET_CITIES.forEach { city ->
-                            val selected = schedule.cityName.equals(city.name, ignoreCase = true)
-                            Surface(
-                                onClick = {
-                                    viewModel.setPrayerCity(city.name)
-                                    showCityPicker = false
-                                },
-                                shape = CircleShape,
-                                color = if (selected) cmrActivePillContainerColor() else MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Text(
-                                    text = city.name,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCityPicker = false }) {
-                    Text(tr("Tutup", "Close"), fontWeight = FontWeight.Bold)
-                }
-            }
-        )
+    val triggerGpsRefresh: () -> Unit = {
+        if (LocationHelper.hasLocationPermission(context)) {
+            viewModel.detectAndApplyUserLocation(silent = false)
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            )
+        }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(atmosphere.skyColors))
+            .background(Brush.verticalGradient(listOf(skyTop, skyMid, skyBot)))
             .testTag("prayer_screen")
     ) {
-        // Atmospheric Sky, Glowing Moon/Sun Halo, Twinkling Stars & Layered Mosque Silhouette Canvas
+        // 5-Time Living Animated Atmospheric Sky + Mosque Silhouette Canvas
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val horizonY = h * 0.49f
+            val pulse = 0.94f + 0.08f * sin(twinklePhase)
+            val celestialCenter = Offset(w * 0.48f, horizonY - h * 0.11f)
 
-            // Stars for night / dusk skies
-            if (atmosphere.showMoon) {
-                val starPoints = listOf(
-                    Offset(w * 0.14f, h * 0.24f),
-                    Offset(w * 0.26f, h * 0.19f),
-                    Offset(w * 0.72f, h * 0.22f),
-                    Offset(w * 0.85f, h * 0.27f),
-                    Offset(w * 0.34f, h * 0.29f),
-                    Offset(w * 0.64f, h * 0.17f)
-                )
-                starPoints.forEachIndexed { i, pt ->
+            // 1. Time-specific living sky animations!
+            when (activeAtmosphereName) {
+                "Subuh" -> {
+                    // Dawn horizon soft violet mist glow
                     drawCircle(
-                        color = Color.White.copy(alpha = if (i % 2 == 0) 0.75f else 0.45f),
-                        radius = if (i % 2 == 0) 3.5f else 2.2f,
-                        center = pt
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFA78BFA).copy(alpha = 0.24f * pulse), Color.Transparent),
+                            center = Offset(w * 0.5f, horizonY - h * 0.02f),
+                            radius = w * 0.72f
+                        ),
+                        radius = w * 0.72f,
+                        center = Offset(w * 0.5f, horizonY - h * 0.02f)
                     )
+                    drawTwinklingStars(w, h, twinklePhase, count = 12, maxAlpha = 0.85f)
+                    drawShootingStar(w, h, meteorPhase, startXFrac = 0.78f, startYFrac = 0.14f)
+                }
+                "Dzuhur" -> {
+                    // Rotating luminous midday sunbeams radiating from the sun
+                    val rayCount = 12
+                    val baseAngle = driftPhase * 360f
+                    for (i in 0 until rayCount) {
+                        val deg = baseAngle + i * (360f / rayCount)
+                        val rad = deg * (PI / 180.0)
+                        val inner = w * 0.12f
+                        val outer = w * (0.26f + 0.04f * sin(twinklePhase + i).toFloat())
+                        drawLine(
+                            color = Color(0xFFFFF9DB).copy(alpha = 0.24f),
+                            start = Offset(
+                                celestialCenter.x + (cos(rad) * inner).toFloat(),
+                                celestialCenter.y + (sin(rad) * inner).toFloat()
+                            ),
+                            end = Offset(
+                                celestialCenter.x + (cos(rad) * outer).toFloat(),
+                                celestialCenter.y + (sin(rad) * outer).toFloat()
+                            ),
+                            strokeWidth = 3.2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    // 3 Soft gliding midday clouds
+                    drawDriftingCloud(w, h * 0.22f, driftPhase, speed = 1f, scale = 1.0f, Color.White.copy(alpha = 0.34f))
+                    drawDriftingCloud(w, h * 0.30f, (driftPhase + 0.45f) % 1f, speed = 1f, scale = 0.78f, Color.White.copy(alpha = 0.26f))
+                    drawDriftingCloud(w, h * 0.16f, (driftPhase + 0.75f) % 1f, speed = 1f, scale = 0.65f, Color.White.copy(alpha = 0.22f))
+                }
+                "Ashar" -> {
+                    // Floating golden afternoon sun-motes drifting upward
+                    for (i in 0 until 10) {
+                        val progress = (driftPhase * 1.4f + i * 0.13f) % 1f
+                        val mx = w * (0.10f + (i * 0.088f) % 0.82f) + sin(twinklePhase + i).toFloat() * 14f
+                        val my = horizonY - progress * (h * 0.34f)
+                        val alpha = sin(progress * PI).toFloat().coerceIn(0f, 1f) * 0.58f
+                        drawCircle(Color(0xFFFFF3B0).copy(alpha = alpha), (2.5f + (i % 3)).dp.toPx(), Offset(mx, my))
+                    }
+                    // Gliding V-shaped silhouette birds across golden sunset sky
+                    for (b in 0 until 3) {
+                        val bx = ((driftPhase + b * 0.11f) % 1.2f - 0.1f) * w
+                        val by = h * (0.20f + b * 0.032f) + sin(twinklePhase * 2f + b).toFloat() * 6.dp.toPx()
+                        val wingFlap = sin(twinklePhase * 3f + b * 1.3f).toFloat() * 4.dp.toPx()
+                        val birdPath = Path().apply {
+                            moveTo(bx - 11.dp.toPx(), by + wingFlap)
+                            quadraticTo(bx - 5.dp.toPx(), by - 5.dp.toPx(), bx, by)
+                            quadraticTo(bx + 5.dp.toPx(), by - 5.dp.toPx(), bx + 11.dp.toPx(), by + wingFlap)
+                        }
+                        drawPath(
+                            path = birdPath,
+                            color = Color(0xFF6B3E40).copy(alpha = 0.55f),
+                            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                "Maghrib" -> {
+                    // Dreamy twilight drifting pastel clouds + emerging early evening stars
+                    drawTwinklingStars(w, h, twinklePhase, count = 8, maxAlpha = 0.60f)
+                    drawDriftingCloud(w, h * 0.25f, driftPhase, speed = 1f, scale = 0.95f, Color(0xFFFBCFE8).copy(alpha = 0.22f))
+                    drawDriftingCloud(w, h * 0.33f, (driftPhase + 0.52f) % 1f, speed = 1f, scale = 0.72f, Color(0xFFE9D5FF).copy(alpha = 0.20f))
+                }
+                else -> {
+                    // Isya: Rich night starfield + shooting star
+                    drawTwinklingStars(w, h, twinklePhase, count = 16, maxAlpha = 0.90f)
+                    drawShootingStar(w, h, (meteorPhase + 0.35f) % 1f, startXFrac = 0.26f, startYFrac = 0.16f)
                 }
             }
 
-            // Concentric Glowing Celestial Halo (exact visual signature of reference!)
-            val celestialCenter = Offset(w * 0.48f, horizonY - h * 0.11f)
-            listOf(w * 0.30f to 0.08f, w * 0.22f to 0.14f, w * 0.15f to 0.22f).forEach { (r, alpha) ->
+            // 2. Breathing Concentric Glowing Celestial Halo (Moon or Sun)
+            listOf(w * 0.30f to 0.09f, w * 0.22f to 0.15f, w * 0.15f to 0.23f).forEach { (r, alpha) ->
                 drawCircle(
-                    color = atmosphere.celestialColor.copy(alpha = alpha),
-                    radius = r,
+                    color = targetAtmo.celestialColor.copy(alpha = alpha),
+                    radius = r * pulse,
                     center = celestialCenter
                 )
             }
-            if (atmosphere.showMoon) {
-                // Crescent Moon
+            if (targetAtmo.showMoon) {
                 drawCircle(
-                    color = atmosphere.celestialColor,
+                    color = targetAtmo.celestialColor,
                     radius = w * 0.075f,
                     center = celestialCenter
                 )
                 drawCircle(
-                    color = atmosphere.skyColors[1],
+                    color = skyMid,
                     radius = w * 0.068f,
                     center = Offset(celestialCenter.x - w * 0.028f, celestialCenter.y - w * 0.018f)
                 )
             } else {
-                // Luminous Sun Orb
                 drawCircle(
-                    color = atmosphere.celestialColor,
+                    color = targetAtmo.celestialColor,
                     radius = w * 0.095f,
                     center = celestialCenter
                 )
             }
 
-            // Far distant mosque silhouettes (soft atmospheric depth)
+            // 3. Far distant mosque silhouettes
             val farDomePath = Path().apply {
                 moveTo(0f, horizonY)
                 lineTo(0f, horizonY - 40f)
-                // Left distant dome
                 quadraticTo(w * 0.16f, horizonY - 125f, w * 0.32f, horizonY - 40f)
-                // Center spire
                 lineTo(w * 0.56f, horizonY - 40f)
                 quadraticTo(w * 0.68f, horizonY - 110f, w * 0.80f, horizonY - 40f)
                 lineTo(w, horizonY - 40f)
@@ -317,22 +386,19 @@ fun PrayerScreen(
                 lineTo(0f, horizonY + 40f)
                 close()
             }
-            drawPath(farDomePath, color = atmosphere.farDomeColor.copy(alpha = 0.55f))
+            drawPath(farDomePath, color = farDome.copy(alpha = 0.55f))
 
-            // Foreground Mosque Dome + Minarets Silhouette
+            // 4. Foreground Mosque Dome + Minarets Silhouette
             val nearMosquePath = Path().apply {
                 moveTo(0f, h)
                 lineTo(0f, horizonY - 12f)
-                // Left minaret
                 lineTo(w * 0.20f, horizonY - 12f)
                 lineTo(w * 0.20f, horizonY - 98f)
                 lineTo(w * 0.23f, horizonY - 126f)
                 lineTo(w * 0.26f, horizonY - 98f)
                 lineTo(w * 0.26f, horizonY - 18f)
-                // Small mid dome
                 lineTo(w * 0.38f, horizonY - 18f)
                 quadraticTo(w * 0.44f, horizonY - 68f, w * 0.50f, horizonY - 18f)
-                // Grand right main dome
                 lineTo(w * 0.62f, horizonY - 22f)
                 quadraticTo(w * 0.62f, horizonY - 102f, w * 0.80f, horizonY - 134f)
                 quadraticTo(w * 0.98f, horizonY - 102f, w * 0.98f, horizonY - 22f)
@@ -340,20 +406,43 @@ fun PrayerScreen(
                 lineTo(w, h)
                 close()
             }
-            drawPath(nearMosquePath, color = atmosphere.nearDomeColor)
+            drawPath(nearMosquePath, color = nearDome)
 
             // Grand Dome Finial Spire
             drawLine(
-                color = atmosphere.nearDomeColor,
+                color = nearDome,
                 start = Offset(w * 0.80f, horizonY - 132f),
                 end = Offset(w * 0.80f, horizonY - 166f),
                 strokeWidth = 5f
             )
             drawCircle(
-                color = atmosphere.nearDomeColor,
+                color = nearDome,
                 radius = 7f,
                 center = Offset(w * 0.80f, horizonY - 154f)
             )
+
+            // Warm glowing mosque arched window lantern lights during night prayers (Isya / Maghrib / Subuh)
+            if (targetAtmo.showMoon) {
+                val lanternGlow = 0.55f + 0.35f * sin(twinklePhase)
+                val windows = listOf(
+                    Offset(w * 0.23f, horizonY - 64f),
+                    Offset(w * 0.74f, horizonY - 46f),
+                    Offset(w * 0.80f, horizonY - 46f),
+                    Offset(w * 0.86f, horizonY - 46f)
+                )
+                windows.forEach { wp ->
+                    drawCircle(
+                        color = Color(0xFFFDE68A).copy(alpha = 0.26f * lanternGlow),
+                        radius = 12.dp.toPx(),
+                        center = wp
+                    )
+                    drawOval(
+                        color = Color(0xFFFEF08A).copy(alpha = 0.82f * lanternGlow),
+                        topLeft = Offset(wp.x - 3.5.dp.toPx(), wp.y - 5.dp.toPx()),
+                        size = Size(7.dp.toPx(), 10.dp.toPx())
+                    )
+                }
+            }
         }
 
         // Foreground Content
@@ -363,7 +452,7 @@ fun PrayerScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Top Controls (Back X | Label | Location GPS Button)
+            // Top Controls (Back X | Label | Live GPS Refresh Button)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -390,14 +479,18 @@ fun PrayerScreen(
                 }
 
                 Text(
-                    text = tr("Waktu sholat berikutnya", "Next prayer time"),
+                    text = if (previewPrayerName != null) {
+                        "${tr("Suasana", "Mood")} · ${CMRLang.prayerName(activeAtmosphereName, lang)}"
+                    } else {
+                        tr("Waktu sholat berikutnya", "Next prayer time")
+                    },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.92f)
+                    color = Color.White.copy(alpha = 0.94f)
                 )
 
                 Surface(
-                    onClick = { showCityPicker = true },
+                    onClick = triggerGpsRefresh,
                     shape = CircleShape,
                     color = Color.White.copy(alpha = 0.20f),
                     modifier = Modifier
@@ -407,7 +500,7 @@ fun PrayerScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.MyLocation,
-                            contentDescription = tr("Lokasi", "Location"),
+                            contentDescription = tr("Perbarui Lokasi GPS", "Refresh GPS Location"),
                             tint = Color.White,
                             modifier = Modifier.size(19.dp)
                         )
@@ -415,21 +508,21 @@ fun PrayerScreen(
                 }
             }
 
-            // City Name + Live HH:MM:SS Countdown
+            // Live GPS City Badge + HH:MM:SS Countdown
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp),
+                    .padding(top = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Surface(
-                    onClick = { showCityPicker = true },
+                    onClick = triggerGpsRefresh,
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.16f)
+                    color = Color.White.copy(alpha = 0.18f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -440,7 +533,7 @@ fun PrayerScreen(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "${schedule.cityName} · ${schedule.timezoneLabel}",
+                            text = "${schedule.cityName.ifBlank { tr("Lokasi Anda", "Your Location") }} · ${schedule.timezoneLabel}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -460,28 +553,52 @@ fun PrayerScreen(
                     text = "${CMRLang.prayerName(nextPrayer.name, lang)} · ${nextPrayer.timeHHmm}",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.88f)
+                    color = Color.White.copy(alpha = 0.90f)
                 )
+
+                if (previewPrayerName != null) {
+                    Surface(
+                        onClick = { previewPrayerName = null },
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.22f)
+                    ) {
+                        Text(
+                            text = tr("Kembali ke waktu sekarang", "Back to live sky"),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
             // Horizon Date Label
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = tr("Hari Ini", "Today"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.88f)
+                    )
+                    Text(
+                        text = CMRLang.formatDateKey(todayKey, lang),
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.78f)
+                    )
+                }
                 Text(
-                    text = tr("Hari Ini", "Today"),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.85f)
-                )
-                Text(
-                    text = CMRLang.formatDateKey(todayKey, lang),
-                    fontSize = 13.sp,
+                    text = tr("Ketuk waktu untuk animasi", "Tap slot to preview sky"),
+                    fontSize = 10.5.sp,
                     color = Color.White.copy(alpha = 0.72f)
                 )
             }
@@ -489,8 +606,8 @@ fun PrayerScreen(
             // Frosted Atmospheric 5-Prayer List Panel
             Surface(
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = atmosphere.panelColor.copy(alpha = 0.90f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                color = panelColor.copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -502,10 +619,18 @@ fun PrayerScreen(
                 ) {
                     schedule.allSlots.forEach { slot ->
                         val isNext = !nextPrayer.isTomorrow && nextPrayer.name == slot.name
+                        val isPreviewed = activeAtmosphereName == slot.name
                         Surface(
+                            onClick = {
+                                previewPrayerName = if (previewPrayerName == slot.name) null else slot.name
+                            },
                             shape = RoundedCornerShape(16.dp),
-                            color = if (isNext) Color.White.copy(alpha = 0.16f) else Color.Transparent,
-                            border = if (isNext) BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)) else null,
+                            color = when {
+                                isPreviewed -> Color.White.copy(alpha = 0.20f)
+                                isNext -> Color.White.copy(alpha = 0.12f)
+                                else -> Color.Transparent
+                            },
+                            border = if (isPreviewed || isNext) BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)) else null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -515,12 +640,31 @@ fun PrayerScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = CMRLang.prayerName(slot.name, lang),
-                                    fontSize = 15.sp,
-                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isNext) Color.White else Color.White.copy(alpha = 0.68f)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = CMRLang.prayerName(slot.name, lang),
+                                        fontSize = 15.sp,
+                                        fontWeight = if (isNext || isPreviewed) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isNext || isPreviewed) Color.White else Color.White.copy(alpha = 0.72f)
+                                    )
+                                    if (isNext) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = CMRLimeMint.copy(alpha = 0.24f)
+                                        ) {
+                                            Text(
+                                                text = tr("Berikutnya", "Next"),
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CMRLimeMint,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -528,14 +672,14 @@ fun PrayerScreen(
                                     Text(
                                         text = slot.timeHHmm,
                                         fontSize = 15.sp,
-                                        fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (isNext) Color.White else Color.White.copy(alpha = 0.78f),
+                                        fontWeight = if (isNext || isPreviewed) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (isNext || isPreviewed) Color.White else Color.White.copy(alpha = 0.80f),
                                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
                                     )
                                     Icon(
                                         imageVector = if (isNext) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
                                         contentDescription = null,
-                                        tint = if (isNext) CMRLimeMint else Color.White.copy(alpha = 0.45f),
+                                        tint = if (isNext) CMRLimeMint else Color.White.copy(alpha = 0.48f),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -551,20 +695,9 @@ fun PrayerScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = {
-                                if (LocationHelper.hasLocationPermission(context)) {
-                                    viewModel.detectAndApplyUserLocation(silent = false)
-                                } else {
-                                    locationPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_COARSE_LOCATION,
-                                            Manifest.permission.ACCESS_FINE_LOCATION
-                                        )
-                                    )
-                                }
-                            },
+                            onClick = triggerGpsRefresh,
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             modifier = Modifier
                                 .weight(1f)
@@ -572,7 +705,7 @@ fun PrayerScreen(
                         ) {
                             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Lokasi Saya", "My Location"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Perbarui GPS", "Sync GPS"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Button(
@@ -603,4 +736,81 @@ fun PrayerScreen(
             }
         }
     }
+}
+
+private fun DrawScope.drawTwinklingStars(
+    w: Float,
+    h: Float,
+    twinklePhase: Float,
+    count: Int,
+    maxAlpha: Float
+) {
+    val coords = listOf(
+        0.10f to 0.16f, 0.22f to 0.22f, 0.34f to 0.14f, 0.44f to 0.26f,
+        0.62f to 0.15f, 0.74f to 0.21f, 0.86f to 0.17f, 0.91f to 0.28f,
+        0.16f to 0.31f, 0.29f to 0.29f, 0.68f to 0.29f, 0.80f to 0.26f,
+        0.07f to 0.24f, 0.54f to 0.19f, 0.39f to 0.20f, 0.71f to 0.12f
+    )
+    val n = count.coerceAtMost(coords.size)
+    for (i in 0 until n) {
+        val (fx, fy) = coords[i]
+        val wave = 0.35f + 0.65f * ((sin(twinklePhase + i * 0.9f) + 1f) * 0.5f)
+        val r = if (i % 3 == 0) 2.8.dp.toPx() else 1.8.dp.toPx()
+        drawCircle(
+            color = Color.White.copy(alpha = maxAlpha * wave),
+            radius = r * (0.85f + 0.25f * wave),
+            center = Offset(w * fx, h * fy)
+        )
+    }
+}
+
+private fun DrawScope.drawShootingStar(
+    w: Float,
+    h: Float,
+    phase: Float,
+    startXFrac: Float,
+    startYFrac: Float
+) {
+    // Active briefly for 22% of the cycle for a magical, non-distracting shooting star!
+    if (phase > 0.22f) return
+    val t = phase / 0.22f
+    val alpha = sin(t * PI).toFloat().coerceIn(0f, 1f)
+    val sx = w * startXFrac - t * w * 0.34f
+    val sy = h * startYFrac + t * h * 0.12f
+    val tailX = sx + w * 0.14f
+    val tailY = sy - h * 0.05f
+    drawLine(
+        brush = Brush.linearGradient(
+            colors = listOf(Color.White.copy(alpha = 0.95f * alpha), Color.Transparent),
+            start = Offset(sx, sy),
+            end = Offset(tailX, tailY)
+        ),
+        start = Offset(sx, sy),
+        end = Offset(tailX, tailY),
+        strokeWidth = 2.2.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+    drawCircle(Color.White.copy(alpha = alpha), 2.5.dp.toPx(), Offset(sx, sy))
+}
+
+private fun DrawScope.drawDriftingCloud(
+    w: Float,
+    cy: Float,
+    phase: Float,
+    speed: Float,
+    scale: Float,
+    color: Color
+) {
+    val span = w + 180.dp.toPx()
+    val cx = ((phase * speed) % 1f) * span - 90.dp.toPx()
+    val r = 24.dp.toPx() * scale
+    drawCircle(color, r * 0.85f, Offset(cx - r * 0.9f, cy + r * 0.2f))
+    drawCircle(color, r * 1.15f, Offset(cx, cy))
+    drawCircle(color, r * 0.82f, Offset(cx + r * 0.95f, cy + r * 0.22f))
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(cx - r * 1.4f, cy + r * 0.1f),
+        size = Size(r * 2.8f, r * 0.92f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.45f, r * 0.45f)
+    )
 }
