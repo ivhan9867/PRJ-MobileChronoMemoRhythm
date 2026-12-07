@@ -49,6 +49,7 @@ fun AgentScreen(
     modifier: Modifier = Modifier
 ) {
     val isGenerating by viewModel.agentGenerating.collectAsState()
+    val isApiKeyActive by viewModel.customGeminiApiKeyActive.collectAsState()
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -73,7 +74,7 @@ fun AgentScreen(
                 val c = todayConflicts.first()
                 add(
                     "Rapikan bentrok jadwal hari ini" to
-                        "Tolong rapikan bentrok jadwal hari ini antara ${c.first.title} (${c.first.time}-${c.first.end}) dan ${c.second.title} (${c.second.time}-${c.second.end})."
+                        "Tolong rapikan bentrok jadwal hari ini antara ${c.first.title} [id=${c.first.id}] (${c.first.time}-${c.first.end}) dan ${c.second.title} [id=${c.second.id}] (${c.second.time}-${c.second.end}) dengan menggeser salah satunya ke slot kosong."
                 )
             }
             if (!topActiveTask.isNullOrBlank()) {
@@ -164,7 +165,7 @@ fun AgentScreen(
                             }
                         }
                         Text(
-                            text = if (viewModel.isCustomGeminiApiKeyActive()) {
+                            text = if (isApiKeyActive) {
                                 "Dual-Mode · Gemini API Key Aktif"
                             } else {
                                 "Ditenagai Gemini AI · Siap membantu"
@@ -508,9 +509,17 @@ private fun AgentMessageCard(
 
                         message.suggestedEvents.forEach { event ->
                             val isChecked = event.id in selectedEventIds
+                            val replacedOldEvent = remember(event.replacesEventId, existingEvents) {
+                                event.replacesEventId?.let { targetId ->
+                                    existingEvents.find { it.id == targetId && it.remoteClassId == null }
+                                }
+                            }
                             val conflicts = remember(event, existingEvents, message.applied) {
                                 if (message.applied) emptyList()
-                                else RhythmEngine.findConflictsAgainstExisting(event, existingEvents)
+                                else RhythmEngine.findConflictsAgainstExisting(
+                                    event,
+                                    existingEvents.filter { it.id != event.replacesEventId }
+                                )
                             }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -569,6 +578,25 @@ private fun AgentMessageCard(
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        if (replacedOldEvent != null && !message.applied) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.SwapHoriz,
+                                                    contentDescription = "Menggeser jadwal",
+                                                    tint = MaterialTheme.colorScheme.secondary,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = "Menggeser jadwal lama (${replacedOldEvent.time}–${replacedOldEvent.end})",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.secondary
+                                                )
+                                            }
+                                        }
                                         if (conflicts.isNotEmpty()) {
                                             val firstHit = conflicts.first()
                                             Row(

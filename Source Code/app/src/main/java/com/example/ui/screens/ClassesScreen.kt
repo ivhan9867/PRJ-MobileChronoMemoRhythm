@@ -489,9 +489,11 @@ fun ClassesScreen(
                     }
                 }
             } else {
+                val courseMemberCount = maxOf(selectedCourse.memberUids.size, selectedCourse.memberNames.size, 1)
                 items(courseAssignments, key = { it.id }) { assignment ->
                     ClassAssignmentCard(
                         assignment = assignment,
+                        memberCount = courseMemberCount,
                         onToggleDone = { viewModel.toggleClassAssignment(assignment.id) },
                         onEdit = { viewModel.openSheet(SheetType.AddClassAssignmentSheet, assignment.id) },
                         onDelete = { assignmentToDelete = assignment },
@@ -639,6 +641,7 @@ fun ClassesScreen(
 @Composable
 fun ClassAssignmentCard(
     assignment: ClassAssignmentItem,
+    memberCount: Int = 1,
     onToggleDone: () -> Unit,
     onEdit: () -> Unit = {},
     onDelete: () -> Unit = {},
@@ -763,6 +766,51 @@ fun ClassAssignmentCard(
                         .clickable { onPreviewPhoto(assignment.imageUri) },
                     contentScale = ContentScale.Crop
                 )
+            }
+
+            if (memberCount > 1) {
+                val completedCount = assignment.completedByUids.size.coerceIn(0, memberCount)
+                val progressRatio = (completedCount.toFloat() / memberCount.toFloat()).coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Group,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Progres kelas",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = "$completedCount/$memberCount anggota selesai",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (completedCount == memberCount) CMRMint else MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { progressRatio },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = if (completedCount == memberCount) CMRMint else MaterialTheme.colorScheme.secondary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))

@@ -73,9 +73,10 @@ class AgendaAgentService(
                         "time" to Schema.string(description = "Waktu mulai format HH:MM (24 jam)"),
                         "endTime" to Schema.string(description = "Waktu selesai format HH:MM (24 jam)"),
                         "location" to Schema.string(description = "Lokasi acara"),
-                        "type" to Schema.string(description = "Tipe: Pribadi, Kelas, Belajar, atau Tidur")
+                        "type" to Schema.string(description = "Tipe: Pribadi, Kelas, Belajar, atau Tidur"),
+                        "replacesEventId" to Schema.string(description = "Opsional: ID angka acara lama dari konteks jika saran ini memindahkan/mengganti jadwal lama yang bentrok")
                     ),
-                    optionalProperties = listOf("location", "type")
+                    optionalProperties = listOf("location", "type", "replacesEventId")
                 ),
                 description = "Daftar jadwal agenda baru yang dirancang oleh Taurus"
             ),
@@ -106,6 +107,7 @@ class AgendaAgentService(
         3. Hormati riwayat percakapan sebelumnya jika pengguna meminta revisi (misal memindahkan jam, mengubah tanggal, atau menambah tugas dari rencana sebelumnya).
         4. Format tanggal wajib YYYY-MM-DD dan format jam wajib 24-jam HH:mm (contoh: '08:00', '14:30', '20:00'). Pastikan endTime > time kecuali tipe 'Tidur'.
         5. Jika pengguna hanya menyapa atau bertanya umum tanpa meminta penjadwalan, jawab ramah di 'message' dan kosongkan 'events' & 'tasks'.
+        6. Jika pengguna meminta merapikan bentrok atau menggeser jadwal lama yang sudah ada, sertakan ID angka acara lama dari konteks ([id=...]) ke field 'replacesEventId' agar aplikasi memindahkan jadwal tersebut tanpa menduplikasinya.
     """.trimIndent()
 
     private val taurusSystemInstruction: Content = content {
@@ -170,7 +172,8 @@ class AgendaAgentService(
         // 1. Dual-Mode Priority 1: Direct Gemini Developer API using user's own GEMINI_API_KEY (if configured)
         val apiKey = apiKeyProvider()?.trim()?.takeIf { it.isNotBlank() }
         if (apiKey != null) {
-            for (modelName in modelsToTry) {
+            val restModelsToTry = resolveRestModelChain(modelsToTry)
+            for (modelName in restModelsToTry) {
                 try {
                     val jsonText = withTimeout(28_000L) {
                         callGeminiRestApi(
@@ -326,6 +329,7 @@ class AgendaAgentService(
                                             put("endTime", JSONObject().put("type", "STRING"))
                                             put("location", JSONObject().put("type", "STRING"))
                                             put("type", JSONObject().put("type", "STRING"))
+                                            put("replacesEventId", JSONObject().put("type", "STRING"))
                                         }
                                     )
                                     put("required", JSONArray(listOf("title", "date", "time", "endTime")))
@@ -412,13 +416,13 @@ class AgendaAgentService(
         if (upcomingEvents.isEmpty()) {
             append("Belum ada jadwal.")
         } else {
-            append(upcomingEvents.joinToString("; ") { "${it.date} ${it.time}-${it.end} ${it.title} [${it.type}]" })
+            append(upcomingEvents.joinToString("; ") { "${it.date} ${it.time}-${it.end} ${it.title} [${it.type}, id=${it.id}]" })
         }
 
         val todayConflicts = RhythmEngine.findConflicts(currentEvents, todayStr)
         if (todayConflicts.isNotEmpty()) {
             append("\nBentrok jadwal hari ini: ")
-            append(todayConflicts.joinToString("; ") { "${it.first.title} (${it.first.time}-${it.first.end}) vs ${it.second.title} (${it.second.time}-${it.second.end})" })
+            append(todayConflicts.joinToString("; ") { "${it.first.title} [id=${it.first.id}] (${it.first.time}-${it.first.end}) vs ${it.second.title} [id=${it.second.id}] (${it.second.time}-${it.second.end})" })
         }
 
         val activeTasks = currentTasks.filter { !it.done }.sortedBy { it.date }.take(8)
@@ -534,6 +538,11 @@ class AgendaAgentService(
                     val endTime = CMRDefaults.normalizeHHmm(item.optString("endTime", "10:00"), addHour(time, 1))
                     val location = item.optString("location", "")
                     val type = item.optString("type", "Pribadi").ifBlank { "Pribadi" }
+                    val replacesEventId = item.optString("replacesEventId", "")
+                        .trim()
+                        .replace(Regex("[^0-9]"), "")
+                        .toLongOrNull()
+                        ?.takeIf { it > 0L }
                     eventsList.add(
                         CalendarEventItem(
                             id = System.currentTimeMillis() + i * 17L,
@@ -543,7 +552,8 @@ class AgendaAgentService(
                             end = endTime,
                             location = location,
                             type = type,
-                            source = "ai-agent"
+                            source = "ai-agent",
+                            replacesEventId = replacesEventId
                         )
                     )
                 }
@@ -905,6 +915,16 @@ class AgendaAgentService(
             "gemini-3.5-flash-lite"
         )
 
+        val PUBLIC_REST_FALLBACK_MODELS = listOf(
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
+        )
+
+        fun resolveRestModelChain(configuredChain: List<String>): List<String> {
+            return (configuredChain.map { it.trim() }.filter { it.isNotBlank() } + PUBLIC_REST_FALLBACK_MODELS)
+                .distinct()
+        }
+
         fun resolveBuildConfigGeminiApiKey(): String? {
             return runCatching {
                 val field = BuildConfig::class.java.getDeclaredField("GEMINI_API_KEY")
@@ -955,6 +975,8 @@ class AgendaAgentService(
                 "gemini-3.8-flash" -> "Gemini 3.8 Flash"
                 "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash-Lite"
                 "gemini-3.6-flash" -> "Gemini 3.6 Flash"
+                "gemini-2.5-flash" -> "Gemini 2.5 Flash"
+                "gemini-2.5-flash-lite" -> "Gemini 2.5 Flash-Lite"
                 "gemini-4-argon" -> "Gemini 4 Argon"
                 else -> modelName.split("-").joinToString(" ") { part ->
                     part.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(Locale.US) else ch.toString() }

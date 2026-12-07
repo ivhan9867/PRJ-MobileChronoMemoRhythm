@@ -14,6 +14,7 @@ import androidx.core.net.toUri
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.alarm.ReminderScheduler
 import com.example.ai.AgendaAgentService
 import com.example.auth.AuthManager
@@ -27,10 +28,13 @@ import com.example.data.RemoteClassRoom
 import com.example.data.RemoteClassSchedule
 import com.example.data.UserFirestoreRepository
 import com.example.model.*
+import com.example.util.AppCheckDiagnostics
+import com.example.util.AppCheckStatus
 import com.example.util.MusicScanner
 import com.example.util.ParsedQuickCapture
 import com.example.util.QuickCaptureType
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +55,16 @@ data class EventDraftPrefill(
     val dateKey: String,
     val startTime: String? = null,
     val endTime: String? = null
+)
+
+data class FirebaseDiagnosticsInfo(
+    val isFirebaseInitialized: Boolean,
+    val isSignedIn: Boolean,
+    val appCheckStatus: AppCheckStatus,
+    val firestoreDatabaseId: String,
+    val primaryAiModel: String,
+    val fallbackAiModel: String,
+    val isDirectApiKeyActive: Boolean
 )
 
 class CMRViewModel(application: Application) : AndroidViewModel(application) {
@@ -127,7 +141,15 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     val agentGenerating: StateFlow<Boolean> = _agentGenerating.asStateFlow()
 
     private val agentService = AgendaAgentService.fromContext(application)
+
+    private val _customGeminiApiKeyActive = MutableStateFlow(agentService.isDirectApiKeyConfigured())
+    val customGeminiApiKeyActive: StateFlow<Boolean> = _customGeminiApiKeyActive.asStateFlow()
+
     private val navHistory = ArrayDeque<ScreenDestination>()
+
+    private val pendingGuestEventIds = Collections.synchronizedSet(mutableSetOf<Long>())
+    private val pendingGuestTaskIds = Collections.synchronizedSet(mutableSetOf<Long>())
+    private val pendingGuestNoteIds = Collections.synchronizedSet(mutableSetOf<Long>())
 
     private var musicJob: Job? = null
     private var focusJob: Job? = null
@@ -2861,6 +2883,20 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     fun handleGoogleSignInSuccess(user: FirebaseUser, isSilent: Boolean = false) {
         _classError.value = null
         _isReopeningIntro.value = false
+        val prevSnapshot = _state.value
+        val wasGuest = !prevSnapshot.isLoggedIn
+        val guestEvents = if (wasGuest) prevSnapshot.events.filter(::isCloudSyncedPersonalEvent) else emptyList()
+        val guestTasks = if (wasGuest) prevSnapshot.tasks else emptyList()
+        val guestNotes = if (wasGuest) prevSnapshot.notes.filter { it.remoteClassId == null && it.courseId == null } else emptyList()
+        val hasGuestRhythm = wasGuest && (
+            prevSnapshot.sleepLogs.isNotEmpty() ||
+                prevSnapshot.studySessions.isNotEmpty() ||
+                prevSnapshot.sleepSchedule.updatedAtMillis > 0L
+            )
+        if (guestEvents.isNotEmpty()) pendingGuestEventIds.addAll(guestEvents.map { it.id })
+        if (guestTasks.isNotEmpty()) pendingGuestTaskIds.addAll(guestTasks.map { it.id })
+        if (guestNotes.isNotEmpty()) pendingGuestNoteIds.addAll(guestNotes.map { it.id })
+
         val safeName = user.displayName?.trim()?.ifBlank { "Pengguna" } ?: "Pengguna"
         _state.update {
             it.copy(
@@ -2873,7 +2909,12 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         }
         persist()
         if (!isSilent) {
-            showToast("Masuk sebagai $safeName")
+            val guestItemsCount = guestEvents.size + guestTasks.size + guestNotes.size
+            if (guestItemsCount > 0) {
+                showToast("Masuk sebagai $safeName · Menyinkronkan $guestItemsCount data lokal")
+            } else {
+                showToast("Masuk sebagai $safeName")
+            }
         }
         startClassSync(user.uid)
         startUserDataSync(user.uid)
@@ -2890,6 +2931,27 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 email = user.email,
                 photoUrl = user.photoUrl?.toString()
             )
+            guestEvents.forEach { ev ->
+                val res = userRepository.savePersonalEvent(user.uid, ev)
+                if (res.isFailure) pendingGuestEventIds.remove(ev.id)
+            }
+            guestTasks.forEach { task ->
+                val res = userRepository.savePersonalTask(user.uid, task)
+                if (res.isFailure) pendingGuestTaskIds.remove(task.id)
+            }
+            guestNotes.forEach { note ->
+                val res = userRepository.savePersonalNote(user.uid, note)
+                if (res.isFailure) pendingGuestNoteIds.remove(note.id)
+            }
+            if (hasGuestRhythm) {
+                userRepository.saveRhythmSummary(
+                    uid = user.uid,
+                    sleepSchedule = prevSnapshot.sleepSchedule,
+                    studySchedule = prevSnapshot.studySchedule,
+                    sleepLogs = prevSnapshot.sleepLogs,
+                    studySessions = prevSnapshot.studySessions
+                )
+            }
         }
     }
 
@@ -2993,7 +3055,29 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             System.currentTimeMillis() + 1000L,
             (currentState.tasks.maxOfOrNull { it.id } ?: 0L) + 1L
         )
-        val newEvents = chosenEvents.mapIndexed { idx, ev ->
+        val existingById = currentState.events.associateBy { it.id }
+        val replacedUpdates = mutableMapOf<Long, CalendarEventItem>()
+        val eventsToAddRaw = mutableListOf<CalendarEventItem>()
+
+        chosenEvents.forEach { ev ->
+            val targetId = ev.replacesEventId
+            val existingTarget = targetId?.let { existingById[it] }
+            if (existingTarget != null && existingTarget.remoteClassId == null) {
+                replacedUpdates[existingTarget.id] = existingTarget.copy(
+                    title = ev.title.ifBlank { existingTarget.title },
+                    date = ev.date.ifBlank { existingTarget.date },
+                    time = ev.time.ifBlank { existingTarget.time },
+                    end = ev.end.ifBlank { existingTarget.end },
+                    location = ev.location.ifBlank { existingTarget.location },
+                    type = ev.type.ifBlank { existingTarget.type },
+                    replacesEventId = null
+                )
+            } else {
+                eventsToAddRaw.add(ev.copy(replacesEventId = null))
+            }
+        }
+
+        val newEvents = eventsToAddRaw.mapIndexed { idx, ev ->
             ev.copy(id = baseEventId + idx)
         }
         val newTasks = chosenTasks.mapIndexed { idx, task ->
@@ -3004,30 +3088,39 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             val updatedMessages = current.agentMessages.map {
                 if (it.id == messageId) it.copy(applied = true) else it
             }
+            val updatedExistingEvents = current.events.map { existing ->
+                replacedUpdates[existing.id] ?: existing
+            }
             current.copy(
-                events = current.events + newEvents,
+                events = updatedExistingEvents + newEvents,
                 tasks = current.tasks + newTasks,
                 agentMessages = updatedMessages
             )
         }
         persist()
+        val allAffectedEvents = replacedUpdates.values.toList() + newEvents
         currentFirebaseUser()?.let { user ->
             viewModelScope.launch {
                 userRepository.markAgentMessageApplied(user.uid, messageId)
-                newEvents.forEach { userRepository.savePersonalEvent(user.uid, it) }
+                allAffectedEvents.forEach { userRepository.savePersonalEvent(user.uid, it) }
                 newTasks.forEach { userRepository.savePersonalTask(user.uid, it) }
             }
         }
         if (_state.value.notificationsEnabled) {
-            newEvents.forEach { ReminderScheduler.scheduleEventReminder(getApplication(), it) }
+            allAffectedEvents.forEach { ReminderScheduler.scheduleEventReminder(getApplication(), it) }
             newTasks.forEach { ReminderScheduler.scheduleTaskReminder(getApplication(), it) }
             syncDueReminders()
         }
-        showToast("Agenda Taurus diterapkan: +${newEvents.size} jadwal, +${newTasks.size} tugas")
+        val toastText = if (replacedUpdates.isNotEmpty()) {
+            "Agenda Taurus diterapkan: ${replacedUpdates.size} digeser, +${newEvents.size} baru, +${newTasks.size} tugas"
+        } else {
+            "Agenda Taurus diterapkan: +${newEvents.size} jadwal, +${newTasks.size} tugas"
+        }
+        showToast(toastText)
     }
 
     fun isCustomGeminiApiKeyActive(): Boolean {
-        return agentService.isDirectApiKeyConfigured()
+        return _customGeminiApiKeyActive.value
     }
 
     fun getRuntimeGeminiApiKey(): String {
@@ -3037,11 +3130,35 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     fun saveRuntimeGeminiApiKey(apiKey: String) {
         val cleaned = apiKey.trim()
         AgendaAgentService.saveRuntimeApiKey(getApplication(), cleaned)
+        _customGeminiApiKeyActive.value = agentService.isDirectApiKeyConfigured()
         if (cleaned.isNotBlank()) {
             showToast("Gemini API Key tersimpan — Taurus menggunakan Direct API")
         } else {
             showToast("Gemini API Key dihapus — Taurus memakai fallback Firebase AI Logic")
         }
+    }
+
+    fun getFirebaseDiagnostics(): FirebaseDiagnosticsInfo {
+        val app = getApplication<Application>()
+        val isInit = runCatching { FirebaseApp.getApps(app).isNotEmpty() }.getOrDefault(false)
+        val dbId = runCatching { app.getString(R.string.firestore_database_id).trim() }
+            .getOrDefault("(default)")
+            .ifBlank { "(default)" }
+        val primaryModel = runCatching { app.getString(R.string.taurus_primary_model).trim() }
+            .getOrDefault("gemini-3.8-flash")
+            .ifBlank { "gemini-3.8-flash" }
+        val fallbackModel = runCatching { app.getString(R.string.taurus_fallback_model).trim() }
+            .getOrDefault("gemini-3.5-flash-lite")
+            .ifBlank { "gemini-3.5-flash-lite" }
+        return FirebaseDiagnosticsInfo(
+            isFirebaseInitialized = isInit,
+            isSignedIn = currentFirebaseUser() != null || _state.value.isLoggedIn,
+            appCheckStatus = AppCheckDiagnostics.lastStatus,
+            firestoreDatabaseId = dbId,
+            primaryAiModel = primaryModel,
+            fallbackAiModel = fallbackModel,
+            isDirectApiKeyActive = _customGeminiApiKeyActive.value
+        )
     }
 
     fun clearAgentHistory() {
@@ -3474,13 +3591,18 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 .collect { remoteEvents ->
                     if (remoteEvents.isNotEmpty() || hasSeenRemoteEvents) {
                         if (remoteEvents.isNotEmpty()) hasSeenRemoteEvents = true
+                        val remoteIds = remoteEvents.map { it.id }.toSet()
+                        pendingGuestEventIds.removeAll(remoteIds)
                         _state.update { s ->
                             val existingById = s.events.associateBy { it.id }
                             val preservedNonPersonal = s.events.filterNot(::isCloudSyncedPersonalEvent)
                             val mergedPersonal = remoteEvents.map { remote ->
                                 remote.copy(imageUri = existingById[remote.id]?.imageUri)
                             }
-                            s.copy(events = preservedNonPersonal + mergedPersonal)
+                            val stillPendingLocal = s.events.filter {
+                                isCloudSyncedPersonalEvent(it) && it.id in pendingGuestEventIds && it.id !in remoteIds
+                            }
+                            s.copy(events = preservedNonPersonal + mergedPersonal + stillPendingLocal)
                         }
                         persist()
                         if (_state.value.notificationsEnabled) {
@@ -3497,12 +3619,17 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 .collect { remoteTasks ->
                     if (remoteTasks.isNotEmpty() || hasSeenRemoteTasks) {
                         if (remoteTasks.isNotEmpty()) hasSeenRemoteTasks = true
+                        val remoteIds = remoteTasks.map { it.id }.toSet()
+                        pendingGuestTaskIds.removeAll(remoteIds)
                         _state.update { s ->
                             val existingById = s.tasks.associateBy { it.id }
                             val mergedTasks = remoteTasks.map { remote ->
                                 remote.copy(imageUri = existingById[remote.id]?.imageUri)
                             }
-                            s.copy(tasks = mergedTasks)
+                            val stillPendingLocal = s.tasks.filter {
+                                it.id in pendingGuestTaskIds && it.id !in remoteIds
+                            }
+                            s.copy(tasks = mergedTasks + stillPendingLocal)
                         }
                         persist()
                         if (_state.value.notificationsEnabled) {
@@ -3519,6 +3646,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 .collect { remoteNotes ->
                     if (remoteNotes.isNotEmpty() || hasSeenRemoteNotes) {
                         if (remoteNotes.isNotEmpty()) hasSeenRemoteNotes = true
+                        val remoteIds = remoteNotes.map { it.id }.toSet()
+                        pendingGuestNoteIds.removeAll(remoteIds)
                         _state.update { s ->
                             val existingById = s.notes.associateBy { it.id }
                             val classNotes = s.notes.filter { it.remoteClassId != null || it.courseId != null }
@@ -3530,7 +3659,10 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                                     audios = prev?.audios.orEmpty()
                                 )
                             }
-                            s.copy(notes = mergedPersonal + classNotes)
+                            val stillPendingLocal = s.notes.filter {
+                                it.remoteClassId == null && it.courseId == null && it.id in pendingGuestNoteIds && it.id !in remoteIds
+                            }
+                            s.copy(notes = mergedPersonal + stillPendingLocal + classNotes)
                         }
                         persist()
                     }
@@ -3568,6 +3700,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         userRhythmJob?.cancel()
         userRhythmJob = null
         activeUserSyncUid = null
+        pendingGuestEventIds.clear()
+        pendingGuestTaskIds.clear()
+        pendingGuestNoteIds.clear()
 
         if (clearPersonalCloudData) {
             val prev = _state.value

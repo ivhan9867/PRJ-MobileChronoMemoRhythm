@@ -458,7 +458,8 @@ class CMRRepository(private val context: Context) {
                             location = eObj.optString("location", ""),
                             type = eObj.optString("type", "Pribadi"),
                             date = eObj.optString("date", CMRDefaults.toDateKey()),
-                            source = if (eObj.has("source") && !eObj.isNull("source")) eObj.getString("source") else "ai-agent"
+                            source = if (eObj.has("source") && !eObj.isNull("source")) eObj.getString("source") else "ai-agent",
+                            replacesEventId = eObj.optNullableLong("replacesEventId")
                         )
                     }
                 } else emptyList()
@@ -828,6 +829,7 @@ class CMRRepository(private val context: Context) {
                         eObj.put("type", ev.type)
                         eObj.put("date", ev.date)
                         if (ev.source != null) eObj.put("source", ev.source)
+                        if (ev.replacesEventId != null) eObj.put("replacesEventId", ev.replacesEventId)
                         eArr.put(eObj)
                     }
                     obj.put("suggestedEvents", eArr)

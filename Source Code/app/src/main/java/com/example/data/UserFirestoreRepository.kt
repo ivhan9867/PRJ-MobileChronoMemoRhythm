@@ -691,6 +691,7 @@ class UserFirestoreRepository(private val db: FirebaseFirestore) {
                     o.put("location", ev.location)
                     o.put("type", ev.type)
                     if (ev.source != null) o.put("source", ev.source)
+                    if (ev.replacesEventId != null) o.put("replacesEventId", ev.replacesEventId)
                     eArr.put(o)
                 }
                 root.put("events", eArr)
@@ -741,7 +742,8 @@ class UserFirestoreRepository(private val db: FirebaseFirestore) {
                                 location = o.optString("location", ""),
                                 type = o.optString("type", "Pribadi"),
                                 date = o.optString("date", CMRDefaults.toDateKey()),
-                                source = if (o.has("source") && !o.isNull("source")) o.getString("source") else "ai-agent"
+                                source = if (o.has("source") && !o.isNull("source")) o.getString("source") else "ai-agent",
+                                replacesEventId = if (o.has("replacesEventId") && !o.isNull("replacesEventId")) o.optLong("replacesEventId").takeIf { it > 0L } else null
                             )
                         )
                     }

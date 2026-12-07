@@ -389,10 +389,10 @@ fun HomeScreen(
                         TextButton(
                             onClick = {
                                 val summary = rhythm.todayConflicts.joinToString("; ") {
-                                    "${it.first.title} (${it.first.time}-${it.first.end}) bentrok dengan ${it.second.title} (${it.second.time}-${it.second.end})"
+                                    "${it.first.title} [id=${it.first.id}] (${it.first.time}-${it.first.end}) bentrok dengan ${it.second.title} [id=${it.second.id}] (${it.second.time}-${it.second.end})"
                                 }
                                 viewModel.openAgentWithPrompt(
-                                    "Tolong rapikan bentrok jadwal saya hari ini tanpa tumpang tindih: $summary"
+                                    "Tolong rapikan bentrok jadwal saya hari ini dengan menggeser salah satu acara ke slot kosong: $summary"
                                 )
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)

@@ -1410,4 +1410,77 @@ class ExampleRobolectricTest {
     org.junit.Assert.assertNull(vm.activeSheet.value)
     org.junit.Assert.assertNull(vm.eventDraftPrefill.value)
   }
+
+  @Test
+  fun `verify Taurus REST fallback chain, in-place reschedule, and reactive API key diagnostics`() {
+    // 1. Direct REST model chain preserves configured models first and appends public fallbacks
+    val chain = com.example.ai.AgendaAgentService.resolveRestModelChain(
+      listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+    )
+    assertEquals(
+      listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"),
+      chain
+    )
+    assertEquals("Gemini 2.5 Flash", com.example.ai.AgendaAgentService.formatModelDisplayName("gemini-2.5-flash"))
+
+    // 2. parseAgendaResponse extracts replacesEventId cleanly
+    val service = com.example.ai.AgendaAgentService()
+    val rawRescheduleJson = """
+      {
+        "message": "Jadwal Rapat Proyek digeser ke 13:00 agar tidak bentrok.",
+        "events": [{
+          "title": "Rapat Proyek",
+          "date": "2026-12-08",
+          "time": "13:00",
+          "endTime": "14:00",
+          "location": "Lab",
+          "type": "Pribadi",
+          "replacesEventId": "501"
+        }],
+        "tasks": []
+      }
+    """.trimIndent()
+    val parsed = service.parseAgendaResponse(rawRescheduleJson, "2026-12-08", "Gemini 3.8 Flash")
+    assertEquals(1, parsed.suggestedEvents.size)
+    assertEquals(501L, parsed.suggestedEvents.first().replacesEventId)
+
+    // 3. applyAgentAgenda updates the replaced event in-place without duplicating it
+    val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val existingEvent = com.example.model.CalendarEventItem(
+      id = 501L,
+      title = "Rapat Proyek",
+      time = "09:00",
+      end = "10:00",
+      location = "Lab",
+      type = "Pribadi",
+      date = "2026-12-08"
+    )
+    val rescheduleMsg = com.example.model.AgentMessageItem(
+      id = "msg_reschedule_501",
+      role = "model",
+      text = parsed.replyMessage,
+      suggestedEvents = parsed.suggestedEvents
+    )
+    com.example.data.CMRRepository(application).saveState(
+      com.example.data.CMRDefaults.createInitialState().copy(
+        events = listOf(existingEvent),
+        agentMessages = listOf(rescheduleMsg)
+      )
+    )
+    val vm = com.example.viewmodel.CMRViewModel(application)
+    vm.applyAgentAgenda("msg_reschedule_501")
+    assertEquals(1, vm.state.value.events.size)
+    assertEquals(501L, vm.state.value.events.first().id)
+    assertEquals("13:00", vm.state.value.events.first().time)
+    assertEquals("14:00", vm.state.value.events.first().end)
+    org.junit.Assert.assertNull(vm.state.value.events.first().replacesEventId)
+
+    // 4. Reactive API key StateFlow & Firebase diagnostics
+    vm.saveRuntimeGeminiApiKey("AIzaReactiveKey999")
+    assertEquals(true, vm.customGeminiApiKeyActive.value)
+    assertEquals(true, vm.getFirebaseDiagnostics().isDirectApiKeyActive)
+    vm.saveRuntimeGeminiApiKey("")
+    assertEquals(false, vm.customGeminiApiKeyActive.value)
+    assertEquals(false, vm.getFirebaseDiagnostics().isDirectApiKeyActive)
+  }
 }

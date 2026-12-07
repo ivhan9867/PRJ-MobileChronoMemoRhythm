@@ -94,7 +94,8 @@ data class CalendarEventItem(
     val repeatUnit: String = "NONE", // NONE, DAY, WEEK, MONTH, YEAR
     val recurrenceGroupId: String? = null,
     val remoteClassId: String? = null,
-    val remoteScheduleId: String? = null
+    val remoteScheduleId: String? = null,
+    val replacesEventId: Long? = null
 )
 
 data class CourseItem(

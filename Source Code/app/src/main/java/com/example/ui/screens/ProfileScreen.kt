@@ -27,18 +27,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
+import com.example.ai.AgendaAgentService
 import com.example.auth.AuthManager
 import com.example.model.CMRState
 import com.example.ui.components.CMRAppLogo
+import com.example.ui.theme.CMRAmber
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.CMRSuccess
 import com.example.ui.theme.PrimaryGradient
+import com.example.util.AppCheckStatus
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.delay
 
@@ -212,9 +216,29 @@ fun ProfileScreen(
             }
         }
 
-        // Taurus AI Dual-Mode Configuration Card
+        // Taurus AI Dual-Mode & Firebase Diagnostics Card
         item {
-            val isApiKeyActive = viewModel.isCustomGeminiApiKeyActive()
+            val isApiKeyActive by viewModel.customGeminiApiKeyActive.collectAsState()
+            val diagnostics = remember(state.isLoggedIn, isApiKeyActive) {
+                viewModel.getFirebaseDiagnostics()
+            }
+            val appCheckLabel = when (diagnostics.appCheckStatus) {
+                AppCheckStatus.DEBUG_WITH_TOKEN -> "Debug Token Aktif"
+                AppCheckStatus.DEBUG_GENERATED_TOKEN -> "Debug Auto-Token"
+                AppCheckStatus.RECAPTCHA -> "reCAPTCHA Aktif"
+                AppCheckStatus.FAILED -> "Gagal Inisialisasi"
+                AppCheckStatus.NOT_CONFIGURED -> "Belum Aktif"
+            }
+            val appCheckHealthy = diagnostics.appCheckStatus in listOf(
+                AppCheckStatus.DEBUG_WITH_TOKEN,
+                AppCheckStatus.DEBUG_GENERATED_TOKEN,
+                AppCheckStatus.RECAPTCHA
+            )
+            val firestoreLabel = if (diagnostics.firestoreDatabaseId.equals("(default)", ignoreCase = true)) {
+                "(default)"
+            } else {
+                "Named DB (${diagnostics.firestoreDatabaseId.take(18)}…)"
+            }
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -247,6 +271,59 @@ fun ProfileScreen(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    // Compact live Firebase & AI diagnostics strip
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "STATUS KONEKSI FIREBASE & AI",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            DiagnosticStatusRow(
+                                label = "Firebase & Cloud Sync",
+                                value = when {
+                                    diagnostics.isFirebaseInitialized && diagnostics.isSignedIn -> "Terhubung · Aktif"
+                                    diagnostics.isFirebaseInitialized -> "Siap · Mode Lokal"
+                                    else -> "Belum Terinisialisasi"
+                                },
+                                statusColor = when {
+                                    diagnostics.isFirebaseInitialized && diagnostics.isSignedIn -> CMRSuccess
+                                    diagnostics.isFirebaseInitialized -> CMRAmber
+                                    else -> CMRDanger
+                                }
+                            )
+                            DiagnosticStatusRow(
+                                label = "Engine Taurus AI",
+                                value = if (isApiKeyActive) {
+                                    "Direct API Key · Auto-Fallback"
+                                } else {
+                                    "Firebase AI · ${AgendaAgentService.formatModelDisplayName(diagnostics.primaryAiModel)}"
+                                },
+                                statusColor = if (isApiKeyActive) CMRSuccess else MaterialTheme.colorScheme.primary
+                            )
+                            DiagnosticStatusRow(
+                                label = "App Check",
+                                value = appCheckLabel,
+                                statusColor = if (appCheckHealthy) CMRSuccess else CMRAmber
+                            )
+                            DiagnosticStatusRow(
+                                label = "Firestore DB",
+                                value = firestoreLabel,
+                                statusColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -434,5 +511,32 @@ fun ProfileScreen(
         item {
             Spacer(modifier = Modifier.height(80.dp))
         }
+    }
+}
+
+@Composable
+private fun DiagnosticStatusRow(
+    label: String,
+    value: String,
+    statusColor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = statusColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
