@@ -111,7 +111,8 @@ data class RemoteClassRoom(
     val memberNames: Map<String, String>,
     val assignmentIds: List<String>,
     val scheduleIds: List<String>,
-    val noteIds: List<String>
+    val noteIds: List<String>,
+    val pinnedNotice: String = ""
 ) {
     fun toCourseItem(): CourseItem = CourseItem(
         id = localId,
@@ -122,7 +123,8 @@ data class RemoteClassRoom(
         remoteId = classId,
         creatorUid = creatorUid,
         memberUids = memberUids,
-        memberNames = memberNames
+        memberNames = memberNames,
+        pinnedNotice = pinnedNotice
     )
 }
 
@@ -990,6 +992,27 @@ class ClassFirestoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun updatePinnedNotice(classId: String, notice: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val path = "$CLASSES_COLLECTION/$classId"
+        try {
+            db.collection(CLASSES_COLLECTION)
+                .document(classId)
+                .update(
+                    mapOf(
+                        "pinnedNotice" to notice.trim(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteClassNote(classId: String, itemId: String): Result<Unit> = withContext(Dispatchers.IO) {
         val path = "$CLASSES_COLLECTION/$classId/$NOTES_SUBCOLLECTION/$itemId"
         try {
@@ -1073,7 +1096,8 @@ class ClassFirestoreRepository(private val db: FirebaseFirestore) {
             memberNames = memberNames,
             assignmentIds = (get("assignmentIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
             scheduleIds = (get("scheduleIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
-            noteIds = (get("noteIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            noteIds = (get("noteIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+            pinnedNotice = getString("pinnedNotice") ?: ""
         )
     }
 

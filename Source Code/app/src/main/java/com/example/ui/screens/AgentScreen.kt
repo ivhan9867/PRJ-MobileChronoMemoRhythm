@@ -150,11 +150,18 @@ fun AgentScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    CMRAppLogo(
-                        size = 38.dp,
-                        shape = CircleShape,
-                        elevation = 3.dp
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(CMRPrimary.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CapybaraMascot(
+                            mood = CapybaraMood.HERO_WAVE,
+                            size = 38.dp
+                        )
+                    }
 
                     Spacer(modifier = Modifier.width(10.dp))
 
@@ -164,7 +171,7 @@ fun AgentScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Taurus",
+                                text = "Capi",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp
                             )
@@ -183,9 +190,9 @@ fun AgentScreen(
                         }
                         Text(
                             text = if (isApiKeyActive) {
-                                "Dual-Mode · Gemini API Key Aktif"
+                                "Capi AI · Gemini API Key Aktif"
                             } else {
-                                "Ditenagai Gemini AI · Siap membantu"
+                                "Teman Ritme & Jadwal · Ditenagai Gemini"
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -331,15 +338,15 @@ fun AgentScreen(
                         ) {
                             CapybaraMascot(
                                 mood = CapybaraMood.HERO_WAVE,
-                                size = 104.dp
+                                size = 112.dp
                             )
                             Text(
-                                text = "Halo, ${state.userName}!",
+                                text = "Halo, ${state.userName}! Aku Capi",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Saya Taurus, Asisten AI Agenda pintar di ChronoMemo. Jelaskan rencana kegiatan, ujian, jadwal kuliah, atau tugas Anda. Taurus akan membuatkan jadwal rapi yang bisa langsung diterapkan ke kalender!",
+                                text = "Asisten AI sekaligus teman ritme harianmu di ChronoMemo. Ceritakan jadwal kuliah, ujian, atau tugasmu — Capi bantu susun jadwal rapi tanpa bentrok jam tidur & sholat!",
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -383,7 +390,7 @@ fun AgentScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Taurus sedang merancang agenda terbaik...",
+                            text = "Capi sedang merancang agenda terbaikmu...",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium
@@ -475,7 +482,7 @@ private fun AgentMessageCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Taurus",
+                            text = "Capi AI",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary

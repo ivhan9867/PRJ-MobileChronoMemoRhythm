@@ -21,7 +21,7 @@ enum class SubRoute(val title: String) {
     Musik("Musik"),
     JamTidur("Jam Tidur"),
     JamBelajar("Jam Belajar"),
-    AsistenAI("Taurus AI"),
+    AsistenAI("Capi AI"),
     Profil("Profil & Pengaturan")
 }
 
@@ -112,7 +112,8 @@ data class CourseItem(
     val remoteId: String? = null,
     val creatorUid: String? = null,
     val memberUids: List<String> = emptyList(),
-    val memberNames: Map<String, String> = emptyMap()
+    val memberNames: Map<String, String> = emptyMap(),
+    val pinnedNotice: String = ""
 )
 
 @Immutable
@@ -293,5 +294,10 @@ data class CMRState(
     val seenTutorials: List<String> = emptyList(),
     val dismissedReminderKeys: List<String> = emptyList(),
     val dailyMood: String = "Stabil", // Segar, Stabil, Lelah
-    val dailyMoodDate: String = ""
+    val dailyMoodDate: String = "",
+    val waterGlassesToday: Int = 0,
+    val waterGoalGlasses: Int = 8,
+    val waterDate: String = "",
+    val prayerReminderEnabled: Boolean = true,
+    val prayerCity: String = "Jakarta"
 )

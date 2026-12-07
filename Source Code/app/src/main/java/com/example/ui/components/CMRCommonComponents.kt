@@ -69,24 +69,28 @@ fun CMRAppLogo(
 fun CMRBrand(modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        CMRAppLogo(size = 36.dp, shape = RoundedCornerShape(10.dp))
+        CMRAppLogo(size = 32.dp, shape = RoundedCornerShape(10.dp), elevation = 2.dp)
         Text(
             text = buildAnnotatedString {
-                append("chrono")
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) {
-                    append("memo")
+                withStyle(SpanStyle(fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp)) {
+                    append("Chrono")
+                }
+                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp)) {
+                    append("Memo")
                 }
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)) {
                     append(".")
                 }
             },
-            fontSize = 18.sp,
-            color = MaterialTheme.colorScheme.onBackground
+            fontSize = 17.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1
         )
     }
 }
@@ -108,13 +112,12 @@ fun CMRTopBar(
             .joinToString("")
             .ifEmpty { "CM" }
     }
-    val activePillBg = cmrActivePillContainerColor()
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(62.dp)
+            .height(58.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -123,37 +126,9 @@ fun CMRTopBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // High-contrast Obsidian/Indigo Taurus AI pill
-            Surface(
-                onClick = onAgentClick,
-                shape = CircleShape,
-                color = activePillBg,
-                shadowElevation = 3.dp,
-                modifier = Modifier.testTag("top_agent_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "Taurus AI",
-                        tint = CMRLimeMint,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "Taurus",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                }
-            }
-
-            // Crisp circular white notification button (Ref 1 + Ref 2 style)
+            // Crisp circular white notification button (Ref 1 + Ref 2 style — uncluttered header)
             Box {
                 Surface(
                     onClick = onNotificationClick,
@@ -245,70 +220,44 @@ fun CMRSubTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(64.dp)
+            .height(60.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            Surface(
-                onClick = onBack,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                shadowElevation = 2.dp,
-                modifier = Modifier
-                    .size(40.dp)
-                    .testTag("sub_topbar_back")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Kembali",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-            }
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1
-                )
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-
         Surface(
-            onClick = onAgentClick,
+            onClick = onBack,
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
             shadowElevation = 2.dp,
             modifier = Modifier
                 .size(40.dp)
-                .testTag("sub_topbar_agent")
+                .testTag("sub_topbar_back")
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = "Buka Taurus AI",
-                    tint = MaterialTheme.colorScheme.primary,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }
@@ -714,9 +663,9 @@ val AllSessionTutorials = listOf(
         icon = Icons.Default.Dashboard,
         accentColor = CMRPrimary,
         tips = listOf(
-            "Ringkasan Ritme Hari Ini" to "Pantau jumlah tugas yang telah diselesaikan, total menit fokus belajar, dan jadwal tidur teraturmu.",
-            "Taurus · Asisten AI Agenda" to "Tekan banner Taurus AI di bagian atas untuk merencanakan harimu dalam sekejap bersama kecerdasan Gemini.",
-            "Tombol Tambah Cepat (+)" to "Gunakan tombol mengambang (+) di kanan bawah untuk membuat agenda, tugas, atau catatan baru."
+            "Ringkasan Ritme Hari Ini" to "Pantau skor ritme, progres air minum harian, countdown sholat, tugas, dan menit fokusmu bersama Capi.",
+            "Capi AI · Asisten Ritme" to "Akses Capi AI lewat tombol (+) atau menu Lainnya untuk menyusun jadwal anti-bentrok secara otomatis.",
+            "Tombol Tambah Cepat (+)" to "Gunakan tombol mengambang (+) di kanan bawah untuk tangkap cepat, buat agenda/tugas, atau bertanya ke Capi AI."
         )
     ),
     SessionTutorialInfo(
@@ -733,26 +682,26 @@ val AllSessionTutorials = listOf(
     ),
     SessionTutorialInfo(
         sessionKey = "classes",
-        title = "Kelas & Kolaborasi",
-        subtitle = "Ruang belajar bersama untuk berbagi jadwal dan materi",
+        title = "Circle Kelas & Belajar Bareng",
+        subtitle = "1 orang catat jadwal atau deadline, semua anggota tersinkron",
         icon = Icons.Default.School,
         accentColor = Color(0xFF6366F1),
         tips = listOf(
-            "Gabung atau Buat Kelas" to "Gunakan kode kelas temanmu untuk bergabung, atau buat kelas baru untuk kelompok belajarmu.",
-            "Saling Berbagi Jadwal & Tugas" to "Semua anggota kelas bebas mengunggah jadwal pelajaran dan membagikan tugas bersama.",
-            "Tandai Tugas Selesai" to "Cukup satu sentuhan pada tombol centang untuk menandai tugas kelas sudah kamu selesaikan."
+            "Buat atau Gabung Circle Kelas" to "Gunakan kode kelas temanmu untuk bergabung, atau buat ruang kelas/kelompok belajar baru.",
+            "Papan Info Cepat" to "Sematkan pengumuman penting (pindah ruang, jadwal ujian, atau catatan dosen) agar tidak tenggelam di grup chat.",
+            "Progres Tugas Kolektif" to "Pantau berapa teman yang sudah selesai dan tandai tugas selesai cukup dengan satu sentuhan."
         )
     ),
     SessionTutorialInfo(
         sessionKey = "agent",
-        title = "Taurus · Asisten AI Agenda",
-        subtitle = "Atur jadwal dan to-do list lewat obrolan cerdas Gemini",
+        title = "Capi AI · Asisten Ritme",
+        subtitle = "Atur jadwal dan to-do list lewat obrolan cerdas bersama Capi",
         icon = Icons.Default.AutoAwesome,
         accentColor = Color(0xFF8B5CF6),
         tips = listOf(
-            "Tuliskan Jadwalmu" to "Ketik bahasa santai ke Taurus (contoh: 'Besok jam 9 kuliah matematika dan sore ada tugas biologi').",
-            "Ekstraksi Jadwal Otomatis" to "Taurus akan merapikan waktu, kategori, serta membagi kegiatan menjadi agenda kalender dan tugas.",
-            "1-Klik Terapkan Jadwal" to "Tekan 'Terapkan ke Jadwal Saya' untuk memasukkan seluruh agenda langsung ke Kalender & Tugasmu."
+            "Tuliskan Jadwalmu" to "Ketik bahasa santai ke Capi (contoh: 'Besok jam 9 kuliah IMK dan sore ada tugas kelompok').",
+            "Anti Bentrok Tidur & Sholat" to "Capi otomatis merapikan jadwal dengan mempertimbangkan jadwal kuliah, waktu sholat, dan jam tidurmu.",
+            "1-Klik Terapkan Jadwal" to "Tekan 'Terapkan ke Jadwal Saya' untuk memasukkan seluruh rencana langsung ke Kalender & Tugasmu."
         )
     ),
     SessionTutorialInfo(

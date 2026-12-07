@@ -279,6 +279,80 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
             }
         }
 
+        // Featured Capi AI Choice inside Menu Pilihan (+)
+        Surface(
+            onClick = {
+                viewModel.closeSheet()
+                viewModel.navigateToSub(SubRoute.AsistenAI)
+            },
+            shape = RoundedCornerShape(22.dp),
+            color = Color.Transparent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("quick_action_capi_ai")
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ObsidianHeroGradient)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CapybaraMascot(
+                            mood = CapybaraMood.HERO_WAVE,
+                            size = 42.dp
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Tanya Capi AI",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = Color.White
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = CMRLimeMint.copy(alpha = 0.2f)
+                            ) {
+                                Text(
+                                    text = "AI",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CMRLimeMint,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Susun jadwal kuliah & tugas otomatis anti bentrok",
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.74f)
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = CMRLimeMint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
         Text(
             text = "ATAU BUKA FORMULIR LENGKAP",
             style = MaterialTheme.typography.labelSmall,

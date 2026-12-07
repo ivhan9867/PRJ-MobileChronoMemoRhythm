@@ -64,7 +64,7 @@ class AgendaAgentService(
     // Clean, robust JSON schema without problematic nullable declarations in objects
     private val agendaSchema = Schema.obj(
         properties = mapOf(
-            "message" to Schema.string(description = "Pesan penjelasan atau saran ramah dalam bahasa Indonesia dari Taurus"),
+            "message" to Schema.string(description = "Pesan penjelasan atau saran ramah dalam bahasa Indonesia dari Capi AI"),
             "events" to Schema.array(
                 items = Schema.obj(
                     properties = mapOf(
@@ -78,7 +78,7 @@ class AgendaAgentService(
                     ),
                     optionalProperties = listOf("location", "type", "replacesEventId")
                 ),
-                description = "Daftar jadwal agenda baru yang dirancang oleh Taurus"
+                description = "Daftar jadwal agenda baru yang dirancang oleh Capi AI"
             ),
             "tasks" to Schema.array(
                 items = Schema.obj(
@@ -97,21 +97,21 @@ class AgendaAgentService(
         optionalProperties = listOf("events", "tasks")
     )
 
-    private val taurusSystemInstructionText = """
-        Anda adalah Taurus, Asisten AI Agenda dan Perencana Cerdas resmi di aplikasi ChronoMemo.
-        Peran Anda adalah membantu pengguna menyusun, mengatur ulang, dan merapikan jadwal harian/mingguan serta daftar tugas secara realistis.
+    private val capiSystemInstructionText = """
+        Anda adalah Capi, maskot capybara sekaligus Asisten AI Agenda & Ritme Mahasiswa resmi di aplikasi ChronoMemo.
+        Peran Anda adalah membantu mahasiswa menyusun, mengatur ulang, dan merapikan jadwal harian/mingguan serta daftar tugas secara realistis dan seimbang.
 
         Aturan wajib:
-        1. Selalu jawab dengan ramah, ringkas, dan jelas dalam Bahasa Indonesia sebagai Taurus.
-        2. Gunakan konteks jadwal 7 hari ke depan, tugas aktif, tugas kelas, dan jadwal tidur pengguna agar rekomendasi TIDAK bentrok dan tidak menabrak jam tidur (kecuali diminta).
+        1. Selalu jawab dengan ramah, hangat, ringkas, dan jelas dalam Bahasa Indonesia sebagai Capi.
+        2. Gunakan konteks jadwal 7 hari ke depan, tugas aktif, tugas kelas, jadwal tidur, dan jadwal sholat (jika tersedia) agar rekomendasi TIDAK bentrok, tidak menabrak jam tidur, dan menyisakan jeda 15-20 menit di sekitar waktu sholat (kecuali diminta).
         3. Hormati riwayat percakapan sebelumnya jika pengguna meminta revisi (misal memindahkan jam, mengubah tanggal, atau menambah tugas dari rencana sebelumnya).
         4. Format tanggal wajib YYYY-MM-DD dan format jam wajib 24-jam HH:mm (contoh: '08:00', '14:30', '20:00'). Pastikan endTime > time kecuali tipe 'Tidur'.
         5. Jika pengguna hanya menyapa atau bertanya umum tanpa meminta penjadwalan, jawab ramah di 'message' dan kosongkan 'events' & 'tasks'.
         6. Jika pengguna meminta merapikan bentrok atau menggeser jadwal lama yang sudah ada, sertakan ID angka acara lama dari konteks ([id=...]) ke field 'replacesEventId' agar aplikasi memindahkan jadwal tersebut tanpa menduplikasinya.
     """.trimIndent()
 
-    private val taurusSystemInstruction: Content = content {
-        text(taurusSystemInstructionText)
+    private val capiSystemInstruction: Content = content {
+        text(capiSystemInstructionText)
     }
 
     private val modelCache = mutableMapOf<String, GenerativeModel>()
@@ -128,7 +128,7 @@ class AgendaAgentService(
             Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
                 modelName = modelName,
                 generationConfig = config,
-                systemInstruction = taurusSystemInstruction
+                systemInstruction = capiSystemInstruction
             )
         }
     }
@@ -141,7 +141,8 @@ class AgendaAgentService(
         classAssignments: List<ClassAssignmentItem> = emptyList(),
         sleepSchedule: SleepScheduleConfig? = null,
         timezone: String = "WIB",
-        dailyMood: String = "Stabil"
+        dailyMood: String = "Stabil",
+        prayerTimesContext: String = ""
     ): AgentAgendaResult {
         val now = Date()
         val todayStr = CMRDefaults.toDateKey(now)
@@ -154,7 +155,8 @@ class AgendaAgentService(
             classAssignments = classAssignments,
             sleepSchedule = sleepSchedule,
             timezone = timezone,
-            dailyMood = dailyMood
+            dailyMood = dailyMood,
+            prayerTimesContext = prayerTimesContext
         )
 
         val currentTurnText = """
@@ -309,7 +311,7 @@ class AgendaAgentService(
                         "message",
                         JSONObject().apply {
                             put("type", "STRING")
-                            put("description", "Pesan penjelasan atau saran ramah dalam bahasa Indonesia dari Taurus")
+                            put("description", "Pesan penjelasan atau saran ramah dalam bahasa Indonesia dari Capi AI")
                         }
                     )
                     put(
@@ -368,7 +370,7 @@ class AgendaAgentService(
         return JSONObject().apply {
             put(
                 "system_instruction",
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", taurusSystemInstructionText)))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", capiSystemInstructionText)))
             )
             put("contents", contentsArray)
             put(
@@ -404,7 +406,8 @@ class AgendaAgentService(
         classAssignments: List<ClassAssignmentItem> = emptyList(),
         sleepSchedule: SleepScheduleConfig? = null,
         timezone: String = "WIB",
-        dailyMood: String = "Stabil"
+        dailyMood: String = "Stabil",
+        prayerTimesContext: String = ""
     ): String = buildString {
         val nextWeekStr = CMRDefaults.toDateKey(CMRDefaults.addDays(now, 7))
         val upcomingEvents = currentEvents
@@ -441,6 +444,9 @@ class AgendaAgentService(
 
         if (sleepSchedule != null) {
             append("\nJadwal tidur pengguna: ${sleepSchedule.bedtime}–${sleepSchedule.wakeTime} (${sleepSchedule.days.joinToString(", ")})")
+        }
+        if (prayerTimesContext.isNotBlank()) {
+            append("\n$prayerTimesContext (sisakan jeda 15-20 menit agar tidak bentrok waktu sholat)")
         }
         append("\nKondisi energi pengguna hari ini: $dailyMood")
     }
@@ -525,7 +531,7 @@ class AgendaAgentService(
             }
 
             val root = JSONObject(cleaned)
-            val message = root.optString("message", "Taurus telah merancang agenda untuk Anda.")
+            val message = root.optString("message", "Capi telah merancang agenda untuk Anda.")
 
             val eventsList = mutableListOf<CalendarEventItem>()
             val eventsArray = root.optJSONArray("events")
@@ -596,7 +602,7 @@ class AgendaAgentService(
         } catch (e: Exception) {
             Log.e(TAG, "Gagal mem-parsing JSON respon AI", e)
             AgentAgendaResult(
-                replyMessage = "Taurus membalas namun formatnya belum dapat diterjemahkan secara otomatis.",
+                replyMessage = "Capi membalas namun formatnya belum dapat diterjemahkan secara otomatis.",
                 isOfflineFallback = false,
                 modelUsed = modelDisplayName
             )
@@ -617,10 +623,10 @@ class AgendaAgentService(
         val lower = userPrompt.trim().lowercase()
 
         // 1. General greetings / queries
-        if (lower in listOf("halo", "hai", "hello", "hi", "halo taurus", "hai taurus", "siapa kamu", "kamu siapa", "bisa apa")) {
+        if (lower in listOf("halo", "hai", "hello", "hi", "halo capi", "hai capi", "capi", "halo taurus", "hai taurus", "siapa kamu", "kamu siapa", "bisa apa")) {
             return AgentAgendaResult(
-                replyMessage = "Halo! Saya Taurus, Asisten AI Agenda pintar di ChronoMemo. " +
-                    "Saya bisa membantu Anda merancang jadwal belajar, mengatur jam kegiatan harian, " +
+                replyMessage = "Halo! Saya Capi, Asisten AI Agenda & Ritme Mahasiswa di ChronoMemo. " +
+                    "Saya bisa membantu Anda merancang jadwal belajar, menghindari bentrok waktu sholat & tidur, " +
                     "dan menyiapkan to-do list agar ritme harimu seimbang. " +
                     "Coba ketik: 'Atur jadwal padat besok: kuliah jam 08:00-11:00 dan rapat jam 14:00' atau pilih saran di bawah!",
                 suggestedEvents = emptyList(),
@@ -846,7 +852,7 @@ class AgendaAgentService(
         }
 
         val dateLabel = if (targetDate == todayStr) "hari ini" else "tanggal $targetDate"
-        val message = "Taurus telah merancang agenda terstruktur untuk $dateLabel. " +
+        val message = "Capi telah merancang agenda terstruktur untuk $dateLabel. " +
             "Terdapat ${generatedEvents.size} jadwal acara dan ${generatedTasks.size} daftar tugas. " +
             "Centang item yang diinginkan di bawah lalu klik 'Terapkan' untuk menyimpannya!"
 

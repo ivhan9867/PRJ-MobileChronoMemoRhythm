@@ -3,8 +3,10 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,9 @@ import com.example.data.CMRDefaults
 import com.example.model.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import com.example.util.DailyPrayerSchedule
+import com.example.util.NextPrayerInfo
+import com.example.util.PrayerTimesCalculator
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.delay
@@ -177,7 +182,36 @@ fun HomeScreen(
         CMRDefaults.formatSleepDuration(state.sleepSchedule.bedtime, state.sleepSchedule.wakeTime)
     }
     val latestSleepQuality = state.sleepLogs.lastOrNull()?.quality
+    val waterToday = if (state.waterDate == today) state.waterGlassesToday else 0
+    val waterGoal = state.waterGoalGlasses.coerceIn(4, 16)
+
+    val prayerSchedule = remember(state.prayerCity, state.timezone, today) {
+        PrayerTimesCalculator.calculate(
+            cityName = state.prayerCity,
+            date = nowCal.time,
+            fallbackTimezone = state.timezone
+        )
+    }
+    val nextPrayer = remember(prayerSchedule, nowMillis) {
+        PrayerTimesCalculator.getNextPrayer(prayerSchedule, nowCal.time)
+    }
+    var showPrayerScheduleDialog by remember { mutableStateOf(false) }
     var previewImageUri by remember { mutableStateOf<String?>(null) }
+
+    if (showPrayerScheduleDialog) {
+        PrayerScheduleDialog(
+            schedule = prayerSchedule,
+            nextPrayer = nextPrayer,
+            onSelectCity = { city -> viewModel.setPrayerCity(city) },
+            onAskCapiPlan = {
+                showPrayerScheduleDialog = false
+                viewModel.openAgentWithPrompt(
+                    "Susun jadwal belajar hari ini yang rapi tanpa bentrok dengan waktu sholat (${prayerSchedule.toPromptSummary()})."
+                )
+            },
+            onDismiss = { showPrayerScheduleDialog = false }
+        )
+    }
 
     previewImageUri?.let { uri ->
         FullScreenPhotoPreviewDialog(
@@ -188,16 +222,60 @@ fun HomeScreen(
         )
     }
 
+    // Living Capi Companion dynamic mood & reactive student coaching message
+    val (capiMood, capiTitle, capiMessage) = remember(
+        waterToday,
+        waterGoal,
+        hour,
+        effectiveMood,
+        rhythm.overallScore,
+        rhythm.todayFocusMinutes,
+        rhythm.todayConflicts.size
+    ) {
+        when {
+            rhythm.todayConflicts.isNotEmpty() -> Triple(
+                CapybaraMood.ORGANIZER,
+                "Ada bentrok jadwal nih!",
+                "Ketuk di sini biar Capi AI bantu geser jadwalmu dengan rapi."
+            )
+            waterToday < (waterGoal / 2).coerceAtLeast(2) && hour >= 12 -> Triple(
+                CapybaraMood.CHILL_FLOAT,
+                "Capi ingetin minum air!",
+                "Baru $waterToday/$waterGoal gelas hari ini. Yuk minum segelas biar tetap fokus."
+            )
+            effectiveMood == "Lelah" -> Triple(
+                CapybaraMood.CHILL_FLOAT,
+                "Pelan-pelan aja hari ini",
+                "Energi lagi rendah. Coba fokus ringan 15 menit lalu istirahat bareng Capi."
+            )
+            rhythm.overallScore >= 75 -> Triple(
+                CapybaraMood.HERO_WAVE,
+                "Ritme harimu on fire!",
+                "Skor ${rhythm.overallScore}% terjaga bagus. Pertahankan momentum fokusmu!"
+            )
+            rhythm.todayFocusMinutes > 0 -> Triple(
+                CapybaraMood.FOCUS_MUSIC,
+                "Keren, terus lanjut!",
+                "Sudah ${rhythm.todayFocusMinutes} menit fokus tercatat hari ini."
+            )
+            else -> Triple(
+                CapybaraMood.HERO_WAVE,
+                "Siap mulai bareng Capi?",
+                "Ketuk untuk susun jadwal kuliah, tugas, & waktu ibadah otomatis."
+            )
+        }
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("home_screen_scroll"),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Editorial Greeting Header
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = CMRDefaults.formatIndonesianDate(today).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
@@ -207,10 +285,72 @@ fun HomeScreen(
                 )
                 Text(
                     text = "Selamat $greeting, ${state.userName}",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+            }
+        }
+
+        // 1b. Living Capi Companion Strip (interactive reactive buddy)
+        item {
+            CMRBentoCard(
+                onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_living_capi_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(PastelLavenderBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CapybaraMascot(
+                            mood = capiMood,
+                            size = 50.dp
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = capiTitle,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = capiMessage,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 16.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = cmrActivePillContainerColor(),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = "Tanya Capi AI",
+                                tint = CMRLimeMint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -349,7 +489,7 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Tanya Taurus", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text("Tanya Capi", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -368,6 +508,286 @@ fun HomeScreen(
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Mulai Fokus", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2a. Wellness & Ibadah 2-Column Bento Strip (Hydration 1-Tap + Daily Prayer Times / Sleep)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Left: 1-Tap Hydration Tracker
+                val waterRatio = (waterToday.toFloat() / waterGoal.toFloat()).coerceIn(0f, 1f)
+                CMRBentoCard(
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_water_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(CMRSky.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.WaterDrop,
+                                        contentDescription = null,
+                                        tint = CMRSky,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Air Minum",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "$waterToday",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "/ $waterGoal gelas",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { waterRatio },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = if (waterToday >= waterGoal) CMRMint else CMRSky,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (waterToday > 0) {
+                                Surface(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.removeWaterGlass()
+                                    },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Remove,
+                                            contentDescription = "Kurangi gelas air",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.addWaterGlass()
+                                },
+                                shape = CircleShape,
+                                color = cmrActivePillContainerColor(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(32.dp)
+                                    .testTag("home_add_water_button")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = CMRLimeMint,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        text = "250ml",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right: Daily Prayer Countdown (optional, falls back gracefully to Sleep card when OFF)
+                if (state.prayerReminderEnabled) {
+                    CMRBentoCard(
+                        onClick = { showPrayerScheduleDialog = true },
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_prayer_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(CMRMint.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Mosque,
+                                        contentDescription = null,
+                                        tint = CMRMint,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Text(
+                                    text = prayerSchedule.cityName,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = nextPrayer.name,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = nextPrayer.timeHHmm,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = CMRMint.copy(alpha = 0.14f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = nextPrayer.countdownLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CMRMint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    CMRBentoCard(
+                        onClick = { viewModel.navigateToSub(SubRoute.JamTidur) },
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(CMRPrimary.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NightsStay,
+                                        contentDescription = null,
+                                        tint = CMRPrimary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Istirahat",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = "Target $sleepDurationLabel",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = state.sleepSchedule.bedtime,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = CMRPrimary.copy(alpha = 0.12f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (latestSleepQuality != null) "Skor $latestSleepQuality/5 ★" else "Bangun ${state.sleepSchedule.wakeTime}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CMRPrimary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }
@@ -785,139 +1205,100 @@ fun HomeScreen(
             )
         }
 
-        // 8. Sleep & Recent Notes Compact Strip
+        // 8. Recent Notes Compact Card (Clean, non-redundant footer card)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                CMRBentoCard(
-                    onClick = { viewModel.navigateToSub(SubRoute.JamTidur) },
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth()
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.NightsStay, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Jadwal tidur · $sleepDurationLabel", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                text = if (latestSleepQuality != null) {
-                                    "${state.sleepSchedule.bedtime} – ${state.sleepSchedule.wakeTime} · Kualitas terakhir $latestSleepQuality/5"
-                                } else {
-                                    "${state.sleepSchedule.bedtime} – ${state.sleepSchedule.wakeTime}"
-                                },
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                CMRBentoCard(
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                Text("Catatan terbaru", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-                            TextButton(
-                                onClick = { viewModel.navigateToSub(SubRoute.Catatan) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text("Buka semua", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Text("Catatan terbaru", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
+                        TextButton(
+                            onClick = { viewModel.navigateToSub(SubRoute.Catatan) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("Buka semua", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
 
-                        if (sortedRecentNotes.isEmpty()) {
-                            OutlinedButton(
-                                onClick = { viewModel.openSheet(SheetType.Note) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Tulis catatan baru", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                sortedRecentNotes.forEach { note ->
-                                    Surface(
-                                        onClick = { viewModel.openSheet(SheetType.Note, note.id) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    if (sortedRecentNotes.isEmpty()) {
+                        OutlinedButton(
+                            onClick = { viewModel.openSheet(SheetType.Note) },
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Tulis catatan baru", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            sortedRecentNotes.forEach { note ->
+                                Surface(
+                                    onClick = { viewModel.openSheet(SheetType.Note, note.id) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(88.dp)
+                                ) {
+                                    Column(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(88.dp)
+                                            .fillMaxSize()
+                                            .padding(10.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(10.dp),
-                                            verticalArrangement = Arrangement.SpaceBetween
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = note.label,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                                if (note.pinned) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.PushPin,
-                                                        contentDescription = "Disematkan",
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                }
-                                            }
                                             Text(
-                                                text = note.title.ifBlank { "Tanpa judul" },
+                                                text = note.label,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                color = MaterialTheme.colorScheme.primary
                                             )
-                                            Text(
-                                                text = note.body.ifBlank { "Belum ada isi." },
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            if (note.pinned) {
+                                                Icon(
+                                                    imageVector = Icons.Default.PushPin,
+                                                    contentDescription = "Disematkan",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                            }
                                         }
+                                        Text(
+                                            text = note.title.ifBlank { "Tanpa judul" },
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = note.body.ifBlank { "Belum ada isi." },
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -928,9 +1309,136 @@ fun HomeScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(92.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
     }
+}
+
+@Composable
+private fun PrayerScheduleDialog(
+    schedule: DailyPrayerSchedule,
+    nextPrayer: NextPrayerInfo,
+    onSelectCity: (String) -> Unit,
+    onAskCapiPlan: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val activePillBg = cmrActivePillContainerColor()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(26.dp),
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Jadwal Sholat Hari Ini",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp
+                )
+                Text(
+                    text = "${schedule.cityName} (${schedule.timezoneLabel}) · Standar Kemenag RI",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Quick city chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PrayerTimesCalculator.PRESET_CITIES.forEach { city ->
+                        val isSelected = city.name.equals(schedule.cityName, ignoreCase = true)
+                        Surface(
+                            onClick = { onSelectCity(city.name) },
+                            shape = CircleShape,
+                            color = if (isSelected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        ) {
+                            Text(
+                                text = city.name,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 5 Prayer Time Slots
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    schedule.allSlots.forEach { slot ->
+                        val isNext = !nextPrayer.isTomorrow && nextPrayer.name == slot.name
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isNext) CMRMint.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = if (isNext) BorderStroke(1.dp, CMRMint.copy(alpha = 0.6f)) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = slot.name,
+                                        fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (isNext) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = CMRMint
+                                        ) {
+                                            Text(
+                                                text = "Berikutnya",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = slot.timeHHmm,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = if (isNext) CMRMint else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onAskCapiPlan,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = activePillBg,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = CMRLimeMint, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Susun Jadwal Anti-Bentrok Sholat", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Tutup", fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }
 
 @Composable

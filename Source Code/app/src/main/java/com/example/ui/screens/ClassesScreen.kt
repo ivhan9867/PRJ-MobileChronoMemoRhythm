@@ -96,6 +96,52 @@ fun ClassesScreen(
     var scheduleToDelete by remember { mutableStateOf<ClassScheduleItem?>(null) }
     var noteToDelete by remember { mutableStateOf<NoteItem?>(null) }
     var previewPhotoUri by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var editingPinnedNoticeCourse by remember { mutableStateOf<CourseItem?>(null) }
+    var pinnedNoticeDraft by remember { mutableStateOf("") }
+
+    editingPinnedNoticeCourse?.let { targetCourse ->
+        AlertDialog(
+            onDismissRequest = { editingPinnedNoticeCourse = null },
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Papan Info Cepat", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Sematkan pengumuman singkat untuk kelas ${targetCourse.name} agar tidak tenggelam di grup chat (mis. pindah ruang, dosen telat, aturan ujian).",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = pinnedNoticeDraft,
+                        onValueChange = { pinnedNoticeDraft = it.take(200) },
+                        placeholder = { Text("Contoh: Besok pindah ke Lab 3, bawa laptop") },
+                        minLines = 2,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.updateCoursePinnedNotice(targetCourse.id, pinnedNoticeDraft)
+                        editingPinnedNoticeCourse = null
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cmrActivePillContainerColor(),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Simpan", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPinnedNoticeCourse = null }) { Text("Batal") }
+            }
+        )
+    }
 
     previewPhotoUri?.let { (uri, title) ->
         FullScreenPhotoPreviewDialog(
@@ -208,12 +254,12 @@ fun ClassesScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Kelas",
+                    text = "Circle Kelas",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Belajar bersama, tumbuh bersama.",
+                    text = "1 orang catat jadwal atau deadline, seluruh anggota tersinkron.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -337,16 +383,41 @@ fun ClassesScreen(
                                 size = 112.dp
                             )
                             Text(
-                                text = "Belum Ada Kelas",
+                                text = "Belum Ada Circle Kelas",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "Kamu belum terdaftar di kelas manapun. Tekan tombol 'Gabung / Buat Kelas' di atas untuk memulai.",
+                                text = "Cocok untuk 1 kelas matkul atau kelompok tugas. Buat ruang baru atau masukkan kode dari temanmu:",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "1. Buat ruang kelas / kelompok & bagikan kodenya",
+                                    "2. Sematkan papan info cepat agar tidak tenggelam di WA",
+                                    "3. Jadwal & tugas kelas otomatis masuk ke kalender semua anggota"
+                                ).forEach { step ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = step,
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -417,6 +488,70 @@ fun ClassesScreen(
                     },
                     onClick = {}
                 )
+            }
+
+            // Papan Info Cepat (Pinned Class Notice)
+            item {
+                val hasNotice = selectedCourse.pinnedNotice.isNotBlank()
+                CMRBentoCard(
+                    onClick = {
+                        pinnedNoticeDraft = selectedCourse.pinnedNotice
+                        editingPinnedNoticeCourse = selectedCourse
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = if (hasNotice) PastelAmberBg.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+                    borderColor = if (hasNotice) CMRAmber.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("class_pinned_notice_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(CMRAmber.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Campaign,
+                                contentDescription = null,
+                                tint = CMRAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Papan Info Cepat",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CMRAmber
+                            )
+                            Text(
+                                text = if (hasNotice) {
+                                    selectedCourse.pinnedNotice
+                                } else {
+                                    "Ketuk untuk sematkan info penting (pindah ruang, dosen telat, aturan UTS)."
+                                },
+                                fontSize = 12.sp,
+                                color = if (hasNotice) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 16.sp
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Ubah papan info",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
 
             if (selectedCourse.memberNames.isNotEmpty()) {

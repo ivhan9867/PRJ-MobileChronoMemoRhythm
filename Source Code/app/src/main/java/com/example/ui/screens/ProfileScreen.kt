@@ -8,8 +8,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +47,7 @@ import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.CMRSuccess
 import com.example.ui.theme.PrimaryGradient
 import com.example.util.AppCheckStatus
+import com.example.util.PrayerTimesCalculator
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.delay
 
@@ -266,7 +269,7 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Taurus AI · Dual-Mode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Capi AI · Dual-Mode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                         Surface(
                             shape = CircleShape,
@@ -314,7 +317,7 @@ fun ProfileScreen(
                                 }
                             )
                             DiagnosticStatusRow(
-                                label = "Engine Taurus AI",
+                                label = "Engine Capi AI",
                                 value = if (isApiKeyActive) {
                                     "Direct API Key · Auto-Fallback"
                                 } else {
@@ -467,6 +470,84 @@ fun ProfileScreen(
                     }
 
                     val activePillBg = cmrActivePillContainerColor()
+
+                    // Prayer Reminder Toggle & City Picker (Inclusive / Optional)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Jadwal & Pengingat Sholat", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                "Tampilkan countdown di Beranda & jeda otomatis di Capi AI",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.prayerReminderEnabled,
+                            onCheckedChange = { viewModel.togglePrayerReminder() },
+                            colors = SwitchDefaults.colors(checkedThumbColor = CMRPrimary, checkedTrackColor = CMRPrimary.copy(alpha = 0.3f))
+                        )
+                    }
+
+                    if (state.prayerReminderEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Kota Jadwal Sholat (${state.prayerCity})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PrayerTimesCalculator.PRESET_CITIES.forEach { city ->
+                                    val selected = state.prayerCity.equals(city.name, ignoreCase = true)
+                                    Surface(
+                                        onClick = { viewModel.setPrayerCity(city.name) },
+                                        shape = CircleShape,
+                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Text(
+                                            text = city.name,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Daily Water Goal Selector
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Target Minum Air Harian", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(6, 8, 10).forEach { goal ->
+                                val selected = state.waterGoalGlasses == goal
+                                Surface(
+                                    onClick = { viewModel.setWaterGoal(goal) },
+                                    shape = CircleShape,
+                                    color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Text(
+                                        text = "$goal gelas (${goal * 250}ml)",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Zona Waktu", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

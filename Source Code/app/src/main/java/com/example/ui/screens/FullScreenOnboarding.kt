@@ -876,7 +876,7 @@ private fun HeroPortalFinalSlideBody(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "Ditenagai Taurus AI · Gemini",
+                                    text = "Ditenagai Capi AI · Gemini",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
@@ -902,7 +902,7 @@ private fun HeroPortalFinalSlideBody(
                         }
 
                         Text(
-                            text = "Sinkronkan agenda, kelas, dan ritme belajar lintas perangkat bersama Capi & Taurus AI.",
+                            text = "Sinkronkan agenda, circle kelas, ibadah, dan ritme belajar lintas perangkat bersama Capi AI.",
                             fontSize = 11.5.sp,
                             color = Color.White.copy(alpha = 0.86f),
                             textAlign = TextAlign.Center,

@@ -31,8 +31,12 @@ import com.example.model.CMRState
 import com.example.model.SubRoute
 import com.example.ui.components.AllSessionTutorials
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CapybaraMascot
+import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.theme.CMRLimeMint
 import com.example.ui.theme.CMRPrimary
+import com.example.ui.theme.ObsidianHeroGradient
 import com.example.ui.theme.PrimaryGradient
 import com.example.viewmodel.CMRViewModel
 
@@ -129,16 +133,86 @@ fun MoreScreen(
             }
         }
 
-        // Knowledge & AI group
+        // Featured Capi AI Assistant Banner in Menu Pilihan
+        item {
+            Surface(
+                onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("more_capi_ai_card")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ObsidianHeroGradient)
+                        .padding(18.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CapybaraMascot(
+                                mood = CapybaraMood.HERO_WAVE,
+                                size = 50.dp
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Capi AI · Asisten Ritme",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = Color.White
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = CMRLimeMint.copy(alpha = 0.2f)
+                                ) {
+                                    Text(
+                                        text = "Gemini",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CMRLimeMint,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Minta Capi susun jadwal belajar, rapikan bentrok, & jaga waktu sholatmu.",
+                                fontSize = 11.5.sp,
+                                color = Color.White.copy(alpha = 0.74f),
+                                lineHeight = 16.sp
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = CMRLimeMint
+                        )
+                    }
+                }
+            }
+        }
+
+        // Knowledge & Notes group
         item {
             MenuGroupCard(
-                title = "CATATAN & ASISTEN",
+                title = "CATATAN & PENGETAHUAN",
                 items = listOf(
                     MenuItemData("Catatan", "${state.notes.size} catatan multimedia & tautan", Icons.Default.EditNote) {
                         viewModel.navigateToSub(SubRoute.Catatan)
-                    },
-                    MenuItemData("Taurus · Asisten AI", "Rancang & atur jadwal otomatis dengan Gemini AI", Icons.Default.AutoAwesome) {
-                        viewModel.navigateToSub(SubRoute.AsistenAI)
                     }
                 )
             )

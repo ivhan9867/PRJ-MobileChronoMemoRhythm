@@ -278,7 +278,8 @@ class CMRRepository(private val context: Context) {
                     remoteId = if (obj.has("remoteId") && !obj.isNull("remoteId")) obj.getString("remoteId") else null,
                     creatorUid = if (obj.has("creatorUid") && !obj.isNull("creatorUid")) obj.getString("creatorUid") else null,
                     memberUids = memberUids,
-                    memberNames = memberNames
+                    memberNames = memberNames,
+                    pinnedNotice = obj.optString("pinnedNotice", "")
                 )
             }
 
@@ -518,6 +519,11 @@ class CMRRepository(private val context: Context) {
             }
             val dailyMood = root.optString("dailyMood", "Stabil").ifBlank { "Stabil" }
             val dailyMoodDate = root.optString("dailyMoodDate", "")
+            val waterGlassesToday = root.optInt("waterGlassesToday", 0).coerceAtLeast(0)
+            val waterGoalGlasses = root.optInt("waterGoalGlasses", 8).coerceIn(4, 16)
+            val waterDate = root.optString("waterDate", "")
+            val prayerReminderEnabled = root.optBoolean("prayerReminderEnabled", true)
+            val prayerCity = root.optString("prayerCity", "Jakarta").ifBlank { "Jakarta" }
 
             val dismissedKeysArray = root.optJSONArray("dismissedReminderKeys")
             val dismissedReminderKeys = if (dismissedKeysArray != null) {
@@ -579,7 +585,12 @@ class CMRRepository(private val context: Context) {
                 seenTutorials = seenTutorials,
                 dismissedReminderKeys = dismissedReminderKeys,
                 dailyMood = dailyMood,
-                dailyMoodDate = dailyMoodDate
+                dailyMoodDate = dailyMoodDate,
+                waterGlassesToday = waterGlassesToday,
+                waterGoalGlasses = waterGoalGlasses,
+                waterDate = waterDate,
+                prayerReminderEnabled = prayerReminderEnabled,
+                prayerCity = prayerCity
             )
         } catch (_: Exception) {
             CMRDefaults.createInitialState()
@@ -652,6 +663,7 @@ class CMRRepository(private val context: Context) {
                     it.memberNames.forEach { (k, v) -> mObj.put(k, v) }
                     obj.put("memberNames", mObj)
                 }
+                if (it.pinnedNotice.isNotBlank()) obj.put("pinnedNotice", it.pinnedNotice)
                 coursesArray.put(obj)
             }
             root.put("courses", coursesArray)
@@ -874,6 +886,11 @@ class CMRRepository(private val context: Context) {
             root.put("seenTutorials", seenTutorialsArray)
             root.put("dailyMood", state.dailyMood)
             root.put("dailyMoodDate", state.dailyMoodDate)
+            root.put("waterGlassesToday", state.waterGlassesToday)
+            root.put("waterGoalGlasses", state.waterGoalGlasses)
+            root.put("waterDate", state.waterDate)
+            root.put("prayerReminderEnabled", state.prayerReminderEnabled)
+            root.put("prayerCity", state.prayerCity)
 
             val dismissedKeysArray = JSONArray()
             state.dismissedReminderKeys.takeLast(250).forEach { dismissedKeysArray.put(it) }

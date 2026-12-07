@@ -317,6 +317,77 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         persist()
     }
 
+    fun addWaterGlass() {
+        val today = CMRDefaults.toDateKey()
+        var newCount = 1
+        var goal = 8
+        _state.update { s ->
+            val current = if (s.waterDate == today) s.waterGlassesToday else 0
+            goal = s.waterGoalGlasses.coerceIn(4, 16)
+            newCount = (current + 1).coerceAtMost(20)
+            s.copy(waterGlassesToday = newCount, waterDate = today)
+        }
+        persist()
+        if (newCount == goal) {
+            showToast("Target hidrasi tercapai ($newCount/$goal gelas)! Capi ikut segar")
+        }
+    }
+
+    fun removeWaterGlass() {
+        val today = CMRDefaults.toDateKey()
+        _state.update { s ->
+            val current = if (s.waterDate == today) s.waterGlassesToday else 0
+            s.copy(waterGlassesToday = (current - 1).coerceAtLeast(0), waterDate = today)
+        }
+        persist()
+    }
+
+    fun setWaterGoal(goalGlasses: Int) {
+        val safeGoal = goalGlasses.coerceIn(4, 16)
+        _state.update { it.copy(waterGoalGlasses = safeGoal) }
+        persist()
+        showToast("Target minum air diatur ke $safeGoal gelas (${safeGoal * 250} ml)")
+    }
+
+    fun togglePrayerReminder() {
+        val next = !_state.value.prayerReminderEnabled
+        _state.update { it.copy(prayerReminderEnabled = next) }
+        persist()
+        showToast(if (next) "Jadwal & pengingat sholat harian aktif" else "Jadwal sholat harian disembunyikan")
+    }
+
+    fun setPrayerCity(cityName: String) {
+        val city = com.example.util.PrayerTimesCalculator.resolveCity(cityName, _state.value.timezone)
+        _state.update {
+            it.copy(
+                prayerCity = city.name,
+                timezone = city.timezoneLabel
+            )
+        }
+        persist()
+        showToast("Kota jadwal sholat diatur ke ${city.name} (${city.timezoneLabel})")
+    }
+
+    fun updateCoursePinnedNotice(courseId: Long, notice: String) {
+        val cleaned = notice.trim().take(200)
+        val targetCourse = _state.value.courses.find { it.id == courseId } ?: return
+        _state.update { s ->
+            s.copy(
+                courses = s.courses.map { c ->
+                    if (c.id == courseId) c.copy(pinnedNotice = cleaned) else c
+                }
+            )
+        }
+        persist()
+        val remoteClassId = targetCourse.remoteId
+        if (!remoteClassId.isNullOrBlank() && currentFirebaseUser() != null) {
+            viewModelScope.launch {
+                classRepository.updatePinnedNotice(remoteClassId, cleaned)
+            }
+        }
+        showToast(if (cleaned.isNotBlank()) "Papan info kelas diperbarui" else "Papan info kelas dihapus")
+    }
+
     fun applyAdaptivePomodoroPreset(focusMinutes: Int, breakMinutes: Int) {
         val safeFocus = focusMinutes.coerceIn(5, 180)
         val safeBreak = breakMinutes.coerceIn(0, 60)
@@ -935,7 +1006,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         }
         persist()
         openSheet(SheetType.StudySummary)
-        showToast("Sesi fokus selesai ($recordedMinutes menit dicatat)")
+        showToast("Sesi fokus selesai ($recordedMinutes menit)! Jangan lupa minum air bareng Capi")
     }
 
     // CRUD Tasks
@@ -3033,6 +3104,14 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             val snapshot = _state.value
             val todayKey = CMRDefaults.toDateKey()
             val effectiveMood = if (snapshot.dailyMoodDate == todayKey) snapshot.dailyMood else "Stabil"
+            val prayerContext = if (snapshot.prayerReminderEnabled) {
+                com.example.util.PrayerTimesCalculator.calculate(
+                    cityName = snapshot.prayerCity,
+                    fallbackTimezone = snapshot.timezone
+                ).toPromptSummary()
+            } else {
+                ""
+            }
             val result = agentService.planAgenda(
                 userPrompt = userPrompt,
                 currentEvents = snapshot.events,
@@ -3041,7 +3120,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 classAssignments = snapshot.classAssignments,
                 sleepSchedule = snapshot.sleepSchedule,
                 timezone = snapshot.timezone,
-                dailyMood = effectiveMood
+                dailyMood = effectiveMood,
+                prayerTimesContext = prayerContext
             )
             val modelMsg = AgentMessageItem(
                 role = "model",
@@ -3150,9 +3230,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             syncDueReminders()
         }
         val toastText = if (replacedUpdates.isNotEmpty()) {
-            "Agenda Taurus diterapkan: ${replacedUpdates.size} digeser, +${newEvents.size} baru, +${newTasks.size} tugas"
+            "Agenda Capi AI diterapkan: ${replacedUpdates.size} digeser, +${newEvents.size} baru, +${newTasks.size} tugas"
         } else {
-            "Agenda Taurus diterapkan: +${newEvents.size} jadwal, +${newTasks.size} tugas"
+            "Agenda Capi AI diterapkan: +${newEvents.size} jadwal, +${newTasks.size} tugas"
         }
         showToast(toastText)
     }
@@ -3170,9 +3250,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         AgendaAgentService.saveRuntimeApiKey(getApplication(), cleaned)
         _customGeminiApiKeyActive.value = agentService.isDirectApiKeyConfigured()
         if (cleaned.isNotBlank()) {
-            showToast("Gemini API Key tersimpan — Taurus menggunakan Direct API")
+            showToast("Gemini API Key tersimpan — Capi AI menggunakan Direct API")
         } else {
-            showToast("Gemini API Key dihapus — Taurus memakai fallback Firebase AI Logic")
+            showToast("Gemini API Key dihapus — Capi AI memakai fallback Firebase AI Logic")
         }
     }
 
@@ -3207,7 +3287,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 userRepository.clearAgentMessages(user.uid)
             }
         }
-        showToast("Riwayat Taurus AI telah dibersihkan")
+        showToast("Riwayat Capi AI telah dibersihkan")
     }
 
     private fun currentFirebaseUser(): FirebaseUser? = try {
