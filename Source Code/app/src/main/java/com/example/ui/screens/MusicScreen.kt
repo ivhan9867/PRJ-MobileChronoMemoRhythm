@@ -30,9 +30,12 @@ import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.SheetType
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CMRCardTone
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrTintedCardColor
+import com.example.ui.i18n.tr
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRLimeMint
 import com.example.ui.theme.CMRObsidian
@@ -129,7 +132,7 @@ fun MusicScreen(
                                             .background(if (state.music.isPlaying) CMRLimeMint else Color.White.copy(alpha = 0.45f))
                                     )
                                     Text(
-                                        text = if (state.music.isPlaying) "SEDANG DIPUTAR" else "FOKUS DENGAN MUSIK",
+                                        text = if (state.music.isPlaying) tr("SEDANG DIPUTAR", "NOW PLAYING") else tr("FOKUS DENGAN MUSIK", "STUDY WITH MUSIC"),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (state.music.isPlaying) CMRLimeMint else Color.White.copy(alpha = 0.8f),
@@ -141,7 +144,7 @@ fun MusicScreen(
                                     color = Color.White.copy(alpha = 0.14f)
                                 ) {
                                     Text(
-                                        text = "${state.tracks.size} Lagu",
+                                        text = "${state.tracks.size} ${tr("Lagu", "Tracks")}",
                                         color = Color.White,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -184,7 +187,7 @@ fun MusicScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (state.music.isPlaying) "Buka Pemutar" else "Putar Sekarang", fontWeight = FontWeight.Bold)
+                                Text(if (state.music.isPlaying) tr("Buka Pemutar", "Open Player") else tr("Putar Sekarang", "Play Now"), fontWeight = FontWeight.Bold)
                             }
                         }
                     } else {
@@ -193,20 +196,23 @@ fun MusicScreen(
                             horizontalAlignment = Alignment.Start
                         ) {
                             Text(
-                                text = "MUSIK PENGIRING BELAJAR",
+                                text = tr("MUSIK PENGIRING BELAJAR", "STUDY SOUNDTRACK"),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = CMRLimeMint,
                                 letterSpacing = 1.sp
                             )
                             Text(
-                                text = "Belum Ada Musik",
+                                text = tr("Belum Ada Musik", "No Music Yet"),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Text(
-                                text = "Pindai folder download atau pilih file lagu dari memori HP Anda untuk memutar musik saat belajar di Pomodoro.",
+                                text = tr(
+                                    "Pindai folder download atau pilih file lagu dari memori HP Anda untuk memutar musik saat belajar di Pomodoro.",
+                                    "Scan a folder or pick local audio files from your device to play while studying with Pomodoro."
+                                ),
                                 fontSize = 13.sp,
                                 color = Color.White.copy(alpha = 0.76f)
                             )
@@ -221,7 +227,7 @@ fun MusicScreen(
                                 ) {
                                     Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Pindai Folder", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(tr("Pindai Folder", "Scan Folder"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 OutlinedButton(
                                     onClick = { filePickerLauncher.launch(arrayOf("audio/*")) },
@@ -231,7 +237,7 @@ fun MusicScreen(
                                 ) {
                                     Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Pilih File", fontSize = 12.sp)
+                                    Text(tr("Pilih File", "Pick Files"), fontSize = 12.sp)
                                 }
                             }
                         }
@@ -240,10 +246,11 @@ fun MusicScreen(
             }
         }
 
-        // Folder & File Import Card
+        // Folder & File Import Card (Bright Lavender Pastel)
         item {
             CMRBentoCard(
                 shape = RoundedCornerShape(22.dp),
+                containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("scan_music_card")
@@ -260,7 +267,7 @@ fun MusicScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(CMRPrimary.copy(alpha = 0.12f)),
+                                .background(CMRPrimary.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -271,9 +278,12 @@ fun MusicScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Scan & Masukkan Musik", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(tr("Scan & Masukkan Musik", "Scan & Import Music"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(
-                                text = "Pilih folder apapun yang berisi lagu lokal untuk dimasukkan ke pemutar.",
+                                text = tr(
+                                    "Pilih folder apapun yang berisi lagu lokal untuk dimasukkan ke pemutar.",
+                                    "Choose any folder with local audio files to load into your playlist."
+                                ),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -298,7 +308,7 @@ fun MusicScreen(
                         ) {
                             Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pindai Folder", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(tr("Pindai Folder", "Scan Folder"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         OutlinedButton(
@@ -311,7 +321,7 @@ fun MusicScreen(
                         ) {
                             Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Pilih File", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Pilih File", "Pick Files"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -326,7 +336,7 @@ fun MusicScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Daftar Lagu (${state.tracks.size})",
+                    text = "${tr("Daftar Lagu", "Playlist")} (${state.tracks.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -337,7 +347,7 @@ fun MusicScreen(
                     ) {
                         Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp), tint = CMRDanger)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Kosongkan", fontSize = 12.sp, color = CMRDanger)
+                        Text(tr("Kosongkan", "Clear"), fontSize = 12.sp, color = CMRDanger)
                     }
                 }
             }
@@ -347,6 +357,7 @@ fun MusicScreen(
             item {
                 CMRBentoCard(
                     shape = RoundedCornerShape(24.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.PEACH),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -360,9 +371,12 @@ fun MusicScreen(
                             mood = CapybaraMood.FOCUS_MUSIC,
                             size = 114.dp
                         )
-                        Text("Playlist Masih Kosong", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(tr("Playlist Masih Kosong", "Playlist is Empty"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(
-                            text = "Tekan 'Pindai Folder' atau 'Pilih File' di atas untuk memasukkan musik dari perangkat Anda.",
+                            text = tr(
+                                "Tekan 'Pindai Folder' atau 'Pilih File' di atas untuk memasukkan musik dari perangkat Anda.",
+                                "Tap 'Scan Folder' or 'Pick Files' above to import music from your device."
+                            ),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center

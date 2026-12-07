@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -35,15 +40,19 @@ import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
 import com.example.model.*
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CMRCardTone
+import com.example.ui.components.CapybaraMascot
+import com.example.ui.components.CapybaraMood
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.WeeklyRhythmChartCard
 import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.components.cmrPriorityColors
-import com.example.ui.theme.CMRLimeMint
-import com.example.ui.theme.CMRMint
-import com.example.ui.theme.CMRObsidian
-import com.example.ui.theme.CMRPrimary
-import com.example.ui.theme.ObsidianHeroGradient
+import com.example.ui.components.cmrTintedCardColor
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
+import com.example.ui.theme.*
+import com.example.util.PrayerTimesCalculator
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
 
@@ -79,12 +88,12 @@ fun FocusHubScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Fokus",
+                text = tr("Fokus", "Focus"),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = "Satukan daftar tugas dan sesi Pomodoro dalam satu alur.",
+                text = tr("Satukan daftar tugas dan sesi Pomodoro dalam satu alur.", "Unite your tasks and calm Pomodoro sessions in one flow."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -92,6 +101,7 @@ fun FocusHubScreen(
 
         // High-contrast Capsule Segmented Switcher: Tugas | Pomodoro
         val activePillBg = cmrActivePillContainerColor()
+        val lang = LocalAppLanguage.current
         CMRBentoCard(
             shape = CircleShape,
             modifier = Modifier.fillMaxWidth()
@@ -101,8 +111,8 @@ fun FocusHubScreen(
                     val selected = activeSegment == tab
                     val activeTasksCount = state.tasks.count { !it.done } + state.classAssignments.count { !it.completed }
                     val label = when (tab) {
-                        FocusHubTab.TUGAS -> "Tugas ($activeTasksCount)"
-                        FocusHubTab.POMODORO -> "Pomodoro"
+                        FocusHubTab.TUGAS -> "${CMRLang.focusTabTitle(tab, lang)} ($activeTasksCount)"
+                        FocusHubTab.POMODORO -> CMRLang.focusTabTitle(tab, lang)
                     }
                     Box(
                         modifier = Modifier
@@ -232,19 +242,29 @@ private fun UnifiedTasksSegment(
             val classCount = allEntries.count { it.isClassAssignment }
             val personalCount = allEntries.count { !it.isClassAssignment }
             val doneCount = allEntries.count { it.done }
+            val filterActiveBg = cmrActivePillContainerColor()
             listOf(
-                "Semua" to "Semua (${allEntries.size})",
-                "Aktif" to "Aktif ($activeCount)",
-                "Pribadi" to "Pribadi ($personalCount)",
-                "Kelas" to "Kelas ($classCount)",
-                "Selesai" to "Selesai ($doneCount)"
+                "Semua" to "${tr("Semua", "All")} (${allEntries.size})",
+                "Aktif" to "${tr("Aktif", "Active")} ($activeCount)",
+                "Pribadi" to "${tr("Pribadi", "Personal")} ($personalCount)",
+                "Kelas" to "${tr("Kelas", "Class")} ($classCount)",
+                "Selesai" to "${tr("Selesai", "Done")} ($doneCount)"
             ).forEach { (key, label) ->
-                FilterChip(
-                    selected = filterKey == key,
+                val isSelected = filterKey == key
+                Surface(
                     onClick = { filterKey = key },
-                    label = { Text(label, fontSize = 12.sp) },
-                    shape = RoundedCornerShape(20.dp)
-                )
+                    shape = CircleShape,
+                    color = if (isSelected) filterActiveBg else MaterialTheme.colorScheme.surface,
+                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
 
@@ -266,7 +286,7 @@ private fun UnifiedTasksSegment(
                             modifier = Modifier.size(36.dp)
                         )
                         Text(
-                            text = if (allEntries.isEmpty()) "Belum ada tugas pribadi maupun tugas kelas." else "Tidak ada tugas pada filter ini.",
+                            text = if (allEntries.isEmpty()) tr("Belum ada tugas pribadi maupun tugas kelas.", "No personal or class tasks yet.") else tr("Tidak ada tugas pada filter ini.", "No tasks match this filter."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
@@ -313,7 +333,7 @@ private fun UnifiedTasksSegment(
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
-                                            text = if (task.done) "Buka kembali" else "Tandai selesai",
+                                            text = if (task.done) tr("Buka kembali", "Reopen") else tr("Tandai selesai", "Mark done"),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = CMRMint
@@ -422,12 +442,13 @@ private fun UnifiedTasksSegment(
                                 }
 
                                 val (prioBg, prioFg) = cmrPriorityColors(task.priority)
+                                val lang = LocalAppLanguage.current
                                 Surface(
                                     shape = CircleShape,
                                     color = prioBg
                                 ) {
                                     Text(
-                                        text = task.priority,
+                                        text = CMRLang.priorityLabel(task.priority, lang),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = prioFg,
@@ -453,7 +474,7 @@ private fun UnifiedTasksSegment(
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Tambah tugas pribadi", fontWeight = FontWeight.SemiBold)
+            Text(tr("Tambah tugas pribadi", "Add personal task"), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -509,7 +530,7 @@ private fun IntegratedPomodoroSegment(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Fokus pada tugas:",
+                        text = tr("Fokus pada tugas:", "Focus on task:"),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -522,67 +543,143 @@ private fun IntegratedPomodoroSegment(
                     ) {
                         quickFocusCandidates.forEach { title ->
                             val selected = state.studySchedule.linkedTaskTitle == title
-                            FilterChip(
-                                selected = selected,
+                            Surface(
                                 onClick = {
                                     if (selected) viewModel.clearLinkedFocusTask()
                                     else viewModel.startFocusForTask(title)
                                 },
-                                label = {
-                                    Text(
-                                        text = title.take(26),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            )
+                                shape = CircleShape,
+                                color = if (selected) cmrActivePillContainerColor() else MaterialTheme.colorScheme.surface,
+                                border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(
+                                    text = title.take(26),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Main High-Contrast Obsidian Pomodoro Hero Card (Matches Home Obsidian Aesthetic)
+        // #SOFTDAY-Inspired Calm Pastel Pomodoro Hero Card with Breathing Capi
         item {
+            val lang = LocalAppLanguage.current
+            val isDark = MaterialTheme.colorScheme.background == DarkBg
             val isBreak = pomodoroPhase == PomodoroPhase.BREAK
             val activeSubject = state.studySchedule.linkedTaskTitle?.takeIf { it.isNotBlank() }
                 ?: state.studySchedule.subject
+            val waterToday = if (state.waterDate == today) state.waterGlassesToday else 0
+            val waterGoal = state.waterGoalGlasses.coerceIn(4, 16)
+            val nextPrayerLabel = remember(state.prayerReminderEnabled, state.prayerCity, state.timezone, lang) {
+                if (!state.prayerReminderEnabled) null
+                else {
+                    val sched = PrayerTimesCalculator.calculate(state.prayerCity, java.util.Date(), state.timezone)
+                    val np = PrayerTimesCalculator.getNextPrayer(sched)
+                    "${CMRLang.prayerName(np.name, lang)} ${np.timeHHmm}"
+                }
+            }
+
+            // Gentle breathing halo animation when timer is running
+            val breathScale = if (isRunning) {
+                val inf = rememberInfiniteTransition(label = "softday_breath")
+                inf.animateFloat(
+                    initialValue = 0.93f,
+                    targetValue = 1.07f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(2600, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "breath_scale"
+                ).value
+            } else 1f
+
+            val primaryTextColor = if (isDark) Color.White else CMRObsidian
+            val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.72f) else CMRObsidian.copy(alpha = 0.65f)
+            val heroBgBrush = if (isDark) SoftDayPomodoroDarkGradient else SoftDayPomodoroGradient
+
             Surface(
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(30.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(14.dp, RoundedCornerShape(26.dp))
+                    .shadow(12.dp, RoundedCornerShape(30.dp), spotColor = CMRPrimaryPurple.copy(alpha = 0.16f))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianHeroGradient)
-                        .padding(22.dp)
+                        .background(heroBgBrush)
                 ) {
+                    // SoftDay floating cloud/glow pastel orbs
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val w = size.width
+                        val h = size.height
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    (if (isDark) CMRPrimaryPurple else Color(0xFFFFD8C2)).copy(alpha = if (isDark) 0.24f else 0.55f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.20f, h * 0.28f),
+                                radius = w * 0.50f
+                            ),
+                            radius = w * 0.50f,
+                            center = Offset(w * 0.20f, h * 0.28f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    (if (isDark) CMRPrimary else Color(0xFFD9CCFF)).copy(alpha = if (isDark) 0.22f else 0.52f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.82f, h * 0.34f),
+                                radius = w * 0.48f
+                            ),
+                            radius = w * 0.48f,
+                            center = Offset(w * 0.82f, h * 0.34f)
+                        )
+                    }
+
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Top Row: Phase Switcher Pills + Zen Fullscreen Button
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Surface(
                                     onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.FOCUS) },
                                     shape = CircleShape,
-                                    color = if (!isBreak) CMRLimeMint else Color.White.copy(alpha = 0.12f)
+                                    color = if (!isBreak) {
+                                        if (isDark) CMRPrimary else Color(0xFFE7DFFF)
+                                    } else {
+                                        if (isDark) Color.White.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.65f)
+                                    }
                                 ) {
                                     Text(
-                                        text = "Fokus (${state.studySchedule.focusMinutes}m)",
+                                        text = "${tr("Fokus", "Focus")} · ${state.studySchedule.focusMinutes}m",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (!isBreak) CMRObsidian else Color.White.copy(alpha = 0.85f),
+                                        color = if (!isBreak) {
+                                            if (isDark) Color.White else CMRPrimary
+                                        } else mutedTextColor,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
@@ -590,13 +687,19 @@ private fun IntegratedPomodoroSegment(
                                     Surface(
                                         onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.BREAK) },
                                         shape = CircleShape,
-                                        color = if (isBreak) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.12f)
+                                        color = if (isBreak) {
+                                            if (isDark) CMRAmber else PastelSunnyBg
+                                        } else {
+                                            if (isDark) Color.White.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.65f)
+                                        }
                                     ) {
                                         Text(
-                                            text = "Jeda (${state.studySchedule.breakMinutes}m)",
+                                            text = "${tr("Jeda", "Reset")} · ${state.studySchedule.breakMinutes}m",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isBreak) CMRObsidian else Color.White.copy(alpha = 0.85f),
+                                            color = if (isBreak) {
+                                                if (isDark) CMRObsidian else CMRAmber
+                                            } else mutedTextColor,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
                                     }
@@ -606,7 +709,8 @@ private fun IntegratedPomodoroSegment(
                             Surface(
                                 onClick = { viewModel.setZenFocusMode(true) },
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.14f),
+                                color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f),
+                                shadowElevation = 2.dp,
                                 modifier = Modifier
                                     .size(38.dp)
                                     .testTag("open_zen_focus_button")
@@ -614,50 +718,170 @@ private fun IntegratedPomodoroSegment(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Fullscreen,
-                                        contentDescription = "Mode Zen Penuh",
-                                        tint = Color.White,
+                                        contentDescription = tr("Mode Zen Penuh", "Zen Fullscreen"),
+                                        tint = primaryTextColor,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         }
 
-                        Text(
-                            text = if (isBreak) "WAKTU ISTIRAHAT" else "SESI FOKUS",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isBreak) Color(0xFFFBBF24) else CMRLimeMint,
-                            letterSpacing = 1.2.sp
-                        )
-                        Text(
-                            text = if (isBreak) "Rehat sejenak & minum air" else activeSubject,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        // SoftDay Centerpiece: Luminous Breathing Halo Ring + Capi Mascot
+                        Box(
+                            modifier = Modifier
+                                .size(152.dp)
+                                .padding(top = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(146.dp)
+                                    .graphicsLayer {
+                                        scaleX = breathScale
+                                        scaleY = breathScale
+                                    }
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                (if (isBreak) Color(0xFFFFD8A8) else Color(0xFFC9B8FF)).copy(alpha = if (isDark) 0.34f else 0.55f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
+                                border = BorderStroke(
+                                    2.dp,
+                                    if (isDark) Color.White.copy(alpha = 0.22f) else Color.White
+                                ),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.size(124.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    CapybaraMascot(
+                                        mood = if (isBreak) CapybaraMood.CHILL_FLOAT else CapybaraMood.FOCUS_MUSIC,
+                                        size = 116.dp
+                                    )
+                                }
+                            }
+                        }
 
-                        Text(
-                            text = CMRDefaults.formatSecondsToTime(secondsLeft),
-                            fontSize = 50.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
-                        )
+                        // Subject / Calm Instruction + Giant Crisp Countdown (SoftDay exact hierarchy!)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (isBreak) {
+                                    tr("Tarik napas pelan & rehat", "Breathe in slowly & recharge")
+                                } else {
+                                    activeSubject
+                                },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = CMRDefaults.formatSecondsToTime(secondsLeft),
+                                fontSize = 52.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = primaryTextColor,
+                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                            )
+                            Text(
+                                text = tr("Waktu tersisa", "Time remaining"),
+                                fontSize = 11.5.sp,
+                                color = mutedTextColor
+                            )
+                        }
 
                         val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
                         val progress = if (maxSec > 0) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(7.dp)
+                                .fillMaxWidth(0.85f)
+                                .height(6.dp)
                                 .clip(CircleShape),
-                            color = if (isBreak) Color(0xFFFBBF24) else CMRLimeMint,
-                            trackColor = Color.White.copy(alpha = 0.16f)
+                            color = if (isBreak) CMRAmber else CMRPrimary,
+                            trackColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f)
                         )
 
+                        // SoftDay Mindful & Hydration Tip Card (with 1-tap +250ml water button!)
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDark) Color.White.copy(alpha = 0.12f) else Color.White
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isBreak) Icons.Default.WaterDrop else Icons.Default.Air,
+                                    contentDescription = null,
+                                    tint = if (isBreak) CMRSky else CMRPrimaryPurple,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = if (isBreak) {
+                                            tr("Minum segelas air dulu!", "Drink a glass of water!")
+                                        } else {
+                                            tr("Rilekskan bahumu.", "Let your shoulders drop.")
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        color = primaryTextColor
+                                    )
+                                    Text(
+                                        text = if (nextPrayerLabel != null) {
+                                            tr(
+                                                "Air $waterToday/$waterGoal gelas · Sholat: $nextPrayerLabel",
+                                                "Water $waterToday/$waterGoal · Prayer: $nextPrayerLabel"
+                                            )
+                                        } else {
+                                            tr(
+                                                "Temukan ritme fokus yang nyaman · Air $waterToday/$waterGoal gelas",
+                                                "Find a rhythm that feels easy · Water $waterToday/$waterGoal"
+                                            )
+                                        },
+                                        fontSize = 11.sp,
+                                        color = mutedTextColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Surface(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.addWaterGlass()
+                                    },
+                                    shape = CircleShape,
+                                    color = CMRSky.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "+250ml",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CMRSky,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // SoftDay Signature 2-Button Pill Control Row (Solid Obsidian + Clean Outlined Pill)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -669,46 +893,53 @@ private fun IntegratedPomodoroSegment(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(50.dp)
                                     .testTag("focus_toggle_button"),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = CMRObsidian
+                                    containerColor = if (isDark) Color.White else CMRObsidian,
+                                    contentColor = if (isDark) CMRObsidian else Color.White
                                 )
                             ) {
                                 Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = when {
-                                        isRunning -> "Jeda"
-                                        isBreak -> "Mulai Rehat"
-                                        else -> "Mulai Fokus"
+                                        isRunning -> tr("Jeda", "Pause")
+                                        isBreak -> tr("Mulai Rehat", "Start Break")
+                                        else -> tr("Mulai", "Start")
                                     },
                                     fontWeight = FontWeight.Bold
                                 )
                             }
 
-                            FilledTonalButton(
+                            OutlinedButton(
                                 onClick = { viewModel.finishFocusSession() },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(50.dp)
                                     .testTag("focus_finish_button"),
                                 shape = CircleShape,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.14f),
-                                    contentColor = Color.White
+                                border = BorderStroke(1.2.dp, primaryTextColor.copy(alpha = 0.3f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (isDark) Color.Transparent else Color.White.copy(alpha = 0.6f),
+                                    contentColor = primaryTextColor
                                 )
                             ) {
-                                Text(if (isBreak) "Lewati Rehat" else "Selesaikan", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (isBreak) tr("Lewati", "Skip break") else tr("Akhiri sesi", "End session"),
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
 
                         TextButton(onClick = { viewModel.openSheet(SheetType.FocusSchedule) }) {
                             Text(
-                                text = "Atur durasi & target harian (${dailyGoal}m)",
-                                color = Color.White.copy(alpha = 0.78f),
+                                text = tr(
+                                    "Atur durasi & target harian (${dailyGoal}m)",
+                                    "Adjust timer & daily goal (${dailyGoal}m)"
+                                ),
+                                color = mutedTextColor,
                                 fontSize = 12.sp
                             )
                         }
@@ -741,7 +972,7 @@ private fun IntegratedPomodoroSegment(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = activeTrack?.title ?: "Musik Fokus",
+                            text = activeTrack?.title ?: tr("Musik Fokus", "Focus Music"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             maxLines = 1,
@@ -749,9 +980,9 @@ private fun IntegratedPomodoroSegment(
                         )
                         Text(
                             text = if (activeTrack != null) {
-                                "${activeTrack.artist} · ${state.tracks.size} lagu"
+                                "${activeTrack.artist} · ${state.tracks.size} ${tr("lagu", "tracks")}"
                             } else {
-                                "Tambahkan lagu lokal pengiring belajar"
+                                tr("Tambahkan lagu lokal pengiring belajar", "Add local study music tracks")
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -763,36 +994,36 @@ private fun IntegratedPomodoroSegment(
                         IconButton(onClick = { viewModel.togglePlayPause() }) {
                             Icon(
                                 imageVector = if (state.music.isPlaying) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
-                                contentDescription = if (state.music.isPlaying) "Jeda musik" else "Putar musik",
+                                contentDescription = if (state.music.isPlaying) tr("Jeda musik", "Pause music") else tr("Putar musik", "Play music"),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(30.dp)
                             )
                         }
                         IconButton(onClick = { viewModel.nextTrack(1) }) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "Berikutnya")
+                            Icon(Icons.Default.SkipNext, contentDescription = tr("Berikutnya", "Next"))
                         }
                     } else {
                         TextButton(onClick = { viewModel.navigateToSub(SubRoute.Musik) }) {
-                            Text("Pilih", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(tr("Pilih", "Pick"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }
             }
         }
 
-        // Daily Goal & Statistics
+        // Daily Goal & Statistics (SoftDay Bright Pastel Cards)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Statistik fokus", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Statistik fokus", "Focus insights"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (state.studySessions.isNotEmpty()) {
                     TextButton(onClick = { viewModel.resetStudySessions() }) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(4.dp))
-                        Text("Reset", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                        Text(tr("Reset", "Reset"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -801,28 +1032,26 @@ private fun IntegratedPomodoroSegment(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                CMRBentoCard(
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Hari ini", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$todayMinutes / ${dailyGoal}m", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr("Hari ini", "Today"), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("$todayMinutes / ${dailyGoal}m", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                CMRBentoCard(
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.PEACH),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Total (${state.studySessions.size} sesi)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$totalMinutes m", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${tr("Total", "Total")} (${state.studySessions.size} ${tr("sesi", "sessions")})", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("$totalMinutes m", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = CMRAmber)
                     }
                 }
             }
@@ -856,13 +1085,13 @@ private fun IntegratedPomodoroSegment(
 
         if (state.studySessions.isNotEmpty()) {
             item {
-                Text("Riwayat sesi terbaru", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(tr("Riwayat sesi terbaru", "Recent focus sessions"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
             items(state.studySessions.takeLast(5).reversed(), key = { it.id }) { session ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                val lang = LocalAppLanguage.current
+                CMRBentoCard(
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.MINT),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -873,13 +1102,13 @@ private fun IntegratedPomodoroSegment(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(session.subject, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                CMRDefaults.formatIndonesianDate(session.date),
+                                CMRLang.formatDateKey(session.date, lang),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(
-                            text = "${session.minutes} mnt",
+                            text = "${session.minutes} ${tr("mnt", "min")}",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary

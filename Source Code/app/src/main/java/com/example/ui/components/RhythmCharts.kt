@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.util.DailyRhythmSnapshot
 import java.util.Locale
@@ -111,7 +114,7 @@ fun RhythmRingGauge(
                 style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
             )
             Text(
-                text = "ritme",
+                text = tr("ritme", "rhythm"),
                 color = subColor,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Medium
@@ -137,29 +140,32 @@ fun RhythmMiniPillarsRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         MiniPillarRingCard(
-            title = "Tidur",
+            title = tr("Tidur", "Sleep"),
             valueLabel = "${snapshot.sleepScore}%",
-            subLabel = snapshot.averageSleepQuality?.let { String.format(Locale.US, "%.1f/5 ★", it) } ?: "Terjadwal",
+            subLabel = snapshot.averageSleepQuality?.let { String.format(Locale.US, "%.1f/5 ★", it) } ?: tr("Terjadwal", "Scheduled"),
             progress = snapshot.sleepScore / 100f,
             accentColor = Color(0xFFF59E0B),
+            cardTone = CMRCardTone.SUNNY,
             onClick = onSleepClick,
             modifier = Modifier.weight(1f)
         )
         MiniPillarRingCard(
-            title = "Fokus",
+            title = tr("Fokus", "Focus"),
             valueLabel = "${snapshot.todayFocusMinutes}m",
-            subLabel = "dari ${dailyGoalMinutes}m",
+            subLabel = "${tr("dari", "of")} ${dailyGoalMinutes}m",
             progress = snapshot.focusScore / 100f,
             accentColor = CMRPrimary,
+            cardTone = CMRCardTone.LAVENDER,
             onClick = onFocusClick,
             modifier = Modifier.weight(1f)
         )
         MiniPillarRingCard(
-            title = "Tugas",
+            title = tr("Tugas", "Tasks"),
             valueLabel = "${snapshot.taskScore}%",
-            subLabel = "Terkendali",
+            subLabel = tr("Terkendali", "On track"),
             progress = snapshot.taskScore / 100f,
             accentColor = CMRSuccess,
+            cardTone = CMRCardTone.MINT,
             onClick = onTaskClick,
             modifier = Modifier.weight(1f)
         )
@@ -173,6 +179,7 @@ private fun MiniPillarRingCard(
     subLabel: String,
     progress: Float,
     accentColor: Color,
+    cardTone: CMRCardTone = CMRCardTone.SURFACE,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -184,7 +191,8 @@ private fun MiniPillarRingCard(
 
     CMRBentoCard(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
+        containerColor = cmrTintedCardColor(cardTone),
         modifier = modifier
     ) {
         Column(
@@ -253,18 +261,20 @@ fun EnergyCheckInBar(
     onApplyLightPreset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     val activePillBg = cmrActivePillContainerColor()
     val moods: List<Triple<String, String, ImageVector>> = listOf(
-        Triple("Segar", "Segar", Icons.Outlined.WbSunny),
-        Triple("Stabil", "Stabil", Icons.Outlined.Spa),
-        Triple("Lelah", "Lelah", Icons.Outlined.Bedtime)
+        Triple("Segar", CMRLang.moodLabel("Segar", lang), Icons.Outlined.WbSunny),
+        Triple("Stabil", CMRLang.moodLabel("Stabil", lang), Icons.Outlined.Spa),
+        Triple("Lelah", CMRLang.moodLabel("Lelah", lang), Icons.Outlined.Bedtime)
     )
 
     CMRBentoCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("energy_checkin_bar"),
-        shape = RoundedCornerShape(22.dp)
+        shape = RoundedCornerShape(22.dp),
+        containerColor = cmrTintedCardColor(CMRCardTone.PEACH)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -276,7 +286,7 @@ fun EnergyCheckInBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Energi hari ini",
+                    text = tr("Energi hari ini", "Today's energy"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface

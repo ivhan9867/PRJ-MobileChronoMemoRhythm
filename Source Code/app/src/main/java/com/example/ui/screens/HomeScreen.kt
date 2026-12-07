@@ -34,6 +34,9 @@ import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
 import com.example.model.*
 import com.example.ui.components.*
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.util.DailyPrayerSchedule
 import com.example.util.NextPrayerInfo
@@ -78,13 +81,22 @@ fun HomeScreen(
     }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val lang = LocalAppLanguage.current
     val hour = nowCal.get(Calendar.HOUR_OF_DAY)
-    val greeting = remember(hour) {
-        when {
-            hour < 11 -> "pagi"
-            hour < 15 -> "siang"
-            hour < 18 -> "sore"
-            else -> "malam"
+    val greeting = remember(hour, lang) {
+        if (CMRLang.isEn(lang)) {
+            when {
+                hour < 12 -> "Good morning"
+                hour < 17 -> "Good afternoon"
+                else -> "Good evening"
+            }
+        } else {
+            when {
+                hour < 11 -> "Selamat pagi"
+                hour < 15 -> "Selamat siang"
+                hour < 18 -> "Selamat sore"
+                else -> "Selamat malam"
+            }
         }
     }
 
@@ -230,38 +242,40 @@ fun HomeScreen(
         effectiveMood,
         rhythm.overallScore,
         rhythm.todayFocusMinutes,
-        rhythm.todayConflicts.size
+        rhythm.todayConflicts.size,
+        lang
     ) {
+        val isEn = CMRLang.isEn(lang)
         when {
             rhythm.todayConflicts.isNotEmpty() -> Triple(
                 CapybaraMood.ORGANIZER,
-                "Ada bentrok jadwal nih!",
-                "Ketuk di sini biar Capi AI bantu geser jadwalmu dengan rapi."
+                if (isEn) "Schedule conflict detected!" else "Ada bentrok jadwal nih!",
+                if (isEn) "Tap here so Capi AI can move your events cleanly." else "Ketuk di sini biar Capi AI bantu geser jadwalmu dengan rapi."
             )
             waterToday < (waterGoal / 2).coerceAtLeast(2) && hour >= 12 -> Triple(
                 CapybaraMood.CHILL_FLOAT,
-                "Capi ingetin minum air!",
-                "Baru $waterToday/$waterGoal gelas hari ini. Yuk minum segelas biar tetap fokus."
+                if (isEn) "Capi says stay hydrated!" else "Capi ingetin minum air!",
+                if (isEn) "Only $waterToday/$waterGoal cups today. Grab a glass to stay sharp." else "Baru $waterToday/$waterGoal gelas hari ini. Yuk minum segelas biar tetap fokus."
             )
             effectiveMood == "Lelah" -> Triple(
                 CapybaraMood.CHILL_FLOAT,
-                "Pelan-pelan aja hari ini",
-                "Energi lagi rendah. Coba fokus ringan 15 menit lalu istirahat bareng Capi."
+                if (isEn) "Take it gentle today" else "Pelan-pelan aja hari ini",
+                if (isEn) "Energy is low. Try a light 15m focus block and rest with Capi." else "Energi lagi rendah. Coba fokus ringan 15 menit lalu istirahat bareng Capi."
             )
             rhythm.overallScore >= 75 -> Triple(
                 CapybaraMood.HERO_WAVE,
-                "Ritme harimu on fire!",
-                "Skor ${rhythm.overallScore}% terjaga bagus. Pertahankan momentum fokusmu!"
+                if (isEn) "Your rhythm is on fire!" else "Ritme harimu on fire!",
+                if (isEn) "Score ${rhythm.overallScore}% is going strong. Keep the flow!" else "Skor ${rhythm.overallScore}% terjaga bagus. Pertahankan momentum fokusmu!"
             )
             rhythm.todayFocusMinutes > 0 -> Triple(
                 CapybaraMood.FOCUS_MUSIC,
-                "Keren, terus lanjut!",
-                "Sudah ${rhythm.todayFocusMinutes} menit fokus tercatat hari ini."
+                if (isEn) "Great momentum!" else "Keren, terus lanjut!",
+                if (isEn) "${rhythm.todayFocusMinutes} focus minutes logged today." else "Sudah ${rhythm.todayFocusMinutes} menit fokus tercatat hari ini."
             )
             else -> Triple(
                 CapybaraMood.HERO_WAVE,
-                "Siap mulai bareng Capi?",
-                "Ketuk untuk susun jadwal kuliah, tugas, & waktu ibadah otomatis."
+                if (isEn) "Ready to start with Capi?" else "Siap mulai bareng Capi?",
+                if (isEn) "Tap to plan classes, tasks, & prayer-friendly study blocks." else "Ketuk untuk susun jadwal kuliah, tugas, & waktu ibadah otomatis."
             )
         }
     }
@@ -277,14 +291,14 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = CMRDefaults.formatIndonesianDate(today).uppercase(),
+                    text = CMRLang.formatDateKey(today, lang).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.1.sp
                 )
                 Text(
-                    text = "Selamat $greeting, ${state.userName}",
+                    text = "$greeting, ${state.userName}",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -292,11 +306,12 @@ fun HomeScreen(
             }
         }
 
-        // 1b. Living Capi Companion Strip (interactive reactive buddy)
+        // 1b. Living Capi Companion Strip (bright pastel lavender card!)
         item {
             CMRBentoCard(
                 onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
                 shape = RoundedCornerShape(22.dp),
+                containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("home_living_capi_card")
@@ -378,7 +393,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Progres Ritme Hari Ini",
+                                text = tr("Progres Ritme Hari Ini", "Today's Rhythm Progress"),
                                 color = Color.White.copy(alpha = 0.90f),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
@@ -447,17 +462,17 @@ fun HomeScreen(
                                 ObsidianHeroStatRow(
                                     icon = Icons.Default.Event,
                                     value = "${todayEvents.size}",
-                                    label = "Agenda Hari Ini"
+                                    label = tr("Agenda Hari Ini", "Today's Events")
                                 )
                                 ObsidianHeroStatRow(
                                     icon = Icons.Default.TaskAlt,
                                     value = "$totalActiveTasks",
-                                    label = "Tugas Aktif"
+                                    label = tr("Tugas Aktif", "Active Tasks")
                                 )
                                 ObsidianHeroStatRow(
                                     icon = Icons.Default.Timer,
                                     value = "${rhythm.todayFocusMinutes}/${dailyGoalMinutes}m",
-                                    label = "Fokus Harian"
+                                    label = tr("Fokus Harian", "Daily Focus")
                                 )
                             }
                         }
@@ -489,7 +504,7 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Tanya Capi", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text(tr("Tanya Capi", "Ask Capi"), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -507,7 +522,7 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Mulai Fokus", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                                Text(tr("Mulai Fokus", "Start Focus"), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -521,10 +536,11 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Left: 1-Tap Hydration Tracker
+                // Left: 1-Tap Hydration Tracker (Bright Sky Pastel Card)
                 val waterRatio = (waterToday.toFloat() / waterGoal.toFloat()).coerceIn(0f, 1f)
                 CMRBentoCard(
                     shape = RoundedCornerShape(22.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.SKY),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("home_water_card")
@@ -546,7 +562,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(CMRSky.copy(alpha = 0.14f)),
+                                        .background(CMRSky.copy(alpha = 0.18f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -557,7 +573,7 @@ fun HomeScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Air Minum",
+                                    text = tr("Air Minum", "Hydration"),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -576,7 +592,7 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "/ $waterGoal gelas",
+                                text = "/ $waterGoal ${tr("gelas", "cups")}",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 3.dp)
@@ -653,11 +669,12 @@ fun HomeScreen(
                     }
                 }
 
-                // Right: Daily Prayer Countdown (optional, falls back gracefully to Sleep card when OFF)
+                // Right: Daily Prayer Countdown (Bright Fresh Mint Pastel Card)
                 if (state.prayerReminderEnabled) {
                     CMRBentoCard(
                         onClick = { showPrayerScheduleDialog = true },
                         shape = RoundedCornerShape(22.dp),
+                        containerColor = cmrTintedCardColor(CMRCardTone.MINT),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("home_prayer_card")
@@ -674,7 +691,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(CMRMint.copy(alpha = 0.14f)),
+                                        .background(CMRMint.copy(alpha = 0.18f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -696,7 +713,7 @@ fun HomeScreen(
 
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
-                                    text = nextPrayer.name,
+                                    text = CMRLang.prayerName(nextPrayer.name, lang),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -711,11 +728,11 @@ fun HomeScreen(
 
                             Surface(
                                 shape = CircleShape,
-                                color = CMRMint.copy(alpha = 0.14f),
+                                color = CMRMint.copy(alpha = 0.16f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = nextPrayer.countdownLabel,
+                                    text = CMRLang.prayerCountdown(nextPrayer.minutesRemaining, lang),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = CMRMint,
@@ -892,12 +909,12 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Agenda berikutnya",
+                        text = tr("Agenda berikutnya", "Up next"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = { viewModel.navigateToTab(MainTab.Kalender) }) {
-                        Text("Kalender", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(tr("Kalender", "Calendar"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }
 
@@ -905,7 +922,8 @@ fun HomeScreen(
                     CMRBentoCard(
                         onClick = { viewModel.navigateToTab(MainTab.Kalender) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = cmrTintedCardColor(CMRCardTone.PEACH)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1033,7 +1051,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Prioritas tugas",
+                        text = tr("Prioritas tugas", "Priority tasks"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -1043,7 +1061,7 @@ fun HomeScreen(
                             viewModel.navigateToTab(MainTab.Fokus)
                         }
                     ) {
-                        Text("Lihat semua", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(tr("Lihat semua", "See all"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }
 
@@ -1225,13 +1243,13 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                            Text("Catatan terbaru", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(tr("Catatan terbaru", "Recent notes"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         TextButton(
                             onClick = { viewModel.navigateToSub(SubRoute.Catatan) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            Text("Buka semua", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Buka semua", "See all"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -1329,12 +1347,12 @@ private fun PrayerScheduleDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Jadwal Sholat Hari Ini",
+                    text = tr("Jadwal Sholat Hari Ini", "Today's Prayer Times"),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 18.sp
                 )
                 Text(
-                    text = "${schedule.cityName} (${schedule.timezoneLabel}) · Standar Kemenag RI",
+                    text = "${schedule.cityName} (${schedule.timezoneLabel}) · ${tr("Standar Kemenag RI", "Kemenag RI Standard")}",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1368,6 +1386,7 @@ private fun PrayerScheduleDialog(
                 }
 
                 // 5 Prayer Time Slots
+                val lang = LocalAppLanguage.current
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     schedule.allSlots.forEach { slot ->
                         val isNext = !nextPrayer.isTomorrow && nextPrayer.name == slot.name
@@ -1387,7 +1406,7 @@ private fun PrayerScheduleDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = slot.name,
+                                        text = CMRLang.prayerName(slot.name, lang),
                                         fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 13.sp,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -1398,7 +1417,7 @@ private fun PrayerScheduleDialog(
                                             color = CMRMint
                                         ) {
                                             Text(
-                                                text = "Berikutnya",
+                                                text = tr("Berikutnya", "Next"),
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White,
@@ -1429,13 +1448,13 @@ private fun PrayerScheduleDialog(
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = CMRLimeMint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Susun Jadwal Anti-Bentrok Sholat", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Susun Jadwal Anti-Bentrok Sholat", "Plan Prayer-Friendly Schedule"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Tutup", fontWeight = FontWeight.Bold)
+                Text(tr("Tutup", "Close"), fontWeight = FontWeight.Bold)
             }
         }
     )

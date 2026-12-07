@@ -54,13 +54,18 @@ import com.example.model.CourseItem
 import com.example.model.NoteItem
 import com.example.model.SheetType
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CMRCardTone
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.FullScreenPhotoPreviewDialog
 import com.example.ui.components.SessionTutorialCard
 import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.components.cmrPriorityColors
+import com.example.ui.components.cmrTintedCardColor
 import com.example.ui.components.openExternalUrl
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
 
@@ -254,12 +259,15 @@ fun ClassesScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Circle Kelas",
+                    text = tr("Circle Kelas", "Class Circles"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "1 orang catat jadwal atau deadline, seluruh anggota tersinkron.",
+                    text = tr(
+                        "1 orang catat jadwal atau deadline, seluruh anggota tersinkron.",
+                        "One member logs a schedule or deadline, everyone stays synced."
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -357,7 +365,7 @@ fun ClassesScreen(
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Gabung / Buat Kelas",
+                        text = tr("Gabung / Buat Kelas", "Join / Create Class"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -369,6 +377,7 @@ fun ClassesScreen(
                 item {
                     CMRBentoCard(
                         shape = RoundedCornerShape(24.dp),
+                        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -383,12 +392,15 @@ fun ClassesScreen(
                                 size = 112.dp
                             )
                             Text(
-                                text = "Belum Ada Circle Kelas",
+                                text = tr("Belum Ada Circle Kelas", "No Class Circles Yet"),
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "Cocok untuk 1 kelas matkul atau kelompok tugas. Buat ruang baru atau masukkan kode dari temanmu:",
+                                text = tr(
+                                    "Cocok untuk 1 kelas matkul atau kelompok tugas. Buat ruang baru atau masukkan kode dari temanmu:",
+                                    "Great for a course or study group. Create a space or enter a friend's invite code:"
+                                ),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -400,13 +412,13 @@ fun ClassesScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 listOf(
-                                    "1. Buat ruang kelas / kelompok & bagikan kodenya",
-                                    "2. Sematkan papan info cepat agar tidak tenggelam di WA",
-                                    "3. Jadwal & tugas kelas otomatis masuk ke kalender semua anggota"
+                                    tr("1. Buat ruang kelas / kelompok & bagikan kodenya", "1. Create a class or study group & share the code"),
+                                    tr("2. Sematkan papan info cepat agar tidak tenggelam di WA", "2. Pin quick notices so updates never get buried in chat"),
+                                    tr("3. Jadwal & tugas kelas otomatis masuk ke kalender semua anggota", "3. Shared schedules & tasks auto-sync to everyone's calendar")
                                 ).forEach { step ->
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -455,7 +467,7 @@ fun ClassesScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Semua kelas", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(tr("Semua kelas", "All classes"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -472,7 +484,7 @@ fun ClassesScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Keluar Kelas", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Keluar Kelas", "Leave Class"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -528,7 +540,7 @@ fun ClassesScreen(
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Papan Info Cepat",
+                                text = tr("Papan Info Cepat", "Quick Notice Board"),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = CMRAmber
@@ -537,7 +549,10 @@ fun ClassesScreen(
                                 text = if (hasNotice) {
                                     selectedCourse.pinnedNotice
                                 } else {
-                                    "Ketuk untuk sematkan info penting (pindah ruang, dosen telat, aturan UTS)."
+                                    tr(
+                                        "Ketuk untuk sematkan info penting (pindah ruang, dosen telat, aturan UTS).",
+                                        "Tap to pin important updates (room change, exam rules, lecturer note)."
+                                    )
                                 },
                                 fontSize = 12.sp,
                                 color = if (hasNotice) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -609,7 +624,7 @@ fun ClassesScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Tugas Kelas",
+                        text = tr("Tugas Kelas", "Class Assignments"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -619,7 +634,7 @@ fun ClassesScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Bagikan Tugas", color = CMRPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(tr("Bagikan Tugas", "Share Task"), color = CMRPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
@@ -662,7 +677,7 @@ fun ClassesScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Jadwal Kelas",
+                        text = tr("Jadwal Kelas", "Class Schedules"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -672,7 +687,7 @@ fun ClassesScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Bagikan Jadwal", color = CMRPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(tr("Bagikan Jadwal", "Share Schedule"), color = CMRPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
@@ -715,7 +730,7 @@ fun ClassesScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Catatan Kelas",
+                        text = tr("Catatan Kelas", "Class Notes"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -725,7 +740,7 @@ fun ClassesScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tulis Catatan", color = CMRPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(tr("Tulis Catatan", "Write Note"), color = CMRPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

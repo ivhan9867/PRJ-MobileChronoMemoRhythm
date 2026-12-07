@@ -27,9 +27,14 @@ import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.model.SheetType
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CMRCardTone
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrTintedCardColor
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
 import java.util.Locale
@@ -86,7 +91,7 @@ fun SleepScreen(
                             ) {
                                 Icon(Icons.Default.NightsStay, contentDescription = null, tint = CMRLimeMint, modifier = Modifier.size(16.dp))
                                 Text(
-                                    text = "Target Istirahat · $sleepDurationLabel",
+                                    text = "${tr("Target Istirahat", "Rest Target")} · $sleepDurationLabel",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = CMRLimeMint
@@ -132,7 +137,7 @@ fun SleepScreen(
                     ) {
                         Icon(Icons.Default.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Atur Jadwal", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(tr("Atur Jadwal", "Set Schedule"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
 
                     OutlinedButton(
@@ -149,12 +154,13 @@ fun SleepScreen(
                     ) {
                         Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(18.dp), tint = CMRAmber)
                         Spacer(Modifier.width(6.dp))
-                        Text("Catat Kualitas", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(tr("Catat Kualitas", "Log Quality"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 
                 CMRBentoCard(
                     shape = RoundedCornerShape(18.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -170,9 +176,15 @@ fun SleepScreen(
                         )
                         Text(
                             text = if (state.notificationsEnabled) {
-                                "Pengingat tidur (${state.sleepSchedule.bedtime}) & bangun (${state.sleepSchedule.wakeTime}) aktif."
+                                tr(
+                                    "Pengingat tidur (${state.sleepSchedule.bedtime}) & bangun (${state.sleepSchedule.wakeTime}) aktif.",
+                                    "Bedtime (${state.sleepSchedule.bedtime}) & wake (${state.sleepSchedule.wakeTime}) reminders active."
+                                )
                             } else {
-                                "Notifikasi sedang nonaktif. Aktifkan di Profil & Pengaturan agar pengingat muncul."
+                                tr(
+                                    "Notifikasi sedang nonaktif. Aktifkan di Profil & Pengaturan agar pengingat muncul.",
+                                    "Notifications are off. Enable them in Profile & Settings for reminders."
+                                )
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,11 +195,12 @@ fun SleepScreen(
             }
         }
 
-        // 7-day average summary
+        // 7-day average summary (Bright Sunny Pastel)
         if (avgQuality7Days != null) {
             item {
                 CMRBentoCard(
                     shape = RoundedCornerShape(22.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.SUNNY),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -198,12 +211,12 @@ fun SleepScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Rata-rata 7 catatan terakhir", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Kualitas Istirahatmu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(tr("Rata-rata 7 catatan terakhir", "Last 7-day average"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Kualitas Istirahatmu", "Your Sleep Quality"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                         Surface(
                             shape = CircleShape,
-                            color = PastelAmberBg
+                            color = MaterialTheme.colorScheme.surface
                         ) {
                             Text(
                                 text = String.format(Locale.US, "%.1f / 5 ★", avgQuality7Days),
@@ -224,12 +237,12 @@ fun SleepScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Riwayat kualitas tidur", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Riwayat kualitas tidur", "Sleep quality history"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (state.sleepLogs.isNotEmpty()) {
                     TextButton(onClick = { viewModel.resetSleepLogs() }) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = CMRDanger)
                         Spacer(Modifier.width(4.dp))
-                        Text("Reset", fontSize = 12.sp, color = CMRDanger)
+                        Text(tr("Reset", "Reset"), fontSize = 12.sp, color = CMRDanger)
                     }
                 }
             }
@@ -239,6 +252,7 @@ fun SleepScreen(
             item {
                 CMRBentoCard(
                     shape = RoundedCornerShape(24.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.SKY),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -253,7 +267,10 @@ fun SleepScreen(
                             size = 98.dp
                         )
                         Text(
-                            text = "Belum ada catatan kualitas tidur. Ketuk 'Catat Kualitas' di atas untuk menilai tidurmu hari ini.",
+                            text = tr(
+                                "Belum ada catatan kualitas tidur. Ketuk 'Catat Kualitas' di atas untuk menilai tidurmu hari ini.",
+                                "No sleep logs yet. Tap 'Log Quality' above to rate last night's rest."
+                            ),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -263,6 +280,7 @@ fun SleepScreen(
             }
         } else {
             items(state.sleepLogs.takeLast(7).reversed(), key = { it.id }) { log ->
+                val lang = LocalAppLanguage.current
                 CMRBentoCard(
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -275,8 +293,8 @@ fun SleepScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text(CMRDefaults.formatIndonesianDate(log.date), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Kualitas istirahat", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(CMRLang.formatDateKey(log.date, lang), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Kualitas istirahat", "Rest quality"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                         Surface(
                             shape = CircleShape,

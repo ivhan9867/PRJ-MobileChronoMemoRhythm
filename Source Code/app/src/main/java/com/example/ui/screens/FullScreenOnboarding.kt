@@ -48,6 +48,8 @@ import com.example.auth.AuthManager
 import com.example.ui.components.CMRAppLogo
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.launch
@@ -94,33 +96,64 @@ fun FullScreenOnboarding(
     val credentialManager = remember { CredentialManager.create(context) }
     var isSigningIn by remember { mutableStateOf(false) }
 
-    val waveSlides = remember {
-        listOf(
-            WaveOnboardingSlide(
-                badge = "Ritme Harian",
-                title = "Atur Ritme Tanpa Stres",
-                subtitle = "Satukan jadwal kuliah, target tidur sehat, dan energi harianmu bersama Capi si kapibara santai.",
-                mood = CapybaraMood.CHILL_FLOAT,
-                accentColor = CMRPrimary,
-                chips = listOf("Skor Ritme 0–100", "Cek Energi Harian")
-            ),
-            WaveOnboardingSlide(
-                badge = "Agenda & Kelas",
-                title = "Jadwal & Kelas Terpadu",
-                subtitle = "Pantau tugas pribadi, kolaborasi kelas real-time, dan deteksi bentrok jadwal otomatis tanpa ribet.",
-                mood = CapybaraMood.ORGANIZER,
-                accentColor = CMRTeal,
-                chips = listOf("Deteksi Bentrok", "Kelas Real-time")
-            ),
-            WaveOnboardingSlide(
-                badge = "Fokus & Musik",
-                title = "Fokus Mengalir, Target Tuntas",
-                subtitle = "Nyalakan Mode Zen Pomodoro ditemani playlist musik lokal perangkatmu agar belajar makin nyaman.",
-                mood = CapybaraMood.FOCUS_MUSIC,
-                accentColor = CMRPrimaryPurple,
-                chips = listOf("Mode Zen Pomodoro", "Musik Lokal")
+    val lang = LocalAppLanguage.current
+    val isEn = lang == "en"
+    val waveSlides = remember(isEn) {
+        if (isEn) {
+            listOf(
+                WaveOnboardingSlide(
+                    badge = "Daily Rhythm",
+                    title = "Stay Balanced Without Stress",
+                    subtitle = "Unite classes, healthy sleep, hydration, and daily energy with Capi the chill capybara.",
+                    mood = CapybaraMood.CHILL_FLOAT,
+                    accentColor = CMRPrimary,
+                    chips = listOf("Rhythm Score 0–100", "Hydration & Prayer")
+                ),
+                WaveOnboardingSlide(
+                    badge = "Calendar & Circles",
+                    title = "Unified Schedule & Classes",
+                    subtitle = "Track personal tasks, real-time class circles, and smart schedule conflict resolution.",
+                    mood = CapybaraMood.ORGANIZER,
+                    accentColor = CMRTeal,
+                    chips = listOf("Conflict Detector", "Class Circles")
+                ),
+                WaveOnboardingSlide(
+                    badge = "Focus & Music",
+                    title = "Calm Focus, Goals Achieved",
+                    subtitle = "Start calming Pomodoro sessions accompanied by Capi and your local study soundtrack.",
+                    mood = CapybaraMood.FOCUS_MUSIC,
+                    accentColor = CMRPrimaryPurple,
+                    chips = listOf("Soft Pomodoro", "Local Music")
+                )
             )
-        )
+        } else {
+            listOf(
+                WaveOnboardingSlide(
+                    badge = "Ritme Harian",
+                    title = "Atur Ritme Tanpa Stres",
+                    subtitle = "Satukan jadwal kuliah, target tidur sehat, hidrasi, dan energi harianmu bersama Capi si kapibara santai.",
+                    mood = CapybaraMood.CHILL_FLOAT,
+                    accentColor = CMRPrimary,
+                    chips = listOf("Skor Ritme 0–100", "Hidrasi & Sholat")
+                ),
+                WaveOnboardingSlide(
+                    badge = "Agenda & Kelas",
+                    title = "Jadwal & Circle Kelas Terpadu",
+                    subtitle = "Pantau tugas pribadi, kolaborasi circle kelas real-time, dan deteksi bentrok jadwal otomatis.",
+                    mood = CapybaraMood.ORGANIZER,
+                    accentColor = CMRTeal,
+                    chips = listOf("Deteksi Bentrok", "Circle Kelas")
+                ),
+                WaveOnboardingSlide(
+                    badge = "Fokus & Musik",
+                    title = "Fokus Mengalir, Target Tuntas",
+                    subtitle = "Nyalakan sesi Pomodoro tenang ditemani Capi dan playlist musik lokal perangkatmu.",
+                    mood = CapybaraMood.FOCUS_MUSIC,
+                    accentColor = CMRPrimaryPurple,
+                    chips = listOf("Pomodoro Tenang", "Musik Lokal")
+                )
+            )
+        }
     }
 
     val stagePalettes = remember {
@@ -342,20 +375,41 @@ fun FullScreenOnboarding(
                         }
                     }
 
-                    if (canDismiss) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Crisp ID | EN language toggle right on Onboarding!
                         Surface(
-                            onClick = onDismissReopened,
-                            shape = RoundedCornerShape(20.dp),
+                            onClick = { viewModel.setLanguage(if (isEn) "id" else "en") },
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                            modifier = Modifier.testTag("onboarding_lang_toggle")
                         ) {
                             Text(
-                                text = "Tutup",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = if (isEn) "EN · ID" else "ID · EN",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
+                        }
+                        if (canDismiss) {
+                            Surface(
+                                onClick = onDismissReopened,
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            ) {
+                                Text(
+                                    text = tr("Tutup", "Close"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -452,7 +506,7 @@ fun FullScreenOnboarding(
                                     }
                                 ) {
                                     Text(
-                                        text = "Lewati",
+                                        text = tr("Lewati", "Skip"),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -473,7 +527,7 @@ fun FullScreenOnboarding(
                                     modifier = Modifier.testTag("onboarding_next_button")
                                 ) {
                                     Text(
-                                        text = "Lanjutkan",
+                                        text = tr("Lanjutkan", "Next"),
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         color = Color.White
@@ -512,7 +566,7 @@ fun FullScreenOnboarding(
                                             color = Color.White
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
-                                        Text("Menghubungkan ke Google...", fontWeight = FontWeight.SemiBold)
+                                        Text(tr("Menghubungkan ke Google...", "Connecting to Google..."), fontWeight = FontWeight.SemiBold)
                                     } else {
                                         Icon(
                                             imageVector = Icons.Default.AccountCircle,
@@ -876,7 +930,7 @@ private fun HeroPortalFinalSlideBody(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "Ditenagai Capi AI · Gemini",
+                                    text = tr("Ditenagai Capi AI · Gemini", "Powered by Capi AI · Gemini"),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
@@ -886,7 +940,7 @@ private fun HeroPortalFinalSlideBody(
 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Masuk ke",
+                                text = tr("Masuk ke", "Dive Into"),
                                 fontSize = 23.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
@@ -902,7 +956,10 @@ private fun HeroPortalFinalSlideBody(
                         }
 
                         Text(
-                            text = "Sinkronkan agenda, circle kelas, ibadah, dan ritme belajar lintas perangkat bersama Capi AI.",
+                            text = tr(
+                                "Sinkronkan agenda, circle kelas, ibadah, dan ritme belajar lintas perangkat bersama Capi AI.",
+                                "Sync your schedule, class circles, wellness, and study rhythm across devices with Capi AI."
+                            ),
                             fontSize = 11.5.sp,
                             color = Color.White.copy(alpha = 0.86f),
                             textAlign = TextAlign.Center,

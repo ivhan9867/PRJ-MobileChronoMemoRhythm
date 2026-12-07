@@ -299,5 +299,6 @@ data class CMRState(
     val waterGoalGlasses: Int = 8,
     val waterDate: String = "",
     val prayerReminderEnabled: Boolean = true,
-    val prayerCity: String = "Jakarta"
+    val prayerCity: String = "Jakarta",
+    val language: String = "id" // "id" = Bahasa Indonesia, "en" = English
 )

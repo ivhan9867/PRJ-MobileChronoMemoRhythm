@@ -16,6 +16,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,6 +32,8 @@ import com.example.model.ScreenDestination
 import com.example.model.SheetType
 import com.example.model.SubRoute
 import com.example.ui.components.*
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.screens.*
 import com.example.ui.theme.CMRTheme
 import com.example.util.configureAppCheck
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
             val zenFocusMode by viewModel.zenFocusMode.collectAsState()
             val welcomeTransition by viewModel.welcomeTransition.collectAsState()
 
+            CompositionLocalProvider(LocalAppLanguage provides state.language) {
             CMRTheme(darkTheme = state.darkTheme) {
                 val isAgentFullScreen = state.introSeen && destination == ScreenDestination.Sub(SubRoute.AsistenAI)
 
@@ -133,15 +137,16 @@ class MainActivity : ComponentActivity() {
                                     topBar = {
                                     when (val dest = destination) {
                                         is ScreenDestination.Sub -> {
+                                            val isEn = state.language == "en"
                                             val subtitle = when (dest.route) {
-                                                SubRoute.Catatan -> "Simpan ide, materi & lampiran"
-                                                SubRoute.Musik -> "Musik lokal pengiring fokus"
-                                                SubRoute.JamTidur -> "Istirahat baik, hari lebih baik"
-                                                SubRoute.Profil -> "Akun, tema & konfigurasi AI"
+                                                SubRoute.Catatan -> if (isEn) "Save ideas, notes & attachments" else "Simpan ide, materi & lampiran"
+                                                SubRoute.Musik -> if (isEn) "Local study focus soundtrack" else "Musik lokal pengiring fokus"
+                                                SubRoute.JamTidur -> if (isEn) "Better rest, better days" else "Istirahat baik, hari lebih baik"
+                                                SubRoute.Profil -> if (isEn) "Account, language, theme & AI" else "Akun, bahasa, tema & konfigurasi AI"
                                                 else -> ""
                                             }
                                             CMRSubTopBar(
-                                                title = dest.route.title,
+                                                title = CMRLang.subRouteTitle(dest.route, state.language),
                                                 subtitle = subtitle,
                                                 onBack = { viewModel.navigateBack() },
                                                 onAgentClick = { viewModel.navigateToSub(SubRoute.AsistenAI) }
@@ -268,6 +273,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
             }
         }
     }

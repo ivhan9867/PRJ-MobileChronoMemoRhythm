@@ -32,6 +32,9 @@ import com.example.model.CalendarEventItem
 import com.example.model.CMRState
 import com.example.model.TaskItem
 import com.example.ui.components.*
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.util.RhythmEngine
 import com.example.viewmodel.CMRViewModel
@@ -68,35 +71,57 @@ fun AgentScreen(
         state.notes.maxByOrNull { it.updatedAt }
     }
 
-    val quickPrompts = remember(todayConflicts, topActiveTask, latestNote) {
+    val lang = LocalAppLanguage.current
+    val isEn = CMRLang.isEn(lang)
+    val quickPrompts = remember(todayConflicts, topActiveTask, latestNote, isEn) {
         buildList {
             if (todayConflicts.isNotEmpty()) {
                 val c = todayConflicts.first()
                 add(
-                    "Rapikan bentrok jadwal hari ini" to
-                        "Tolong rapikan bentrok jadwal hari ini antara ${c.first.title} [id=${c.first.id}] (${c.first.time}-${c.first.end}) dan ${c.second.title} [id=${c.second.id}] (${c.second.time}-${c.second.end}) dengan menggeser salah satunya ke slot kosong."
+                    (if (isEn) "Fix today's schedule conflict" else "Rapikan bentrok jadwal hari ini") to
+                        if (isEn) {
+                            "Please resolve today's conflict between ${c.first.title} [id=${c.first.id}] (${c.first.time}-${c.first.end}) and ${c.second.title} [id=${c.second.id}] (${c.second.time}-${c.second.end}) by moving one to a free slot."
+                        } else {
+                            "Tolong rapikan bentrok jadwal hari ini antara ${c.first.title} [id=${c.first.id}] (${c.first.time}-${c.first.end}) dan ${c.second.title} [id=${c.second.id}] (${c.second.time}-${c.second.end}) dengan menggeser salah satunya ke slot kosong."
+                        }
                 )
             }
             if (!topActiveTask.isNullOrBlank()) {
                 add(
-                    "Pecah tugas prioritas jadi langkah kecil" to
-                        "Tolong pecah tugas '$topActiveTask' menjadi 3 sub-tugas terukur dan jadwalkan sesi fokus yang realistis tanpa bentrok."
+                    (if (isEn) "Break priority task into steps" else "Pecah tugas prioritas jadi langkah kecil") to
+                        if (isEn) {
+                            "Break down the task '$topActiveTask' into 3 clear sub-tasks and schedule realistic focus blocks with no conflicts."
+                        } else {
+                            "Tolong pecah tugas '$topActiveTask' menjadi 3 sub-tugas terukur dan jadwalkan sesi fokus yang realistis tanpa bentrok."
+                        }
                 )
             }
             if (latestNote != null && (latestNote.title.isNotBlank() || latestNote.body.isNotBlank())) {
                 val snippet = (latestNote.title + ": " + latestNote.body).take(140)
                 add(
-                    "Rencana belajar dari catatan terakhir" to
-                        "Buatkan jadwal belajar & tugas ulasan berdasarkan catatan terakhir saya: '$snippet'."
+                    (if (isEn) "Study plan from latest note" else "Rencana belajar dari catatan terakhir") to
+                        if (isEn) {
+                            "Create a study schedule and review tasks based on my latest note: '$snippet'."
+                        } else {
+                            "Buatkan jadwal belajar & tugas ulasan berdasarkan catatan terakhir saya: '$snippet'."
+                        }
                 )
             }
             add(
-                "Evaluasi ritme tidur & fokus minggu ini" to
-                    "Evaluasi jadwal 7 hari ke depan dan jam tidur saya, lalu sarankan penyesuaian agar fokus tetap seimbang."
+                (if (isEn) "Review sleep & focus rhythm" else "Evaluasi ritme tidur & fokus minggu ini") to
+                    if (isEn) {
+                        "Evaluate my next 7 days schedule and sleep routine, then suggest balanced adjustments."
+                    } else {
+                        "Evaluasi jadwal 7 hari ke depan dan jam tidur saya, lalu sarankan penyesuaian agar fokus tetap seimbang."
+                    }
             )
             add(
-                "Susun jadwal belajar ujian 3 hari" to
-                    "Buatkan jadwal belajar terstruktur untuk persiapan ujian 3 hari ke depan tanpa menabrak jam tidur."
+                (if (isEn) "3-day exam study plan" else "Susun jadwal belajar ujian 3 hari") to
+                    if (isEn) {
+                        "Create a structured 3-day exam prep schedule without conflicting with sleep or prayer times."
+                    } else {
+                        "Buatkan jadwal belajar terstruktur untuk persiapan ujian 3 hari ke depan tanpa menabrak jam tidur dan sholat."
+                    }
             )
         }
     }
@@ -180,7 +205,7 @@ fun AgentScreen(
                                 color = activePillBg
                             ) {
                                 Text(
-                                    text = "Asisten AI",
+                                    text = tr("Asisten AI", "AI Assistant"),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -190,9 +215,9 @@ fun AgentScreen(
                         }
                         Text(
                             text = if (isApiKeyActive) {
-                                "Capi AI · Gemini API Key Aktif"
+                                tr("Capi AI · Gemini API Key Aktif", "Capi AI · Gemini API Key Active")
                             } else {
-                                "Teman Ritme & Jadwal · Ditenagai Gemini"
+                                tr("Teman Ritme & Jadwal · Ditenagai Gemini", "Rhythm & Schedule Buddy · Powered by Gemini")
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -271,7 +296,13 @@ fun AgentScreen(
                             value = inputText,
                             onValueChange = { inputText = it },
                             placeholder = {
-                                Text("Tulis instruksi agenda, misal: 'Besok ada kuliah jam 8-10'", fontSize = 13.sp)
+                                Text(
+                                    tr(
+                                        "Tulis instruksi agenda, misal: 'Besok ada kuliah jam 8-10'",
+                                        "Ask Capi, e.g. 'Schedule class tomorrow 08:00-10:00'"
+                                    ),
+                                    fontSize = 13.sp
+                                )
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -329,6 +360,7 @@ fun AgentScreen(
                 item {
                     CMRBentoCard(
                         shape = RoundedCornerShape(26.dp),
+                        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -341,12 +373,15 @@ fun AgentScreen(
                                 size = 112.dp
                             )
                             Text(
-                                text = "Halo, ${state.userName}! Aku Capi",
+                                text = tr("Halo, ${state.userName}! Aku Capi", "Hi ${state.userName}! I'm Capi"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Asisten AI sekaligus teman ritme harianmu di ChronoMemo. Ceritakan jadwal kuliah, ujian, atau tugasmu — Capi bantu susun jadwal rapi tanpa bentrok jam tidur & sholat!",
+                                text = tr(
+                                    "Asisten AI sekaligus teman ritme harianmu di ChronoMemo. Ceritakan jadwal kuliah, ujian, atau tugasmu — Capi bantu susun jadwal rapi tanpa bentrok jam tidur & sholat!",
+                                    "Your AI assistant & daily rhythm buddy in ChronoMemo. Share your classes, exams, or tasks — Capi builds a clean schedule respecting your sleep & prayer times!"
+                                ),
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -390,7 +425,7 @@ fun AgentScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Capi sedang merancang agenda terbaikmu...",
+                            text = tr("Capi sedang merancang agenda terbaikmu...", "Capi is crafting your ideal schedule..."),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium
@@ -791,9 +826,9 @@ private fun AgentMessageCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (totalSelected == totalSuggested) {
-                                        "Terapkan ke Jadwal Saya ($totalSelected)"
+                                        tr("Terapkan ke Jadwal Saya ($totalSelected)", "Apply to My Schedule ($totalSelected)")
                                     } else {
-                                        "Terapkan $totalSelected dari $totalSuggested Terpilih"
+                                        tr("Terapkan $totalSelected dari $totalSuggested Terpilih", "Apply $totalSelected of $totalSuggested Selected")
                                     },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp

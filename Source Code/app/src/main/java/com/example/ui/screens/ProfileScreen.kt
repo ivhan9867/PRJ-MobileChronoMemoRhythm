@@ -40,7 +40,10 @@ import com.example.auth.AuthManager
 import com.example.model.CMRState
 import com.example.ui.components.CMRAppLogo
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.CMRCardTone
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrTintedCardColor
+import com.example.ui.i18n.tr
 import com.example.ui.theme.CMRAmber
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRPrimary
@@ -134,7 +137,7 @@ fun ProfileScreen(
                             if (!state.userEmail.isNullOrBlank()) {
                                 Text(state.userEmail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
-                                Text("Mode Lokal (Belum Terhubung Cloud)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("Mode Lokal (Belum Terhubung Cloud)", "Local Mode (Not Connected to Cloud)"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
 
@@ -173,7 +176,7 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Keluar dari Akun Google", fontWeight = FontWeight.Bold)
+                            Text(tr("Keluar dari Akun Google", "Sign Out of Google"), fontWeight = FontWeight.Bold)
                         }
                     } else {
                         Button(
@@ -216,11 +219,11 @@ fun ProfileScreen(
                                     color = Color.White
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Menghubungkan...", fontWeight = FontWeight.Bold)
+                                Text(tr("Menghubungkan...", "Connecting..."), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Masuk dengan Akun Google", fontWeight = FontWeight.Bold)
+                                Text(tr("Masuk dengan Akun Google", "Sign In with Google"), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -297,7 +300,7 @@ fun ProfileScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "STATUS KONEKSI FIREBASE & AI",
+                                text = tr("STATUS KONEKSI FIREBASE & AI", "FIREBASE & AI CONNECTION STATUS"),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
@@ -339,7 +342,10 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = "Opsional: masukkan Gemini API Key pribadi Anda untuk langsung memanggil Gemini Developer API, atau kosongkan agar otomatis memakai Firebase AI Logic.",
+                        text = tr(
+                            "Opsional: masukkan Gemini API Key pribadi Anda untuk langsung memanggil Gemini Developer API, atau kosongkan agar otomatis memakai Firebase AI Logic.",
+                            "Optional: enter your personal Gemini API Key to call Gemini Developer API directly, or leave empty to use Firebase AI Logic automatically."
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp
@@ -348,7 +354,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = geminiApiKeyInput,
                         onValueChange = { geminiApiKeyInput = it },
-                        label = { Text("Gemini API Key (Opsional)") },
+                        label = { Text(tr("Gemini API Key (Opsional)", "Gemini API Key (Optional)")) },
                         placeholder = { Text("AIza...") },
                         singleLine = true,
                         visualTransformation = if (showApiKeyText) VisualTransformation.None else PasswordVisualTransformation(),
@@ -379,7 +385,7 @@ fun ProfileScreen(
                                 .weight(1f)
                                 .height(46.dp)
                         ) {
-                            Text("Simpan API Key", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(tr("Simpan API Key", "Save API Key"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         if (geminiApiKeyInput.isNotBlank()) {
                             OutlinedButton(
@@ -390,7 +396,7 @@ fun ProfileScreen(
                                 shape = CircleShape,
                                 modifier = Modifier.height(46.dp)
                             ) {
-                                Text("Hapus", fontSize = 12.sp)
+                                Text(tr("Hapus", "Clear"), fontSize = 12.sp)
                             }
                         }
                     }
@@ -411,11 +417,46 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = editingName,
                         onValueChange = { editingName = it },
-                        label = { Text("Nama pengguna") },
+                        label = { Text(tr("Nama pengguna", "Display Name")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp)
                     )
+
+                    // Full App Language Switcher (Bahasa Indonesia / English)
+                    val langPillBg = cmrActivePillContainerColor()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("Bahasa Aplikasi", "App Language"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("id" to "Bahasa Indonesia", "en" to "English").forEach { (code, label) ->
+                                val selected = state.language == code
+                                Surface(
+                                    onClick = { viewModel.setLanguage(code) },
+                                    shape = CircleShape,
+                                    color = if (selected) langPillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("profile_lang_$code")
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -423,8 +464,8 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Mode Gelap", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text("Tampilan tema malam yang nyaman", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Mode Gelap", "Dark Mode"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(tr("Tampilan tema malam yang nyaman", "Comfortable night theme"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = state.darkTheme,
@@ -448,8 +489,8 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Alarm & Notifikasi Pengingat", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text("Bunyikan notifikasi sesuai jadwal agenda & tugas", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Alarm & Notifikasi Pengingat", "Alarms & Reminder Notifications"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(tr("Bunyikan notifikasi sesuai jadwal agenda & tugas", "Alert you for scheduled events & tasks"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = state.notificationsEnabled,
@@ -480,9 +521,12 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Jadwal & Pengingat Sholat", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(tr("Jadwal & Pengingat Sholat", "Daily Prayer Schedule"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(
-                                "Tampilkan countdown di Beranda & jeda otomatis di Capi AI",
+                                tr(
+                                    "Tampilkan countdown di Beranda & jeda otomatis di Capi AI",
+                                    "Show countdown on Home & smart prayer buffer in Capi AI"
+                                ),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -496,7 +540,7 @@ fun ProfileScreen(
 
                     if (state.prayerReminderEnabled) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Kota Jadwal Sholat (${state.prayerCity})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("${tr("Kota Jadwal Sholat", "Prayer Times City")} (${state.prayerCity})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -526,7 +570,7 @@ fun ProfileScreen(
 
                     // Daily Water Goal Selector
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Target Minum Air Harian", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(tr("Target Minum Air Harian", "Daily Hydration Goal"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(6, 8, 10).forEach { goal ->
                                 val selected = state.waterGoalGlasses == goal
@@ -537,7 +581,7 @@ fun ProfileScreen(
                                     border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
                                     Text(
-                                        text = "$goal gelas (${goal * 250}ml)",
+                                        text = "$goal ${tr("gelas", "cups")} (${goal * 250}ml)",
                                         fontSize = 11.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -549,7 +593,7 @@ fun ProfileScreen(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Zona Waktu", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(tr("Zona Waktu", "Timezone"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("WIB", "WITA", "WIT").forEach { tz ->
                                 val selected = state.timezone == tz
@@ -605,7 +649,7 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .height(46.dp)
                     ) {
-                        Text("Buka Panduan & Onboarding Aplikasi", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Buka Panduan & Onboarding Aplikasi", "Replay App Onboarding & Guide"), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

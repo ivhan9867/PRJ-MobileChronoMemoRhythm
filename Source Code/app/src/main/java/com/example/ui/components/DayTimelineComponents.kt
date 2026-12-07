@@ -31,6 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.screens.CalendarCombinedItem
 import com.example.ui.theme.*
 import com.example.util.RhythmEngine
@@ -172,7 +175,7 @@ fun TimelineNowIndicator(
                 .background(CMRDanger.copy(alpha = 0.65f))
         )
         Text(
-            text = "Sekarang",
+            text = tr("Sekarang", "Now"),
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = CMRDanger
@@ -234,7 +237,7 @@ fun TimelineFreeSlotRow(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Luang ${DayTimelineHelper.formatDurationIndonesian(slot.durationMinutes)} (${slot.startTime}–${slot.endTime})",
+                        text = "${tr("Luang", "Free")} ${DayTimelineHelper.formatDurationIndonesian(slot.durationMinutes)} (${slot.startTime}–${slot.endTime})",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -247,7 +250,7 @@ fun TimelineFreeSlotRow(
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                         modifier = Modifier.height(28.dp)
                     ) {
-                        Text("Fokus", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Fokus", "Focus"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(
                         onClick = onAddEvent,
@@ -319,7 +322,7 @@ fun TimelineEventRow(
                 )
             } else if (item.isTask) {
                 Text(
-                    text = "Tenggat",
+                    text = tr("Tenggat", "Due"),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
@@ -457,23 +460,25 @@ fun CalendarDistinctCard(
         ),
         label = "task_check_bounce"
     )
+    val lang = LocalAppLanguage.current
+    val baseEventToneBg = cmrTintedCardColor(cmrEventTone(item.type))
+    val taskTintBg = cmrTintedCardColor(if (item.isClassAssignment) CMRCardTone.LAVENDER else CMRCardTone.SUNNY)
     val cardContainerColor by animateColorAsState(
         targetValue = when {
-            ongoingProgress != null -> CMRMint.copy(alpha = 0.08f)
-            item.isClassAssignment && !item.isDone -> MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
-            item.isTask && !item.isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-            item.isTask && item.isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
-            else -> MaterialTheme.colorScheme.surface
+            ongoingProgress != null -> cmrTintedCardColor(CMRCardTone.MINT)
+            item.isTask && item.isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            item.isTask -> taskTintBg
+            else -> baseEventToneBg
         },
         animationSpec = tween(250),
         label = "card_container_color"
     )
 
     val borderStroke = when {
-        hasConflict -> BorderStroke(1.4.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = conflictBorderAlpha))
-        ongoingProgress != null -> BorderStroke(1.3.dp, CMRMint.copy(alpha = 0.7f))
-        item.isClassAssignment && !item.isDone -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        hasConflict -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = conflictBorderAlpha))
+        ongoingProgress != null -> BorderStroke(1.4.dp, CMRMint.copy(alpha = 0.7f))
+        item.isClassAssignment && !item.isDone -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 
     val durationLabel = remember(item.time, item.end, item.isTask) {
@@ -482,9 +487,10 @@ fun CalendarDistinctCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(15.dp),
+        shape = RoundedCornerShape(20.dp),
         color = cardContainerColor,
         border = borderStroke,
+        shadowElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
             .alpha(doneAlpha)
@@ -568,9 +574,9 @@ fun CalendarDistinctCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val badgeText = when {
-                            item.isClassAssignment -> "Tugas Kelas"
-                            item.isTask -> "Tugas"
-                            else -> item.type
+                            item.isClassAssignment -> tr("Tugas Kelas", "Class Task")
+                            item.isTask -> tr("Tugas", "Task")
+                            else -> CMRLang.eventTypeLabel(item.type, lang)
                         }
                         val badgeIcon = when {
                             item.isClassAssignment -> Icons.Default.School

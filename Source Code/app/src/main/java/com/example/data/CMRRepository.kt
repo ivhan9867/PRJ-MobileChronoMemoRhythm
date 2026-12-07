@@ -524,6 +524,7 @@ class CMRRepository(private val context: Context) {
             val waterDate = root.optString("waterDate", "")
             val prayerReminderEnabled = root.optBoolean("prayerReminderEnabled", true)
             val prayerCity = root.optString("prayerCity", "Jakarta").ifBlank { "Jakarta" }
+            val language = root.optString("language", "id").let { if (it == "en") "en" else "id" }
 
             val dismissedKeysArray = root.optJSONArray("dismissedReminderKeys")
             val dismissedReminderKeys = if (dismissedKeysArray != null) {
@@ -590,7 +591,8 @@ class CMRRepository(private val context: Context) {
                 waterGoalGlasses = waterGoalGlasses,
                 waterDate = waterDate,
                 prayerReminderEnabled = prayerReminderEnabled,
-                prayerCity = prayerCity
+                prayerCity = prayerCity,
+                language = language
             )
         } catch (_: Exception) {
             CMRDefaults.createInitialState()
@@ -891,6 +893,7 @@ class CMRRepository(private val context: Context) {
             root.put("waterDate", state.waterDate)
             root.put("prayerReminderEnabled", state.prayerReminderEnabled)
             root.put("prayerCity", state.prayerCity)
+            root.put("language", state.language)
 
             val dismissedKeysArray = JSONArray()
             state.dismissedReminderKeys.takeLast(250).forEach { dismissedKeysArray.put(it) }

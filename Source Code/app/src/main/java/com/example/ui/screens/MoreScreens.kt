@@ -34,6 +34,7 @@ import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.i18n.tr
 import com.example.ui.theme.CMRLimeMint
 import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.ObsidianHeroGradient
@@ -65,12 +66,12 @@ fun MoreScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Lainnya",
+                    text = tr("Lainnya", "More"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Catatan, pemulihan ritme, dan pengaturan akun.",
+                    text = tr("Capi AI, catatan, pemulihan ritme, dan pengaturan.", "Capi AI, notes, rhythm recovery, and settings."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -171,7 +172,7 @@ fun MoreScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Capi AI · Asisten Ritme",
+                                    text = tr("Capi AI · Asisten Ritme", "Capi AI · Rhythm Assistant"),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     color = Color.White
@@ -190,7 +191,10 @@ fun MoreScreen(
                                 }
                             }
                             Text(
-                                text = "Minta Capi susun jadwal belajar, rapikan bentrok, & jaga waktu sholatmu.",
+                                text = tr(
+                                    "Minta Capi susun jadwal belajar, rapikan bentrok, & jaga waktu sholatmu.",
+                                    "Ask Capi to plan study blocks, fix conflicts & respect prayer times."
+                                ),
                                 fontSize = 11.5.sp,
                                 color = Color.White.copy(alpha = 0.74f),
                                 lineHeight = 16.sp
@@ -209,9 +213,13 @@ fun MoreScreen(
         // Knowledge & Notes group
         item {
             MenuGroupCard(
-                title = "CATATAN & PENGETAHUAN",
+                title = tr("CATATAN & PENGETAHUAN", "NOTES & KNOWLEDGE"),
                 items = listOf(
-                    MenuItemData("Catatan", "${state.notes.size} catatan multimedia & tautan", Icons.Default.EditNote) {
+                    MenuItemData(
+                        tr("Catatan", "Notes"),
+                        "${state.notes.size} ${tr("catatan multimedia & tautan", "multimedia notes & links")}",
+                        Icons.Default.EditNote
+                    ) {
                         viewModel.navigateToSub(SubRoute.Catatan)
                     }
                 )
@@ -221,20 +229,20 @@ fun MoreScreen(
         // Rhythm & Recovery group
         item {
             MenuGroupCard(
-                title = "RITME & PEMULIHAN",
+                title = tr("RITME & PEMULIHAN", "RHYTHM & RECOVERY"),
                 items = listOf(
                     MenuItemData(
-                        "Musik Fokus",
+                        tr("Musik Fokus", "Focus Music"),
                         if (state.music.isStarted && track != null) track.title
-                        else if (state.tracks.isNotEmpty()) "${state.tracks.size} lagu siap diputar"
-                        else "Pindai & putar musik lokal",
+                        else if (state.tracks.isNotEmpty()) "${state.tracks.size} ${tr("lagu siap diputar", "tracks ready to play")}"
+                        else tr("Pindai & putar musik lokal", "Scan & play local study music"),
                         Icons.Default.Headphones
                     ) {
                         viewModel.navigateToSub(SubRoute.Musik)
                     },
                     MenuItemData(
-                        "Jam Tidur",
-                        "Jadwal ${state.sleepSchedule.bedtime} – ${state.sleepSchedule.wakeTime} & log kualitas",
+                        tr("Jam Tidur", "Sleep Rhythm"),
+                        "${tr("Jadwal", "Schedule")} ${state.sleepSchedule.bedtime} – ${state.sleepSchedule.wakeTime} & ${tr("log kualitas", "quality log")}",
                         Icons.Default.NightsStay
                     ) {
                         viewModel.navigateToSub(SubRoute.JamTidur)
@@ -246,21 +254,25 @@ fun MoreScreen(
         // Help & Settings group
         item {
             MenuGroupCard(
-                title = "PENGATURAN & PANDUAN",
+                title = tr("PENGATURAN & PANDUAN", "SETTINGS & GUIDE"),
                 items = listOf(
-                    MenuItemData("Profil & Pengaturan", "Akun Google, Tema Gelap, Notifikasi & API Key", Icons.Default.Settings) {
+                    MenuItemData(
+                        tr("Profil & Pengaturan", "Profile & Settings"),
+                        tr("Bahasa ID/EN, Akun Google, Sholat, Tema & API Key", "Language ID/EN, Google, Prayer, Theme & API Key"),
+                        Icons.Default.Settings
+                    ) {
                         viewModel.navigateToSub(SubRoute.Profil)
                     },
                     MenuItemData(
-                        "Pusat Panduan & Tutorial",
-                        "Buka petunjuk lengkap semua fitur kapan saja",
+                        tr("Pusat Panduan & Tutorial", "Guide & Tutorial Center"),
+                        tr("Buka petunjuk lengkap semua fitur kapan saja", "Open full guides for every feature anytime"),
                         Icons.AutoMirrored.Filled.MenuBook
                     ) {
                         showTutorialCenter = true
                     },
                     MenuItemData(
-                        "Panduan Onboarding Aplikasi",
-                        "Lihat kembali pengenalan fitur utama ChronoMemo",
+                        tr("Panduan Onboarding Aplikasi", "Replay App Onboarding"),
+                        tr("Lihat kembali pengenalan fitur utama ChronoMemo", "Revisit ChronoMemo's core feature intro"),
                         Icons.AutoMirrored.Filled.HelpOutline
                     ) {
                         viewModel.openIntro()

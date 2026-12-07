@@ -38,6 +38,8 @@ import com.example.data.CMRDefaults
 import com.example.model.MainTab
 import com.example.model.MusicPlayerState
 import com.example.model.TrackItem
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -324,6 +326,8 @@ fun CMRBottomNav(
                         label = "nav_tint_${tab.name}"
                     )
 
+                    val lang = LocalAppLanguage.current
+                    val tabLabel = CMRLang.tabTitle(tab, lang)
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -340,14 +344,14 @@ fun CMRBottomNav(
                         ) {
                             Icon(
                                 imageVector = icon,
-                                contentDescription = tab.title,
+                                contentDescription = tabLabel,
                                 tint = contentTint,
                                 modifier = Modifier
                                     .size(20.dp)
                                     .scale(iconScale)
                             )
                             Text(
-                                text = tab.title,
+                                text = tabLabel,
                                 fontSize = 9.5.sp,
                                 maxLines = 1,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

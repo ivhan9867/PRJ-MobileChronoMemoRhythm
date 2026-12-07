@@ -64,6 +64,9 @@ import com.example.auth.AuthManager
 import com.example.data.CMRDefaults
 import com.example.data.ClassInviteLinkHelper
 import com.example.model.*
+import com.example.ui.i18n.CMRLang
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.util.QuickCaptureParser
 import com.example.util.QuickCaptureType
@@ -148,13 +151,16 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Tangkap Cepat",
+                text = tr("Tangkap Cepat", "Quick Capture"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Ketik 1 baris (mis. \"Presentasi IMK besok 10:00\") atau pilih formulir lengkap.",
+                text = tr(
+                    "Ketik 1 baris (mis. \"Presentasi IMK besok 10:00\") atau pilih formulir lengkap.",
+                    "Type 1 line (e.g. \"HCI Presentation tomorrow 10:00\") or pick a full form."
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -319,7 +325,7 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Tanya Capi AI",
+                                text = tr("Tanya Capi AI", "Ask Capi AI"),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = Color.White
@@ -338,7 +344,10 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                             }
                         }
                         Text(
-                            text = "Susun jadwal kuliah & tugas otomatis anti bentrok",
+                            text = tr(
+                                "Susun jadwal kuliah & tugas otomatis anti bentrok",
+                                "Auto-plan study blocks & tasks with zero conflicts"
+                            ),
                             fontSize = 11.sp,
                             color = Color.White.copy(alpha = 0.74f)
                         )
@@ -354,7 +363,7 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
         }
 
         Text(
-            text = "ATAU BUKA FORMULIR LENGKAP",
+            text = tr("ATAU BUKA FORMULIR LENGKAP", "OR OPEN FULL FORM"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 1.sp
@@ -362,12 +371,12 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
 
         val rows = listOf(
             listOf(
-                Triple("Acara", Icons.Outlined.CalendarMonth, SheetType.Event),
-                Triple("Tugas", Icons.Outlined.CheckCircle, SheetType.Task)
+                Triple("Acara", tr("Acara", "Event"), Icons.Outlined.CalendarMonth to SheetType.Event),
+                Triple("Tugas", tr("Tugas", "Task"), Icons.Outlined.CheckCircle to SheetType.Task)
             ),
             listOf(
-                Triple("Catatan", Icons.Outlined.EditNote, SheetType.Note),
-                Triple("Sesi belajar", Icons.AutoMirrored.Outlined.MenuBook, SheetType.FocusSchedule)
+                Triple("Catatan", tr("Catatan", "Note"), Icons.Outlined.EditNote to SheetType.Note),
+                Triple("Sesi belajar", tr("Sesi belajar", "Study Session"), Icons.AutoMirrored.Outlined.MenuBook to SheetType.FocusSchedule)
             )
         )
 
@@ -376,13 +385,14 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                rowItems.forEach { (label, icon, target) ->
+                rowItems.forEach { (tagKey, displayLabel, iconAndTarget) ->
+                    val (icon, target) = iconAndTarget
                     CMRBentoCard(
                         onClick = { viewModel.openSheet(target) },
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("quick_action_${label.lowercase()}")
+                            .testTag("quick_action_${tagKey.lowercase()}")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 15.dp),
@@ -399,11 +409,12 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                                 Icon(icon, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(20.dp))
                             }
                             Text(
-                                text = label,
+                                text = displayLabel,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1486,10 +1497,10 @@ private fun TaskEditorContent(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = when {
-                    isClassMode && classAssignment != null -> "Ubah Tugas Kelas"
-                    isClassMode -> "Bagikan Tugas Kelas"
-                    task != null -> "Ubah Tugas"
-                    else -> "Tambah Tugas"
+                    isClassMode && classAssignment != null -> tr("Ubah Tugas Kelas", "Edit Class Assignment")
+                    isClassMode -> tr("Bagikan Tugas Kelas", "Share Class Assignment")
+                    task != null -> tr("Ubah Tugas", "Edit Task")
+                    else -> tr("Tambah Tugas", "Add New Task")
                 },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold
@@ -1647,7 +1658,8 @@ private fun TaskEditorContent(
             )
         }
 
-        Text("Prioritas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(tr("Prioritas", "Priority"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        val lang = LocalAppLanguage.current
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1670,7 +1682,7 @@ private fun TaskEditorContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = item,
+                            text = CMRLang.priorityLabel(item, lang),
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) prioFg else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1771,9 +1783,9 @@ private fun TaskEditorContent(
         ) {
             Text(
                 when {
-                    isClassMode && classAssignment != null -> "Simpan Perubahan Tugas"
-                    isClassMode -> "Bagikan Tugas Kelas"
-                    else -> "Simpan Tugas"
+                    isClassMode && classAssignment != null -> tr("Simpan Perubahan Tugas", "Save Task Changes")
+                    isClassMode -> tr("Bagikan Tugas Kelas", "Share Class Task")
+                    else -> tr("Simpan Tugas", "Save Task")
                 },
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
@@ -1971,10 +1983,10 @@ private fun EventEditorContent(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = when {
-                    isClassMode && classSchedule != null -> "Ubah Jadwal Kelas"
-                    isClassMode -> "Bagikan Jadwal Kelas"
-                    event != null -> "Ubah Acara"
-                    else -> "Tambah Acara"
+                    isClassMode && classSchedule != null -> tr("Ubah Jadwal Kelas", "Edit Class Schedule")
+                    isClassMode -> tr("Bagikan Jadwal Kelas", "Share Class Schedule")
+                    event != null -> tr("Ubah Acara", "Edit Event")
+                    else -> tr("Tambah Acara", "Add Event")
                 },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold
@@ -2634,9 +2646,9 @@ private fun EventEditorContent(
         ) {
             Text(
                 when {
-                    isClassMode && classSchedule != null -> "Simpan Perubahan Jadwal"
-                    isClassMode -> "Bagikan Jadwal Kelas"
-                    else -> "Simpan Acara"
+                    isClassMode && classSchedule != null -> tr("Simpan Perubahan Jadwal", "Save Schedule Changes")
+                    isClassMode -> tr("Bagikan Jadwal Kelas", "Share Class Schedule")
+                    else -> tr("Simpan Acara", "Save Event")
                 },
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp

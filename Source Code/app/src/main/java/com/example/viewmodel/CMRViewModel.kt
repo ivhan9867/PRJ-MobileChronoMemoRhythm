@@ -368,6 +368,119 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Kota jadwal sholat diatur ke ${city.name} (${city.timezoneLabel})")
     }
 
+    fun setLanguage(lang: String) {
+        val safeLang = if (lang.equals("en", ignoreCase = true)) "en" else "id"
+        _state.update { it.copy(language = safeLang) }
+        persist()
+        showToast(
+            if (safeLang == "en") "Language switched to English"
+            else "Bahasa aplikasi diatur ke Bahasa Indonesia"
+        )
+    }
+
+    fun triggerInstantEventReminder(event: CalendarEventItem) {
+        val current = _state.value
+        val isEn = current.language == "en"
+        val todayKey = CMRDefaults.toDateKey()
+        val waterToday = if (current.waterDate == todayKey) current.waterGlassesToday else 0
+        val waterGoal = current.waterGoalGlasses.coerceIn(4, 16)
+
+        val wellnessHint = buildString {
+            if (waterToday < waterGoal) {
+                append(
+                    if (isEn) " · Stay hydrated ($waterToday/$waterGoal glasses)"
+                    else " · Jangan lupa minum air ($waterToday/$waterGoal gelas)"
+                )
+            }
+            if (current.prayerReminderEnabled) {
+                val schedule = com.example.util.PrayerTimesCalculator.calculate(
+                    cityName = current.prayerCity,
+                    fallbackTimezone = current.timezone
+                )
+                val nextPrayer = com.example.util.PrayerTimesCalculator.getNextPrayer(schedule)
+                val prayerLabel = com.example.ui.i18n.CMRLang.prayerName(nextPrayer.name, current.language)
+                append(
+                    if (isEn) " · Next prayer: $prayerLabel ${nextPrayer.timeHHmm}"
+                    else " · Sholat berikutnya: $prayerLabel ${nextPrayer.timeHHmm}"
+                )
+            }
+        }
+
+        val loc = event.location.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+        val notifTitle = if (isEn) "Agenda Reminder · ${event.title}" else "Pengingat Agenda · ${event.title}"
+        val notifMsg = "${event.date} (${event.time}–${event.end})$loc$wellnessHint"
+
+        // Fire real Android system push notification immediately
+        ReminderScheduler.showSystemNotification(
+            context = getApplication(),
+            notificationId = ReminderScheduler.requestCodeFor("event", event.id),
+            title = notifTitle,
+            message = notifMsg
+        )
+        // Also ensure timed alarm is scheduled if notifications are enabled
+        if (current.notificationsEnabled) {
+            ReminderScheduler.scheduleEventReminder(getApplication(), event)
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val uniqueNotifId = maxOf(nowMs, (current.notifications.maxOfOrNull { it.id } ?: 0L) + 1L)
+        val item = NotificationItem(
+            id = uniqueNotifId,
+            title = notifTitle,
+            message = notifMsg,
+            timestamp = nowMs,
+            isRead = false,
+            type = "event",
+            targetId = event.id,
+            dateKey = event.date
+        )
+        _state.update { s ->
+            val updated = listOf(item) + s.notifications
+            s.copy(
+                notifications = updated,
+                unreadNotifications = updated.count { !it.isRead }
+            )
+        }
+        persist()
+        showToast(
+            if (isEn) "Push reminder sent for \"${event.title}\""
+            else "Notifikasi pengingat dikirim untuk \"${event.title}\""
+        )
+    }
+
+    fun startFocusFromEvent(event: CalendarEventItem) {
+        val current = _state.value
+        val isEn = current.language == "en"
+        val startMin = com.example.util.RhythmEngine.parseMinutesOfDay(event.time)
+        val endMin = com.example.util.RhythmEngine.parseMinutesOfDay(event.end)
+        val eventDuration = if (startMin != null && endMin != null && endMin > startMin) {
+            (endMin - startMin).coerceIn(15, 60)
+        } else {
+            current.studySchedule.focusMinutes.coerceIn(15, 60)
+        }
+
+        _focusRunning.value = false
+        focusJob?.cancel()
+        _pomodoroPhase.value = PomodoroPhase.FOCUS
+        _state.update { s ->
+            s.copy(
+                studySchedule = s.studySchedule.copy(
+                    subject = event.title,
+                    linkedTaskTitle = event.title,
+                    focusMinutes = eventDuration
+                )
+            )
+        }
+        _focusSecondsLeft.value = eventDuration * 60
+        persist()
+        _focusHubTab.value = FocusHubTab.POMODORO
+        navigateToTab(MainTab.Fokus)
+        showToast(
+            if (isEn) "Pomodoro ready for \"${event.title}\" (${eventDuration}m) — remember to drink water!"
+            else "Pomodoro siap untuk \"${event.title}\" (${eventDuration}m) — jangan lupa minum air!"
+        )
+    }
+
     fun updateCoursePinnedNotice(courseId: Long, notice: String) {
         val cleaned = notice.trim().take(200)
         val targetCourse = _state.value.courses.find { it.id == courseId } ?: return
@@ -3121,7 +3234,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 sleepSchedule = snapshot.sleepSchedule,
                 timezone = snapshot.timezone,
                 dailyMood = effectiveMood,
-                prayerTimesContext = prayerContext
+                prayerTimesContext = prayerContext,
+                language = snapshot.language
             )
             val modelMsg = AgentMessageItem(
                 role = "model",

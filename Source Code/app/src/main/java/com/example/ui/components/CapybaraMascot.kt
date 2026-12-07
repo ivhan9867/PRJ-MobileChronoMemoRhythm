@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1081,7 +1082,7 @@ fun CapybaraWelcomeTransitionOverlay(
                                                     .background(CMRLimeMint)
                                             )
                                             Text(
-                                                text = if (isGoogleAccount) "GOOGLE TERSINKRON" else "RUANG RITME SIAP",
+                                                text = if (isGoogleAccount) tr("GOOGLE TERSINKRON", "GOOGLE SYNCED") else tr("RUANG RITME SIAP", "RHYTHM SPACE READY"),
                                                 fontSize = 9.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.9.sp,
@@ -1091,14 +1092,17 @@ fun CapybaraWelcomeTransitionOverlay(
                                     }
 
                                     Text(
-                                        text = "Halo, $safeName!",
+                                        text = "${tr("Halo", "Hi")}, $safeName!",
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
                                     )
 
                                     Text(
-                                        text = "Capi menyiapkan jadwal & ritme terbaikmu hari ini.",
+                                        text = tr(
+                                            "Capi menyiapkan jadwal & ritme terbaikmu hari ini.",
+                                            "Capi is preparing your schedule & best rhythm today."
+                                        ),
                                         fontSize = 12.sp,
                                         color = Color.White.copy(alpha = 0.74f),
                                         lineHeight = 17.sp

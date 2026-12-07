@@ -142,7 +142,8 @@ class AgendaAgentService(
         sleepSchedule: SleepScheduleConfig? = null,
         timezone: String = "WIB",
         dailyMood: String = "Stabil",
-        prayerTimesContext: String = ""
+        prayerTimesContext: String = "",
+        language: String = "id"
     ): AgentAgendaResult {
         val now = Date()
         val todayStr = CMRDefaults.toDateKey(now)
@@ -159,7 +160,14 @@ class AgendaAgentService(
             prayerTimesContext = prayerTimesContext
         )
 
+        val langInstruction = if (language.equals("en", ignoreCase = true)) {
+            "IMPORTANT: Reply naturally, warmly, and concisely in ENGLISH as Capi."
+        } else {
+            "PENTING: Jawab ramah, ringkas, dan jelas dalam Bahasa Indonesia sebagai Capi."
+        }
+
         val currentTurnText = """
+            $langInstruction
             Konteks saat ini ($todayReadable · Zona Waktu $timezone):
             $existingSummary
 
@@ -247,7 +255,8 @@ class AgendaAgentService(
             todayStr = todayStr,
             currentEvents = currentEvents,
             currentTasks = currentTasks,
-            fallbackReason = lastErrorReason ?: "Tidak terhubung ke server AI"
+            fallbackReason = lastErrorReason ?: if (language == "en") "Unable to reach AI server" else "Tidak terhubung ke server AI",
+            language = language
         )
     }
 
@@ -618,21 +627,29 @@ class AgendaAgentService(
         todayStr: String,
         currentEvents: List<CalendarEventItem>,
         currentTasks: List<TaskItem>,
-        fallbackReason: String
+        fallbackReason: String,
+        language: String = "id"
     ): AgentAgendaResult {
         val lower = userPrompt.trim().lowercase()
+        val isEn = language.equals("en", ignoreCase = true)
 
         // 1. General greetings / queries
-        if (lower in listOf("halo", "hai", "hello", "hi", "halo capi", "hai capi", "capi", "halo taurus", "hai taurus", "siapa kamu", "kamu siapa", "bisa apa")) {
+        if (lower in listOf("halo", "hai", "hello", "hi", "halo capi", "hai capi", "capi", "hi capi", "hello capi", "halo taurus", "hai taurus", "siapa kamu", "kamu siapa", "bisa apa", "who are you")) {
             return AgentAgendaResult(
-                replyMessage = "Halo! Saya Capi, Asisten AI Agenda & Ritme Mahasiswa di ChronoMemo. " +
-                    "Saya bisa membantu Anda merancang jadwal belajar, menghindari bentrok waktu sholat & tidur, " +
-                    "dan menyiapkan to-do list agar ritme harimu seimbang. " +
-                    "Coba ketik: 'Atur jadwal padat besok: kuliah jam 08:00-11:00 dan rapat jam 14:00' atau pilih saran di bawah!",
+                replyMessage = if (isEn) {
+                    "Hi! I'm Capi, your AI Agenda & Student Rhythm Assistant in ChronoMemo. " +
+                        "I can help you plan study blocks, avoid sleep & prayer conflicts, and organize your tasks cleanly. " +
+                        "Try typing: 'Schedule class tomorrow 08:00-11:00 and meeting at 14:00' or tap a quick suggestion below!"
+                } else {
+                    "Halo! Saya Capi, Asisten AI Agenda & Ritme Mahasiswa di ChronoMemo. " +
+                        "Saya bisa membantu Anda merancang jadwal belajar, menghindari bentrok waktu sholat & tidur, " +
+                        "dan menyiapkan to-do list agar ritme harimu seimbang. " +
+                        "Coba ketik: 'Atur jadwal padat besok: kuliah jam 08:00-11:00 dan rapat jam 14:00' atau pilih saran di bawah!"
+                },
                 suggestedEvents = emptyList(),
                 suggestedTasks = emptyList(),
                 isOfflineFallback = true,
-                modelUsed = "Mode Offline",
+                modelUsed = if (isEn) "Offline Mode" else "Mode Offline",
                 fallbackReason = fallbackReason
             )
         }
@@ -851,17 +868,22 @@ class AgendaAgentService(
             )
         }
 
-        val dateLabel = if (targetDate == todayStr) "hari ini" else "tanggal $targetDate"
-        val message = "Capi telah merancang agenda terstruktur untuk $dateLabel. " +
-            "Terdapat ${generatedEvents.size} jadwal acara dan ${generatedTasks.size} daftar tugas. " +
-            "Centang item yang diinginkan di bawah lalu klik 'Terapkan' untuk menyimpannya!"
+        val dateLabel = if (targetDate == todayStr) (if (isEn) "today" else "hari ini") else targetDate
+        val message = if (isEn) {
+            "Capi designed a structured agenda for $dateLabel with ${generatedEvents.size} events and ${generatedTasks.size} tasks. " +
+                "Check the items you want below and tap 'Apply' to save them!"
+        } else {
+            "Capi telah merancang agenda terstruktur untuk $dateLabel. " +
+                "Terdapat ${generatedEvents.size} jadwal acara dan ${generatedTasks.size} daftar tugas. " +
+                "Centang item yang diinginkan di bawah lalu klik 'Terapkan' untuk menyimpannya!"
+        }
 
         return AgentAgendaResult(
             replyMessage = message,
             suggestedEvents = generatedEvents,
             suggestedTasks = generatedTasks,
             isOfflineFallback = true,
-            modelUsed = "Mode Offline",
+            modelUsed = if (isEn) "Offline Mode" else "Mode Offline",
             fallbackReason = fallbackReason
         )
     }

@@ -33,6 +33,7 @@ import com.example.model.SheetType
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.i18n.tr
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRObsidian
 import com.example.ui.theme.CMRPrimary
@@ -101,7 +102,7 @@ fun NotesScreen(
         OutlinedTextField(
             value = search,
             onValueChange = { viewModel.setNoteSearch(it) },
-            placeholder = { Text("Cari judul atau isi catatan") },
+            placeholder = { Text(tr("Cari judul atau isi catatan", "Search note titles or content")) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
@@ -126,7 +127,14 @@ fun NotesScreen(
                 .padding(bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Semua", "Disematkan", "Pribadi", "Kelas", "Belajar", "Ide").forEach { f ->
+            listOf(
+                "Semua" to tr("Semua", "All"),
+                "Disematkan" to tr("Disematkan", "Pinned"),
+                "Pribadi" to tr("Pribadi", "Personal"),
+                "Kelas" to tr("Kelas", "Class"),
+                "Belajar" to tr("Belajar", "Study"),
+                "Ide" to tr("Ide", "Ideas")
+            ).forEach { (f, displayLabel) ->
                 val selected = filter == f
                 Surface(
                     onClick = { viewModel.setNoteFilter(f) },
@@ -136,7 +144,7 @@ fun NotesScreen(
                     shadowElevation = if (selected) 4.dp else 1.dp
                 ) {
                     Text(
-                        text = f,
+                        text = displayLabel,
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -164,7 +172,11 @@ fun NotesScreen(
                         size = 116.dp
                     )
                     Text(
-                        text = if (state.notes.isNotEmpty()) "Tidak ada catatan yang cocok." else "Catatan pertamamu menunggu untuk ditulis.",
+                        text = if (state.notes.isNotEmpty()) {
+                            tr("Tidak ada catatan yang cocok.", "No matching notes found.")
+                        } else {
+                            tr("Catatan pertamamu menunggu untuk ditulis.", "Your first note is waiting to be written.")
+                        },
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -317,7 +329,7 @@ fun NotesScreen(
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Catatan baru", fontWeight = FontWeight.Bold)
+            Text(tr("Catatan baru", "New note"), fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
