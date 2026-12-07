@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,25 +27,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.model.CMRState
 import com.example.model.SubRoute
-import com.example.ui.components.AllSessionTutorials
-import com.example.ui.components.CMRBentoCard
-import com.example.ui.components.CapybaraMascot
-import com.example.ui.components.CapybaraMood
-import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.*
 import com.example.ui.i18n.tr
-import com.example.ui.theme.CMRObsidian
-import com.example.ui.theme.CMRPrimary
-import com.example.ui.theme.DarkBg
-import com.example.ui.theme.PrimaryGradient
+import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun MoreScreen(
@@ -48,14 +51,59 @@ fun MoreScreen(
     viewModel: CMRViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val activePillBg = cmrActivePillContainerColor()
+
     val initials = state.userName.trim().split("\\s+".toRegex())
         .mapNotNull { it.firstOrNull()?.uppercase() }
         .take(2)
         .joinToString("")
-        .ifEmpty { "CM" }
+        .ifEmpty { "U" }
 
-    val track = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
     var showTutorialCenter by remember { mutableStateOf(false) }
+    var editingName by remember { mutableStateOf(state.userName) }
+    var geminiApiKeyInput by remember { mutableStateOf(viewModel.getRuntimeGeminiApiKey()) }
+    var showApiKeyText by remember { mutableStateOf(false) }
+    val isApiKeyActive by viewModel.customGeminiApiKeyActive.collectAsState()
+
+    LaunchedEffect(state.userName) {
+        if (editingName != state.userName) {
+            editingName = state.userName
+        }
+    }
+    LaunchedEffect(editingName) {
+        if (editingName != state.userName) {
+            delay(450)
+            val cleaned = editingName.trim().ifBlank { "Pengguna" }
+            if (cleaned != state.userName) {
+                viewModel.updateUserName(cleaned)
+            }
+        }
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            viewModel.showToast(
+                if (state.language == "en") "System notification permission not enabled"
+                else "Izin notifikasi sistem belum aktif"
+            )
+        }
+    }
+
+    val locPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        if (granted) {
+            viewModel.detectAndApplyUserLocation(silent = false)
+        } else {
+            viewModel.detectAndApplyUserLocation(silent = true)
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -67,19 +115,19 @@ fun MoreScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = tr("Lainnya", "More"),
+                    text = tr("Pengaturan & Lainnya", "Settings & More"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = tr("Capi AI, catatan, pemulihan ritme, dan pengaturan.", "Capi AI, notes, rhythm recovery, and settings."),
+                    text = tr("Kelola akun, tampilan, pengingat, Gemini API Key, dan fitur pendukung.", "Manage account, appearance, reminders, Gemini API Key, and tools."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // Profile card
+        // Account & Profile Card
         item {
             CMRBentoCard(
                 onClick = { viewModel.navigateToSub(SubRoute.Profil) },
@@ -87,7 +135,7 @@ fun MoreScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -96,14 +144,14 @@ fun MoreScreen(
                             model = state.userPhotoUrl,
                             contentDescription = "Foto Profil ${state.userName}",
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(50.dp)
                                 .clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(50.dp)
                                 .clip(CircleShape)
                                 .background(PrimaryGradient),
                             contentAlignment = Alignment.Center
@@ -112,32 +160,38 @@ fun MoreScreen(
                                 text = initials,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
+                                fontSize = 17.sp
                             )
                         }
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(state.userName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(
-                            text = state.userEmail ?: "Profil, Cloud Sync & Gemini API Key",
+                            text = state.userEmail ?: tr("Ketuk untuk hubungkan Akun Google", "Tap to connect Google Account"),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (state.isLoggedIn) cmrMintAccent().copy(alpha = 0.14f) else cmrPrimaryAccent().copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = if (state.isLoggedIn) "Google ✓" else tr("Akun", "Account"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.isLoggedIn) cmrMintAccent() else cmrPrimaryAccent(),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // Featured Capi AI Assistant Banner in Menu Pilihan (Bright Pastel Hero)
+        // Featured Capi AI Assistant Banner
         item {
-            val isDark = MaterialTheme.colorScheme.background == DarkBg
             val bannerBrush = if (isDark) {
                 Brush.linearGradient(listOf(Color(0xFF212952), Color(0xFF2F2359)))
             } else {
@@ -149,12 +203,12 @@ fun MoreScreen(
             Surface(
                 onClick = { viewModel.navigateToSub(SubRoute.AsistenAI) },
                 shape = RoundedCornerShape(24.dp),
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
                     1.dp,
                     if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.90f)
                 ),
-                shadowElevation = if (isDark) 4.dp else 6.dp,
+                shadowElevation = if (isDark) 2.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("more_capi_ai_card")
@@ -163,7 +217,7 @@ fun MoreScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(bannerBrush)
-                        .padding(18.dp)
+                        .padding(16.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -171,19 +225,19 @@ fun MoreScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(54.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.85f)),
                             contentAlignment = Alignment.Center
                         ) {
                             CapybaraMascot(
                                 mood = CapybaraMood.HERO_WAVE,
-                                size = 52.dp
+                                size = 50.dp
                             )
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = tr("Capi AI", "Capi AI"),
+                                text = "Capi AI",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.5.sp,
                                 color = titleInk
@@ -208,83 +262,388 @@ fun MoreScreen(
             }
         }
 
-        // Knowledge & Notes group
+        // Compact Quick Tools Row (Catatan, Musik Fokus, Jam Tidur)
         item {
-            MenuGroupCard(
-                title = tr("CATATAN & PENGETAHUAN", "NOTES & KNOWLEDGE"),
-                items = listOf(
-                    MenuItemData(
-                        tr("Catatan", "Notes"),
-                        "${state.notes.size} ${tr("catatan multimedia & tautan", "multimedia notes & links")}",
-                        Icons.Default.EditNote
-                    ) {
-                        viewModel.navigateToSub(SubRoute.Catatan)
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                QuickToolTile(
+                    title = tr("Catatan", "Notes"),
+                    subtitle = "${state.notes.size} ${tr("item", "items")}",
+                    icon = Icons.Default.EditNote,
+                    accent = cmrPrimaryAccent(),
+                    tone = CMRCardTone.LAVENDER,
+                    onClick = { viewModel.navigateToSub(SubRoute.Catatan) },
+                    modifier = Modifier.weight(1f)
                 )
-            )
+                QuickToolTile(
+                    title = tr("Musik", "Music"),
+                    subtitle = "${state.tracks.size} ${tr("lagu", "tracks")}",
+                    icon = Icons.Default.Headphones,
+                    accent = cmrSkyAccent(),
+                    tone = CMRCardTone.SKY,
+                    onClick = { viewModel.navigateToSub(SubRoute.Musik) },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickToolTile(
+                    title = tr("Tidur", "Sleep"),
+                    subtitle = state.sleepSchedule.bedtime,
+                    icon = Icons.Default.NightsStay,
+                    accent = cmrAmberAccent(),
+                    tone = CMRCardTone.SUNNY,
+                    onClick = { viewModel.navigateToSub(SubRoute.JamTidur) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
-        // Rhythm & Recovery group
+        // Direct Primary Settings Card (Instant Access right inside Lainnya!)
         item {
-            MenuGroupCard(
-                title = tr("RITME & PEMULIHAN", "RHYTHM & RECOVERY"),
-                items = listOf(
-                    MenuItemData(
-                        tr("Air Minum", "Drink"),
-                        "${state.waterMlToday} / ${state.waterGoalMl} ml · ${tr("target & tren 7 hari", "goal & 7-day trends")}",
-                        Icons.Default.WaterDrop
-                    ) {
-                        viewModel.navigateToSub(SubRoute.Hidrasi)
-                    },
-                    MenuItemData(
-                        tr("Jadwal Ibadah", "Prayer Times"),
-                        "${state.prayerCity} · ${tr("otomatis sesuai lokasi", "synced to your location")}",
-                        Icons.Default.Mosque
-                    ) {
-                        viewModel.navigateToSub(SubRoute.Ibadah)
-                    },
-                    MenuItemData(
-                        tr("Musik Fokus", "Focus Music"),
-                        if (state.music.isStarted && track != null) track.title
-                        else if (state.tracks.isNotEmpty()) "${state.tracks.size} ${tr("lagu siap diputar", "tracks ready to play")}"
-                        else tr("Pindai & putar musik lokal", "Scan & play local study music"),
-                        Icons.Default.Headphones
-                    ) {
-                        viewModel.navigateToSub(SubRoute.Musik)
-                    },
-                    MenuItemData(
-                        tr("Jam Tidur", "Sleep Rhythm"),
-                        "${tr("Jadwal", "Schedule")} ${state.sleepSchedule.bedtime} – ${state.sleepSchedule.wakeTime} & ${tr("log kualitas", "quality log")}",
-                        Icons.Default.NightsStay
-                    ) {
-                        viewModel.navigateToSub(SubRoute.JamTidur)
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = tr("PENGATURAN UTAMA", "MAIN SETTINGS"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                    modifier = Modifier.padding(start = 4.dp)
                 )
-            )
+                CMRBentoCard(
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Display Name
+                        OutlinedTextField(
+                            value = editingName,
+                            onValueChange = { editingName = it },
+                            label = { Text(tr("Nama Pengguna", "Display Name")) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // App Language Switcher
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(tr("Bahasa Aplikasi", "App Language"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf("id" to "Bahasa Indonesia", "en" to "English").forEach { (code, label) ->
+                                    val selected = state.language == code
+                                    Surface(
+                                        onClick = { viewModel.setLanguage(code) },
+                                        shape = CircleShape,
+                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("more_lang_$code")
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+                        // Dark Mode Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tr("Mode Gelap", "Dark Mode"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(tr("Tampilan tema malam yang nyaman", "Comfortable night theme"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = state.darkTheme,
+                                onCheckedChange = { viewModel.toggleDarkTheme() }
+                            )
+                        }
+
+                        // Notifications Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tr("Alarm & Notifikasi", "Alarms & Notifications"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(tr("Pengingat jadwal acara, tugas & fokus", "Alerts for events, tasks & focus"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = state.notificationsEnabled,
+                                onCheckedChange = { turningOn ->
+                                    if (turningOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (!granted) {
+                                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    }
+                                    viewModel.toggleNotificationsEnabled()
+                                }
+                            )
+                        }
+
+                        // Prayer Schedule Toggle + Live GPS Sync
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tr("Jadwal & Pengingat Sholat", "Daily Prayer Schedule"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(
+                                    text = if (state.prayerReminderEnabled) {
+                                        "${tr("Lokasi", "Location")}: ${state.prayerCity.ifBlank { tr("Otomatis GPS", "Auto GPS") }}"
+                                    } else {
+                                        tr("Aktifkan pengingat 5 waktu sholat", "Enable 5 daily prayer reminders")
+                                    },
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.prayerReminderEnabled,
+                                onCheckedChange = { viewModel.togglePrayerReminder() }
+                            )
+                        }
+
+                        if (state.prayerReminderEnabled) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = cmrPrimaryAccent(), modifier = Modifier.size(18.dp))
+                                        Text(
+                                            text = state.prayerCity.ifBlank { tr("Deteksi lokasi GPS", "Detect GPS location") },
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            if (com.example.util.LocationHelper.hasLocationPermission(context)) {
+                                                viewModel.detectAndApplyUserLocation(silent = false)
+                                            } else {
+                                                locPermLauncher.launch(
+                                                    arrayOf(
+                                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = activePillBg
+                                    ) {
+                                        Text(
+                                            text = tr("Perbarui GPS", "Sync GPS"),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+                        // Daily Water Goal & Timezone
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(tr("Target Minum Harian", "Daily Drink Goal"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(1500, 2000, 2500).forEach { goalMl ->
+                                    val selected = state.waterGoalMl == goalMl
+                                    Surface(
+                                        onClick = { viewModel.setWaterGoalMl(goalMl) },
+                                        shape = CircleShape,
+                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Text(
+                                            text = "$goalMl ml",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(tr("Zona Waktu", "Timezone"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("WIB", "WITA", "WIT").forEach { tz ->
+                                    val selected = state.timezone == tz
+                                    Surface(
+                                        onClick = { viewModel.setTimezone(tz) },
+                                        shape = CircleShape,
+                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Text(
+                                            text = tz,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        // Help & Settings group
+        // Clean Minimal Gemini API Key Card (no dual-mode jargon!)
+        item {
+            CMRBentoCard(
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Key, contentDescription = null, tint = cmrPrimaryAccent(), modifier = Modifier.size(20.dp))
+                            Text("Gemini API Key", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        if (isApiKeyActive) {
+                            Surface(
+                                shape = CircleShape,
+                                color = cmrMintAccent().copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = tr("Aktif", "Active"),
+                                    color = cmrMintAccent(),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = geminiApiKeyInput,
+                        onValueChange = { geminiApiKeyInput = it },
+                        label = { Text("Gemini API Key") },
+                        placeholder = { Text("AIza...") },
+                        singleLine = true,
+                        visualTransformation = if (showApiKeyText) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showApiKeyText = !showApiKeyText }) {
+                                Icon(
+                                    imageVector = if (showApiKeyText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = tr("Tampilkan API Key", "Toggle API Key")
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { viewModel.saveRuntimeGeminiApiKey(geminiApiKeyInput) },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = activePillBg,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                        ) {
+                            Text(tr("Simpan", "Save"), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
+                        if (geminiApiKeyInput.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    geminiApiKeyInput = ""
+                                    viewModel.saveRuntimeGeminiApiKey("")
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.height(44.dp)
+                            ) {
+                                Text(tr("Hapus", "Clear"), fontSize = 12.5.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Guide & Support group
         item {
             MenuGroupCard(
-                title = tr("PENGATURAN & PANDUAN", "SETTINGS & GUIDE"),
+                title = tr("PANDUAN & BANTUAN", "GUIDE & HELP"),
                 items = listOf(
-                    MenuItemData(
-                        tr("Profil & Pengaturan", "Profile & Settings"),
-                        tr("Bahasa ID/EN, Akun Google, Sholat, Tema & API Key", "Language ID/EN, Google, Prayer, Theme & API Key"),
-                        Icons.Default.Settings
-                    ) {
-                        viewModel.navigateToSub(SubRoute.Profil)
-                    },
                     MenuItemData(
                         tr("Pusat Panduan & Tutorial", "Guide & Tutorial Center"),
-                        tr("Buka petunjuk lengkap semua fitur kapan saja", "Open full guides for every feature anytime"),
+                        tr("Petunjuk lengkap semua fitur aplikasi", "Full guides for every feature"),
                         Icons.AutoMirrored.Filled.MenuBook
                     ) {
                         showTutorialCenter = true
                     },
                     MenuItemData(
-                        tr("Panduan Onboarding Aplikasi", "Replay App Onboarding"),
-                        tr("Lihat kembali pengenalan fitur utama ChronoMemo", "Revisit ChronoMemo's core feature intro"),
+                        tr("Putar Ulang Onboarding", "Replay Onboarding"),
+                        tr("Lihat kembali pengenalan fitur utama", "Revisit the core feature intro"),
                         Icons.AutoMirrored.Filled.HelpOutline
                     ) {
                         viewModel.openIntro()
@@ -306,6 +665,50 @@ fun MoreScreen(
                 viewModel.resetTutorials()
             }
         )
+    }
+}
+
+@Composable
+private fun QuickToolTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    tone: CMRCardTone,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    CMRBentoCard(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = cmrTintedCardColor(tone),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.16f),
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+                }
+            }
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+            Text(
+                text = subtitle,
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

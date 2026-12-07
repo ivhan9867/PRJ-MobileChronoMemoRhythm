@@ -69,28 +69,29 @@ fun CMRAppLogo(
 
 @Composable
 fun CMRBrand(modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+    val lang = LocalAppLanguage.current
+    val greeting = remember(lang) {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        when (hour) {
+            in 4..10 -> if (lang == "en") "Good morning" else "Selamat pagi"
+            in 11..14 -> if (lang == "en") "Good afternoon" else "Selamat siang"
+            in 15..17 -> if (lang == "en") "Good afternoon" else "Selamat sore"
+            else -> if (lang == "en") "Good evening" else "Selamat malam"
+        }
+    }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
+            .padding(vertical = 2.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        CMRAppLogo(size = 32.dp, shape = RoundedCornerShape(10.dp), elevation = 2.dp)
+        CMRAppLogo(size = 32.dp, shape = CircleShape, elevation = 2.dp)
         Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp)) {
-                    append("Chrono")
-                }
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp)) {
-                    append("Memo")
-                }
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)) {
-                    append(".")
-                }
-            },
-            fontSize = 17.sp,
+            text = greeting,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1
         )

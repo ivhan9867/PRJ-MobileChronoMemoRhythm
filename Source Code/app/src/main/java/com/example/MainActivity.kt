@@ -11,9 +11,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
@@ -83,6 +85,9 @@ class MainActivity : ComponentActivity() {
             val zenFocusMode by viewModel.zenFocusMode.collectAsState()
             val welcomeTransition by viewModel.welcomeTransition.collectAsState()
 
+            // Show creative animated Splash Screen once on app launch
+            var showSplash by rememberSaveable { mutableStateOf(true) }
+
             // For returning users who already completed onboarding, prompt location permission once so prayer times match real GPS
             var promptedLocationOnEntry by rememberSaveable { mutableStateOf(false) }
             val entryLocationLauncher = rememberLauncherForActivityResult(
@@ -90,8 +95,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 viewModel.detectAndApplyUserLocation(silent = true)
             }
-            LaunchedEffect(state.introSeen) {
-                if (state.introSeen && !promptedLocationOnEntry && !com.example.util.LocationHelper.hasLocationPermission(this@MainActivity)) {
+            LaunchedEffect(state.introSeen, showSplash) {
+                if (!showSplash && state.introSeen && !promptedLocationOnEntry && !com.example.util.LocationHelper.hasLocationPermission(this@MainActivity)) {
                     promptedLocationOnEntry = true
                     entryLocationLauncher.launch(
                         arrayOf(
@@ -296,6 +301,19 @@ class MainActivity : ComponentActivity() {
                             userName = transition.userName,
                             isGoogleAccount = transition.isGoogleAccount,
                             onFinished = { viewModel.clearWelcomeTransition() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    // Creative Animated Splash Screen on launch
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        exit = fadeOut(animationSpec = tween(420)) + scaleOut(targetScale = 1.06f, animationSpec = tween(420)),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        AnimatedSplashScreen(
+                            userName = state.userName,
+                            onFinished = { showSplash = false },
                             modifier = Modifier.fillMaxSize()
                         )
                     }

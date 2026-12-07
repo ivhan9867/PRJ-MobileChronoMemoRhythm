@@ -248,7 +248,7 @@ fun ZenFocusOverlay(
                         onClick = onExit,
                         shape = CircleShape,
                         color = topCircleBg,
-                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, cardBorder),
                         modifier = Modifier
                             .size(42.dp)
                             .testTag("zen_exit_button")
@@ -287,7 +287,7 @@ fun ZenFocusOverlay(
                         },
                         shape = CircleShape,
                         color = topCircleBg,
-                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, cardBorder),
                         modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -554,7 +554,6 @@ fun ZenFocusOverlay(
                     shape = RoundedCornerShape(24.dp),
                     color = cardBg,
                     border = BorderStroke(1.dp, cardBorder),
-                    shadowElevation = 4.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

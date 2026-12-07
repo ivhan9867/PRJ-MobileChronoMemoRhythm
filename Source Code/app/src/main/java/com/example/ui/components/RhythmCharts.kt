@@ -10,8 +10,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -614,61 +616,194 @@ fun WeeklyRhythmChartCard(
                             }
                         }
 
-                        // 7 Interactive Glossy Capsule Bars with Target Dashed Line
-                        val barAreaHeight = if (compact) 114.dp else 138.dp
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(barAreaHeight + 28.dp)
+                        // Pixel-Perfect Aligned 7-Day Glossy Capsule Chart (Single Unified Canvas!)
+                        val barCanvasHeight = if (compact) 110.dp else 132.dp
+                        val animatedRatios = points.mapIndexed { idx, pt ->
+                            val targetRatio = if (pt.focusMinutes > 0) {
+                                (pt.focusMinutes.toFloat() / maxFocusValue.toFloat()).coerceIn(0.24f, 1f)
+                            } else {
+                                0.28f
+                            }
+                            animateFloatAsState(
+                                targetValue = targetRatio,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessLow
+                                ),
+                                label = "aligned_bar_$idx"
+                            ).value
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            // Subtle dashed goal reference line across the bars
+                            // 1. Fixed-height Top Value / Sleep Star Row (exact 1/7 slot alignment)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(18.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                points.forEachIndexed { idx, pt ->
+                                    val isSelected = idx == safeSelectedIdx
+                                    val valueColor = when {
+                                        pt.focusMinutes >= safeGoal -> fullBottom
+                                        pt.focusMinutes >= (safeGoal / 2) -> okayBottom
+                                        else -> lightBottom
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (pt.focusMinutes > 0 && (isSelected || pt.focusMinutes == peakMinutes)) {
+                                            Text(
+                                                text = "${pt.focusMinutes}m",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = valueColor,
+                                                maxLines = 1,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                                            )
+                                        } else if (pt.sleepQuality != null) {
+                                            Icon(
+                                                imageVector = Icons.Default.Star,
+                                                contentDescription = null,
+                                                tint = cmrAmberAccent().copy(alpha = 0.85f),
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 2. Single Unified Canvas: all 7 capsules share the EXACT same baseline & spacing
                             val goalRatio = (safeGoal.toFloat() / maxFocusValue.toFloat()).coerceIn(0.22f, 0.96f)
+                            val guideLineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)
+                            val selectionRingColor = if (isDark) Color.White.copy(alpha = 0.85f) else CMRObsidian.copy(alpha = 0.60f)
+                            val emptyFillColor = if (isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF6F2EE)
+
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(barAreaHeight)
-                                    .align(Alignment.TopCenter)
+                                    .height(barCanvasHeight)
+                                    .pointerInput(points.size) {
+                                        detectTapGestures { offset ->
+                                            if (points.isNotEmpty() && size.width > 0) {
+                                                val slotW = size.width.toFloat() / points.size
+                                                val tappedIdx = (offset.x / slotW).toInt().coerceIn(0, points.lastIndex)
+                                                selectedDayIdx = tappedIdx
+                                            }
+                                        }
+                                    }
                             ) {
-                                val topPad = 14.dp.toPx()
-                                val usable = (size.height - topPad - 4.dp.toPx()).coerceAtLeast(24f)
-                                val goalY = size.height - 4.dp.toPx() - (usable * goalRatio)
+                                if (points.isEmpty()) return@Canvas
+                                val count = points.size
+                                val topPad = 6.dp.toPx()
+                                val baseY = size.height - 4.dp.toPx()
+                                val usableH = (baseY - topPad).coerceAtLeast(24f)
+                                val slotW = size.width / count
+                                val barW = (slotW * 0.54f).coerceIn(18.dp.toPx(), 28.dp.toPx())
+
+                                // Subtle horizontal grid lines (baseline + mid guide + dashed goal line)
                                 drawLine(
-                                    color = fullBottom.copy(alpha = if (isDark) 0.32f else 0.30f),
+                                    color = guideLineColor,
+                                    start = Offset(0f, baseY),
+                                    end = Offset(size.width, baseY),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                                drawLine(
+                                    color = guideLineColor.copy(alpha = 0.45f),
+                                    start = Offset(0f, baseY - usableH * 0.5f),
+                                    end = Offset(size.width, baseY - usableH * 0.5f),
+                                    strokeWidth = 0.8.dp.toPx()
+                                )
+                                val goalY = baseY - usableH * goalRatio
+                                drawLine(
+                                    color = fullBottom.copy(alpha = if (isDark) 0.36f else 0.32f),
                                     start = Offset(0f, goalY),
                                     end = Offset(size.width, goalY),
                                     strokeWidth = 1.2.dp.toPx(),
                                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                                 )
+
+                                // Draw all 7 capsule bars perfectly flush on baseY
+                                points.forEachIndexed { idx, pt ->
+                                    val cx = slotW * idx + slotW / 2f
+                                    val ratio = animatedRatios.getOrElse(idx) { 0.28f }
+                                    val barH = (usableH * ratio).coerceAtLeast(barW * 0.95f)
+                                    val left = cx - barW / 2f
+                                    val top = baseY - barH
+                                    val corner = CornerRadius(barW / 2f, barW / 2f)
+                                    val isSelected = idx == safeSelectedIdx
+
+                                    if (pt.focusMinutes <= 0) {
+                                        drawRoundRect(
+                                            color = emptyFillColor,
+                                            topLeft = Offset(left, top),
+                                            size = Size(barW, barH),
+                                            cornerRadius = corner
+                                        )
+                                        drawRoundRect(
+                                            color = if (isSelected) selectionRingColor else dashedEmptyColor,
+                                            topLeft = Offset(left, top),
+                                            size = Size(barW, barH),
+                                            cornerRadius = corner,
+                                            style = Stroke(
+                                                width = if (isSelected) 1.8.dp.toPx() else 1.4.dp.toPx(),
+                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                            )
+                                        )
+                                    } else {
+                                        val (barTop, barBot) = when {
+                                            pt.focusMinutes >= safeGoal -> fullTop to fullBottom
+                                            pt.focusMinutes >= (safeGoal / 2) -> okayTop to okayBottom
+                                            else -> lightTop to lightBottom
+                                        }
+                                        drawRoundRect(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(barTop, barBot),
+                                                startY = top,
+                                                endY = baseY
+                                            ),
+                                            topLeft = Offset(left, top),
+                                            size = Size(barW, barH),
+                                            cornerRadius = corner
+                                        )
+                                        // Crisp specular highlight strip inside capsule
+                                        val glossW = barW * 0.22f
+                                        val glossH = (barH * 0.42f).coerceAtLeast(6.dp.toPx())
+                                        drawRoundRect(
+                                            color = Color.White.copy(alpha = 0.34f),
+                                            topLeft = Offset(left + barW * 0.18f, top + barW * 0.22f),
+                                            size = Size(glossW, glossH),
+                                            cornerRadius = CornerRadius(glossW / 2f, glossW / 2f)
+                                        )
+                                        if (isSelected) {
+                                            drawRoundRect(
+                                                color = selectionRingColor,
+                                                topLeft = Offset(left - 1.5.dp.toPx(), top - 1.5.dp.toPx()),
+                                                size = Size(barW + 3.dp.toPx(), barH + 3.dp.toPx()),
+                                                cornerRadius = CornerRadius((barW + 3.dp.toPx()) / 2f, (barW + 3.dp.toPx()) / 2f),
+                                                style = Stroke(width = 1.8.dp.toPx())
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
+                            // 3. Fixed-height Bottom Day Labels Row (exact 1/7 centered alignment)
                             Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.Bottom
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(26.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 points.forEachIndexed { idx, pt ->
                                     val isSelected = idx == safeSelectedIdx
-                                    val targetRatio = if (pt.focusMinutes > 0) {
-                                        (pt.focusMinutes.toFloat() / maxFocusValue.toFloat()).coerceIn(0.24f, 1f)
-                                    } else {
-                                        0.30f
-                                    }
-                                    val animRatio by animateFloatAsState(
-                                        targetValue = targetRatio,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessLow
-                                        ),
-                                        label = "week_bar_$idx"
-                                    )
-
-                                    val (barTop, barBot) = when {
-                                        pt.focusMinutes >= safeGoal -> fullTop to fullBottom
-                                        pt.focusMinutes >= (safeGoal / 2) -> okayTop to okayBottom
-                                        else -> lightTop to lightBottom
-                                    }
-
-                                    Column(
+                                    Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
@@ -676,88 +811,8 @@ fun WeeklyRhythmChartCard(
                                                 interactionSource = remember { MutableInteractionSource() },
                                                 indication = null
                                             ) { selectedDayIdx = idx },
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Bottom
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        // Top minute value or tiny sleep star badge
-                                        Box(
-                                            modifier = Modifier.height(18.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (pt.focusMinutes > 0 && (isSelected || pt.focusMinutes == peakMinutes)) {
-                                                Text(
-                                                    text = "${pt.focusMinutes}m",
-                                                    fontSize = 9.5.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = barBot,
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
-                                                )
-                                            } else if (pt.sleepQuality != null) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Star,
-                                                    contentDescription = null,
-                                                    tint = cmrAmberAccent().copy(alpha = 0.85f),
-                                                    modifier = Modifier.size(11.dp)
-                                                )
-                                            }
-                                        }
-
-                                        // Glossy Pill Capsule Column
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(barAreaHeight - 18.dp),
-                                            contentAlignment = Alignment.BottomCenter
-                                        ) {
-                                            Canvas(
-                                                modifier = Modifier
-                                                    .width(if (isSelected) 28.dp else 24.dp)
-                                                    .fillMaxHeight(animRatio)
-                                            ) {
-                                                val corner = CornerRadius(size.width / 2f, size.width / 2f)
-                                                if (pt.focusMinutes <= 0) {
-                                                    // Stylish SoftDay dashed capsule for zero-activity days
-                                                    drawRoundRect(
-                                                        color = if (isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF6F2EE),
-                                                        cornerRadius = corner
-                                                    )
-                                                    drawRoundRect(
-                                                        color = if (isSelected) cmrPrimaryAccent().copy(alpha = 0.65f) else dashedEmptyColor,
-                                                        cornerRadius = corner,
-                                                        style = Stroke(
-                                                            width = 1.5.dp.toPx(),
-                                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
-                                                        )
-                                                    )
-                                                } else {
-                                                    // Soft luminous capsule with subtle inner specular shine
-                                                    drawRoundRect(
-                                                        brush = Brush.verticalGradient(listOf(barTop, barBot)),
-                                                        cornerRadius = corner
-                                                    )
-                                                    // Glossy highlight strip on left-top edge
-                                                    val glossW = size.width * 0.24f
-                                                    val glossH = (size.height * 0.45f).coerceAtLeast(8f)
-                                                    drawRoundRect(
-                                                        color = Color.White.copy(alpha = 0.34f),
-                                                        topLeft = Offset(size.width * 0.18f, size.width * 0.22f),
-                                                        size = Size(glossW, glossH),
-                                                        cornerRadius = CornerRadius(glossW / 2f, glossW / 2f)
-                                                    )
-                                                    if (isSelected) {
-                                                        drawRoundRect(
-                                                            color = if (isDark) Color.White.copy(alpha = 0.85f) else CMRObsidian.copy(alpha = 0.55f),
-                                                            cornerRadius = corner,
-                                                            style = Stroke(width = 2.dp.toPx())
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(6.dp))
-
-                                        // Day Label Pill
                                         Surface(
                                             shape = CircleShape,
                                             color = when {
@@ -776,6 +831,7 @@ fun WeeklyRhythmChartCard(
                                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                 },
                                                 textAlign = TextAlign.Center,
+                                                maxLines = 1,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }

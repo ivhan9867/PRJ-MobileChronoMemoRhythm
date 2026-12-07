@@ -306,8 +306,9 @@ fun HydrationScreen(
                 }
                 Surface(
                     shape = CircleShape,
-                    color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White,
-                    shadowElevation = 2.dp,
+                    color = if (isDark) DarkSurface else Color.White,
+                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                    border = if (isDark) BorderStroke(1.dp, DarkBorder) else null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
@@ -529,8 +530,9 @@ fun HydrationScreen(
                         }
                         Surface(
                             shape = CircleShape,
-                            color = if (isDark) DarkSurface.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.90f),
-                            shadowElevation = 2.dp
+                            color = if (isDark) DarkSurface else Color.White,
+                            border = BorderStroke(1.dp, if (isDark) DarkBorder else Color(0xFFE6EEF8)),
+                            shadowElevation = if (isDark) 0.dp else 2.dp
                         ) {
                             Text(
                                 text = capiHydrationCaption,
@@ -772,9 +774,9 @@ private fun HydrationTrendsContent(
         // 1. Creative Capi Hydration Insights Hero Card
         Surface(
             shape = RoundedCornerShape(26.dp),
-            color = Color.Transparent,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.2.dp, if (isDark) skyAccent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.94f)),
-            shadowElevation = 4.dp,
+            shadowElevation = if (isDark) 2.dp else 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(

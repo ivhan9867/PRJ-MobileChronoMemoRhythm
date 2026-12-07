@@ -300,7 +300,7 @@ fun QuickActionSheet(viewModel: CMRViewModel) {
                 viewModel.navigateToSub(SubRoute.AsistenAI)
             },
             shape = RoundedCornerShape(22.dp),
-            color = Color.Transparent,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, if (isDarkQuick) Color.White.copy(alpha = 0.14f) else Color.White),
             shadowElevation = 4.dp,
             modifier = Modifier

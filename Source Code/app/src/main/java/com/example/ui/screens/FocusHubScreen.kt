@@ -536,6 +536,31 @@ private fun IntegratedPomodoroSegment(
             .take(5)
     }
 
+    var showCustomTimerDialog by remember { mutableStateOf(false) }
+    var lastSavedBreakMinutes by remember { mutableIntStateOf(state.studySchedule.breakMinutes.coerceAtLeast(5)) }
+    var insightsTab by remember { mutableIntStateOf(0) } // 0 = Statistik, 1 = Riwayat
+
+    if (showCustomTimerDialog) {
+        CustomFocusTimerDialog(
+            initialFocusMinutes = state.studySchedule.focusMinutes,
+            initialBreakMinutes = state.studySchedule.breakMinutes,
+            initialDailyGoal = dailyGoal,
+            onDismiss = { showCustomTimerDialog = false },
+            onApply = { customFocus, customBreak, customGoal ->
+                if (customBreak > 0) lastSavedBreakMinutes = customBreak
+                viewModel.saveStudySchedule(
+                    subject = state.studySchedule.subject,
+                    startTime = state.studySchedule.startTime,
+                    focusMinutes = customFocus,
+                    breakMinutes = customBreak,
+                    days = state.studySchedule.days,
+                    dailyGoalMinutes = customGoal
+                )
+                showCustomTimerDialog = false
+            }
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -655,17 +680,18 @@ private fun IntegratedPomodoroSegment(
             val primaryTextColor = if (isDark) Color.White else CMRObsidian
             val mutedTextColor = if (isDark) Color.White.copy(alpha = 0.76f) else CMRObsidian.copy(alpha = 0.68f)
             val heroBgBrush = if (isDark) SoftDayPomodoroDarkGradient else SoftDayPomodoroGradient
+            val isPomodoroEnabled = state.studySchedule.breakMinutes > 0
 
             Surface(
                 shape = RoundedCornerShape(30.dp),
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
                     1.dp,
                     if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(12.dp, RoundedCornerShape(30.dp), spotColor = CMRPrimaryPurple.copy(alpha = 0.16f))
+                    .shadow(10.dp, RoundedCornerShape(30.dp), spotColor = CMRPrimaryPurple.copy(alpha = 0.14f))
             ) {
                 Box(
                     modifier = Modifier
@@ -709,13 +735,16 @@ private fun IntegratedPomodoroSegment(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Top Row: Phase Switcher Pills + Zen Fullscreen Button
+                        // Top Row: Pomodoro Switch + Phase Pills + Zen Mode Pill
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Surface(
                                     onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.FOCUS) },
                                     shape = CircleShape,
@@ -732,10 +761,10 @@ private fun IntegratedPomodoroSegment(
                                         color = if (!isBreak) {
                                             if (isDark) Color.White else CMRPrimary
                                         } else mutedTextColor,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )
                                 }
-                                if (state.studySchedule.breakMinutes > 0) {
+                                if (isPomodoroEnabled) {
                                     Surface(
                                         onClick = { viewModel.switchPomodoroPhase(PomodoroPhase.BREAK) },
                                         shape = CircleShape,
@@ -746,13 +775,13 @@ private fun IntegratedPomodoroSegment(
                                         }
                                     ) {
                                         Text(
-                                            text = "${tr("Jeda", "Reset")} · ${state.studySchedule.breakMinutes}m",
+                                            text = "${tr("Jeda", "Break")} · ${state.studySchedule.breakMinutes}m",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isBreak) {
                                                 if (isDark) DarkAmber else CMRAmber
                                             } else mutedTextColor,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                         )
                                     }
                                 }
@@ -766,7 +795,6 @@ private fun IntegratedPomodoroSegment(
                                     1.dp,
                                     if (isDark) CMRPrimaryLight.copy(alpha = 0.50f) else Color(0xFFE1D6FF)
                                 ),
-                                shadowElevation = 2.dp,
                                 modifier = Modifier.testTag("open_zen_focus_button")
                             ) {
                                 Row(
@@ -790,17 +818,76 @@ private fun IntegratedPomodoroSegment(
                             }
                         }
 
+                        // Compact Pomodoro Switch Bar (Pomodoro Cycle vs Timer Bebas)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.12f) else Color.White),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPomodoroEnabled) Icons.Default.Loop else Icons.Default.Timer,
+                                        contentDescription = null,
+                                        tint = if (isPomodoroEnabled) cmrPrimaryAccent() else cmrAmberAccent(),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = if (isPomodoroEnabled) {
+                                                tr("Switch Pomodoro Aktif", "Pomodoro Switch On")
+                                            } else {
+                                                tr("Mode Timer Bebas", "Custom Timer Mode")
+                                            },
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = primaryTextColor
+                                        )
+                                        Text(
+                                            text = if (isPomodoroEnabled) {
+                                                tr("Otomatis ganti ke jeda ${state.studySchedule.breakMinutes} mnt", "Auto-switch to ${state.studySchedule.breakMinutes}m break")
+                                            } else {
+                                                tr("Fokus tanpa jeda · atur durasi sesukamu", "Pure countdown · set any duration")
+                                            },
+                                            fontSize = 10.sp,
+                                            color = mutedTextColor
+                                        )
+                                    }
+                                }
+                                Switch(
+                                    checked = isPomodoroEnabled,
+                                    onCheckedChange = { enablePomo ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val nextBreak = if (enablePomo) lastSavedBreakMinutes.coerceIn(5, 30) else 0
+                                        viewModel.applyAdaptivePomodoroPreset(state.studySchedule.focusMinutes, nextBreak)
+                                    },
+                                    modifier = Modifier.testTag("pomodoro_mode_switch")
+                                )
+                            }
+                        }
+
                         // SoftDay Centerpiece: Luminous Breathing Halo Ring + Animated Reactive Capi Mascot
                         Box(
                             modifier = Modifier
-                                .size(156.dp)
-                                .padding(top = 4.dp)
+                                .size(152.dp)
+                                .padding(top = 2.dp)
                                 .clickable { viewModel.setZenFocusMode(true) },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(150.dp)
+                                    .size(146.dp)
                                     .graphicsLayer {
                                         scaleX = breathScale
                                         scaleY = breathScale
@@ -817,20 +904,19 @@ private fun IntegratedPomodoroSegment(
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.78f),
+                                color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.82f),
                                 border = BorderStroke(
                                     2.dp,
                                     if (isDark) Color.White.copy(alpha = 0.24f) else Color.White
                                 ),
-                                shadowElevation = 6.dp,
                                 modifier = Modifier
-                                    .size(126.dp)
+                                    .size(122.dp)
                                     .graphicsLayer { translationY = mascotFloatY }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     CapybaraMascot(
                                         mood = capiMood,
-                                        size = 116.dp
+                                        size = 114.dp
                                     )
                                 }
                             }
@@ -890,6 +976,62 @@ private fun IntegratedPomodoroSegment(
                             color = if (isBreak) cmrAmberAccent() else cmrPrimaryAccent(),
                             trackColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.78f)
                         )
+
+                        // Quick Duration Presets + Custom Timer Picker ("Atur Sendiri")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(15, 25, 45, 60).forEach { mins ->
+                                val selected = state.studySchedule.focusMinutes == mins && !isBreak
+                                Surface(
+                                    onClick = {
+                                        val b = if (isPomodoroEnabled) lastSavedBreakMinutes.coerceIn(5, 15) else 0
+                                        viewModel.applyAdaptivePomodoroPreset(mins, b)
+                                    },
+                                    shape = CircleShape,
+                                    color = if (selected) cmrActivePillContainerColor() else if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.85f),
+                                    border = if (selected) null else BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE6E0F5))
+                                ) {
+                                    Text(
+                                        text = "${mins}m",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) Color.White else primaryTextColor,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { showCustomTimerDialog = true },
+                                shape = CircleShape,
+                                color = if (isDark) DarkAmber.copy(alpha = 0.22f) else PastelSunnyBg,
+                                border = BorderStroke(1.dp, cmrAmberAccent().copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("custom_focus_timer_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = cmrAmberAccent(),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = tr("Atur Sendiri", "Custom"),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cmrAmberAccent()
+                                    )
+                                }
+                            }
+                        }
 
                         // Clean Unclipped Mindful + Hydration + Prayer Card
                         Surface(
@@ -1144,111 +1286,400 @@ private fun IntegratedPomodoroSegment(
             }
         }
 
-        // Daily Goal & Statistics (SoftDay Bright Pastel Cards)
+        // Clean Uncluttered Tabbed Insights & History Switcher (Statistik | Riwayat)
         item {
+            val activePillBg = cmrActivePillContainerColor()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(tr("Statistik fokus", "Focus insights"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (state.studySessions.isNotEmpty()) {
-                    TextButton(onClick = { viewModel.resetStudySessions() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(4.dp))
-                        Text(tr("Reset", "Reset"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                CMRBentoCard(
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(modifier = Modifier.padding(4.dp)) {
+                        listOf(
+                            0 to tr("Statistik Fokus", "Focus Insights"),
+                            1 to "${tr("Riwayat", "History")} (${state.studySessions.size})"
+                        ).forEach { (idx, label) ->
+                            val selected = insightsTab == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selected) activePillBg else Color.Transparent)
+                                    .clickable { insightsTab = idx },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CMRBentoCard(
-                    shape = RoundedCornerShape(22.dp),
-                    containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(tr("Hari ini", "Today"), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$todayMinutes / ${dailyGoal}m", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                CMRBentoCard(
-                    shape = RoundedCornerShape(22.dp),
-                    containerColor = cmrTintedCardColor(CMRCardTone.PEACH),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${tr("Total", "Total")} (${state.studySessions.size} ${tr("sesi", "sessions")})", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$totalMinutes m", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = cmrAmberAccent())
-                    }
-                }
-            }
-        }
-
-        // Detailed 7-Day Rhythm Telemetry & 4-Pillar Score Breakdown + Share Digest
-        item {
-            WeeklyRhythmChartCard(
-                snapshot = rhythmSnapshot,
-                dailyGoalMinutes = dailyGoal,
-                compact = false,
-                onShareDigest = {
-                    val digest = RhythmEngine.buildWeeklyDigestText(
-                        snapshot = rhythmSnapshot,
-                        userName = state.userName,
-                        dailyGoalMinutes = dailyGoal
-                    )
-                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Ringkasan Ritme Mingguan ChronoMemo")
-                        putExtra(Intent.EXTRA_TEXT, digest)
-                    }
-                    runCatching {
-                        context.startActivity(Intent.createChooser(sendIntent, "Bagikan Ringkasan Ritme"))
-                    }.onFailure {
-                        viewModel.showToast("Tidak ada aplikasi berbagi yang tersedia")
-                    }
-                }
-            )
-        }
-
-        if (state.studySessions.isNotEmpty()) {
+        if (insightsTab == 0) {
+            // Compact Today / Total Summary Strip + Aligned Weekly Insights Card
             item {
-                Text(tr("Riwayat sesi terbaru", "Recent focus sessions"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            }
-            items(state.studySessions.takeLast(5).reversed(), key = { it.id }) { session ->
-                val lang = LocalAppLanguage.current
                 CMRBentoCard(
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = cmrTintedCardColor(CMRCardTone.MINT),
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = cmrTintedCardColor(CMRCardTone.SURFACE),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(session.subject, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                CMRLang.formatDateKey(session.date, lang),
+                                text = tr("Hari ini", "Today"),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Text(
+                                text = "$todayMinutes / ${dailyGoal}m",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = cmrPrimaryAccent(),
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+                            )
                         }
-                        Text(
-                            text = "${session.minutes} ${tr("mnt", "min")}",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(30.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
                         )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = tr("Total fokus", "Total focus"),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${totalMinutes}m · ${state.studySessions.size} ${tr("sesi", "sessions")}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = cmrAmberAccent(),
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                WeeklyRhythmChartCard(
+                    snapshot = rhythmSnapshot,
+                    dailyGoalMinutes = dailyGoal,
+                    compact = false,
+                    onShareDigest = {
+                        val digest = RhythmEngine.buildWeeklyDigestText(
+                            snapshot = rhythmSnapshot,
+                            userName = state.userName,
+                            dailyGoalMinutes = dailyGoal
+                        )
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Ringkasan Ritme Mingguan")
+                            putExtra(Intent.EXTRA_TEXT, digest)
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(sendIntent, "Bagikan Ringkasan Ritme"))
+                        }.onFailure {
+                            viewModel.showToast("Tidak ada aplikasi berbagi yang tersedia")
+                        }
+                    }
+                )
+            }
+        } else {
+            // Spacious Unified Session History Card
+            item {
+                val lang = LocalAppLanguage.current
+                val recentSessions = state.studySessions.takeLast(8).reversed()
+                CMRBentoCard(
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("Riwayat Sesi Terbaru", "Recent Focus Sessions"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (state.studySessions.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { viewModel.resetStudySessions() },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = cmrDangerAccent())
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(tr("Reset", "Reset"), fontSize = 11.5.sp, color = cmrDangerAccent(), fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        if (recentSessions.isEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 68.dp, animated = false)
+                                Text(
+                                    text = tr("Belum ada sesi fokus tercatat", "No focus sessions yet"),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = tr("Selesaikan sesi pertamamu dan riwayatnya akan muncul rapi di sini.", "Complete your first session and it will appear cleanly here."),
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        } else {
+                            recentSessions.forEachIndexed { idx, session ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = cmrMintAccent().copy(alpha = 0.14f),
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = cmrMintAccent(),
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = session.subject,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = CMRLang.formatDateKey(session.date, lang),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = cmrPrimaryAccent().copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            text = "${session.minutes} ${tr("mnt", "min")}",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cmrPrimaryAccent(),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                if (idx < recentSessions.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CustomFocusTimerDialog(
+    initialFocusMinutes: Int,
+    initialBreakMinutes: Int,
+    initialDailyGoal: Int,
+    onDismiss: () -> Unit,
+    onApply: (focusMinutes: Int, breakMinutes: Int, dailyGoal: Int) -> Unit
+) {
+    var focusMins by remember { mutableIntStateOf(initialFocusMinutes.coerceIn(5, 120)) }
+    var pomodoroCycle by remember { mutableStateOf(initialBreakMinutes > 0) }
+    var breakMins by remember { mutableIntStateOf(initialBreakMinutes.coerceAtLeast(5).coerceIn(1, 30)) }
+    var goalMins by remember { mutableIntStateOf(initialDailyGoal.coerceIn(15, 240)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(26.dp),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.Tune, contentDescription = null, tint = cmrPrimaryAccent())
+                Text(tr("Atur Timer Belajar", "Custom Study Timer"), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Focus duration stepper + slider
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tr("Durasi Fokus", "Focus Duration"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = { focusMins = (focusMins - 5).coerceAtLeast(5) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                            Text(
+                                text = "$focusMins ${tr("mnt", "min")}",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = cmrPrimaryAccent(),
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+                            )
+                            FilledTonalIconButton(
+                                onClick = { focusMins = (focusMins + 5).coerceAtMost(120) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    Slider(
+                        value = focusMins.toFloat(),
+                        onValueChange = { focusMins = it.toInt().coerceIn(5, 120) },
+                        valueRange = 5f..120f
+                    )
+                }
+
+                // Pomodoro Auto-Break Switch
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(tr("Mode Pomodoro (Jeda)", "Pomodoro Break Switch"), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text(
+                                text = if (pomodoroCycle) tr("Beralih otomatis ke istirahat", "Auto-switch to break timer")
+                                else tr("Timer bebas tanpa jeda", "Single timer without breaks"),
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = pomodoroCycle,
+                            onCheckedChange = { pomodoroCycle = it }
+                        )
+                    }
+                }
+
+                if (pomodoroCycle) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(tr("Durasi Jeda", "Break Duration"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = "$breakMins ${tr("mnt", "min")}",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = cmrAmberAccent()
+                            )
+                        }
+                        Slider(
+                            value = breakMins.toFloat(),
+                            onValueChange = { breakMins = it.toInt().coerceIn(1, 30) },
+                            valueRange = 1f..30f
+                        )
+                    }
+                }
+
+                // Daily Goal Quick Chips
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("Target Harian", "Daily Goal"), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(30, 60, 90, 120).forEach { g ->
+                            val selected = goalMins == g
+                            Surface(
+                                onClick = { goalMins = g },
+                                shape = CircleShape,
+                                color = if (selected) cmrActivePillContainerColor() else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            ) {
+                                Text(
+                                    text = "${g}m",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onApply(focusMins, if (pomodoroCycle) breakMins else 0, goalMins) },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = cmrActivePillContainerColor(),
+                    contentColor = Color.White
+                )
+            ) {
+                Text(tr("Terapkan", "Apply"), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(tr("Batal", "Cancel"))
+            }
+        }
+    )
 }

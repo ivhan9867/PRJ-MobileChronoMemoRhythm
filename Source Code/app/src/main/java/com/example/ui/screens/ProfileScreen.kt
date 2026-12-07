@@ -35,22 +35,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
-import com.example.ai.AgendaAgentService
 import com.example.auth.AuthManager
 import com.example.model.CMRState
 import com.example.ui.components.CMRAppLogo
 import com.example.ui.components.CMRBentoCard
-import com.example.ui.components.CMRCardTone
 import com.example.ui.components.cmrActivePillContainerColor
-import com.example.ui.components.cmrTintedCardColor
 import com.example.ui.i18n.tr
-import com.example.ui.theme.CMRAmber
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRPrimary
 import com.example.ui.theme.CMRSuccess
 import com.example.ui.theme.PrimaryGradient
-import com.example.util.AppCheckStatus
-import com.example.util.PrayerTimesCalculator
 import com.example.viewmodel.CMRViewModel
 import kotlinx.coroutines.delay
 
@@ -231,29 +225,9 @@ fun ProfileScreen(
             }
         }
 
-        // Taurus AI Dual-Mode & Firebase Diagnostics Card
+        // Clean Gemini API Key Card
         item {
             val isApiKeyActive by viewModel.customGeminiApiKeyActive.collectAsState()
-            val diagnostics = remember(state.isLoggedIn, isApiKeyActive) {
-                viewModel.getFirebaseDiagnostics()
-            }
-            val appCheckLabel = when (diagnostics.appCheckStatus) {
-                AppCheckStatus.DEBUG_WITH_TOKEN -> "Debug Token Aktif"
-                AppCheckStatus.DEBUG_GENERATED_TOKEN -> "Debug Auto-Token"
-                AppCheckStatus.RECAPTCHA -> "reCAPTCHA Aktif"
-                AppCheckStatus.FAILED -> "Gagal Inisialisasi"
-                AppCheckStatus.NOT_CONFIGURED -> "Belum Aktif"
-            }
-            val appCheckHealthy = diagnostics.appCheckStatus in listOf(
-                AppCheckStatus.DEBUG_WITH_TOKEN,
-                AppCheckStatus.DEBUG_GENERATED_TOKEN,
-                AppCheckStatus.RECAPTCHA
-            )
-            val firestoreLabel = if (diagnostics.firestoreDatabaseId.equals("(default)", ignoreCase = true)) {
-                "(default)"
-            } else {
-                "Named DB (${diagnostics.firestoreDatabaseId.take(18)}…)"
-            }
             CMRBentoCard(
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -271,90 +245,29 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Capi AI · Dual-Mode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Icon(Icons.Default.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Gemini API Key", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = (if (isApiKeyActive) CMRSuccess else CMRPrimary).copy(alpha = 0.14f)
-                        ) {
-                            Text(
-                                text = if (isApiKeyActive) "API Key Aktif" else "Firebase AI",
-                                color = if (isApiKeyActive) CMRSuccess else MaterialTheme.colorScheme.primary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    // Compact live Firebase & AI diagnostics strip
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = tr("STATUS KONEKSI FIREBASE & AI", "FIREBASE & AI CONNECTION STATUS"),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            DiagnosticStatusRow(
-                                label = "Firebase & Cloud Sync",
-                                value = when {
-                                    diagnostics.isFirebaseInitialized && diagnostics.isSignedIn -> "Terhubung · Aktif"
-                                    diagnostics.isFirebaseInitialized -> "Siap · Mode Lokal"
-                                    else -> "Belum Terinisialisasi"
-                                },
-                                statusColor = when {
-                                    diagnostics.isFirebaseInitialized && diagnostics.isSignedIn -> CMRSuccess
-                                    diagnostics.isFirebaseInitialized -> CMRAmber
-                                    else -> CMRDanger
-                                }
-                            )
-                            DiagnosticStatusRow(
-                                label = "Engine Capi AI",
-                                value = if (isApiKeyActive) {
-                                    "Direct API Key · Auto-Fallback"
-                                } else {
-                                    "Firebase AI · ${AgendaAgentService.formatModelDisplayName(diagnostics.primaryAiModel)}"
-                                },
-                                statusColor = if (isApiKeyActive) CMRSuccess else MaterialTheme.colorScheme.primary
-                            )
-                            DiagnosticStatusRow(
-                                label = "App Check",
-                                value = appCheckLabel,
-                                statusColor = if (appCheckHealthy) CMRSuccess else CMRAmber
-                            )
-                            DiagnosticStatusRow(
-                                label = "Firestore DB",
-                                value = firestoreLabel,
-                                statusColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (isApiKeyActive) {
+                            Surface(
+                                shape = CircleShape,
+                                color = CMRSuccess.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = tr("Aktif", "Active"),
+                                    color = CMRSuccess,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
-
-                    Text(
-                        text = tr(
-                            "Opsional: masukkan Gemini API Key pribadi Anda untuk langsung memanggil Gemini Developer API, atau kosongkan agar otomatis memakai Firebase AI Logic.",
-                            "Optional: enter your personal Gemini API Key to call Gemini Developer API directly, or leave empty to use Firebase AI Logic automatically."
-                        ),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 16.sp
-                    )
 
                     OutlinedTextField(
                         value = geminiApiKeyInput,
                         onValueChange = { geminiApiKeyInput = it },
-                        label = { Text(tr("Gemini API Key (Opsional)", "Gemini API Key (Optional)")) },
+                        label = { Text("Gemini API Key") },
                         placeholder = { Text("AIza...") },
                         singleLine = true,
                         visualTransformation = if (showApiKeyText) VisualTransformation.None else PasswordVisualTransformation(),
@@ -362,7 +275,7 @@ fun ProfileScreen(
                             IconButton(onClick = { showApiKeyText = !showApiKeyText }) {
                                 Icon(
                                     imageVector = if (showApiKeyText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = "Tampilkan API Key"
+                                    contentDescription = tr("Tampilkan API Key", "Toggle API Key")
                                 )
                             }
                         },
@@ -692,15 +605,9 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CMRAppLogo(size = 60.dp, shape = CircleShape, elevation = 4.dp)
+                    CMRAppLogo(size = 56.dp, shape = CircleShape, elevation = 3.dp)
                     Text(
-                        text = "ChronoMemo",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Versi 2.0 · Student Rhythm & Focus OS",
+                        text = tr("Versi 2.0 · Student Rhythm & Focus", "Version 2.0 · Student Rhythm & Focus"),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -721,32 +628,5 @@ fun ProfileScreen(
         item {
             Spacer(modifier = Modifier.height(96.dp))
         }
-    }
-}
-
-@Composable
-private fun DiagnosticStatusRow(
-    label: String,
-    value: String,
-    statusColor: Color
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = statusColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

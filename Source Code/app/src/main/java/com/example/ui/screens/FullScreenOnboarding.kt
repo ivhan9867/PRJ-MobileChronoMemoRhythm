@@ -980,18 +980,18 @@ private fun HeroPortalFinalSlideBody(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = tr("Masuk ke", "Dive Into"),
+                                text = tr("Mulai Harimu", "Start Your Day"),
                                 fontSize = 23.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
                                 letterSpacing = 0.3.sp
                             )
                             Text(
-                                text = "ChronoMemo",
-                                fontSize = 25.sp,
+                                text = tr("Bersama Capi", "With Capi"),
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Light,
                                 color = Color(0xFFE0E7FF),
-                                letterSpacing = 2.4.sp
+                                letterSpacing = 1.8.sp
                             )
                         }
 

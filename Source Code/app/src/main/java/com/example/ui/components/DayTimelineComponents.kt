@@ -449,13 +449,10 @@ fun CalendarDistinctCard(
         conflictBorderAlpha = 0.7f
     }
 
-    val doneAlpha by animateFloatAsState(
-        targetValue = if (item.isTask && item.isDone) 0.64f else 1f,
-        animationSpec = tween(240),
-        label = "task_done_alpha"
-    )
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val isCompletedTask = item.isTask && item.isDone
     val checkScale by animateFloatAsState(
-        targetValue = if (item.isTask && item.isDone) 1.12f else 1f,
+        targetValue = if (isCompletedTask) 1.12f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -465,10 +462,11 @@ fun CalendarDistinctCard(
     val lang = LocalAppLanguage.current
     val baseEventToneBg = cmrTintedCardColor(cmrEventTone(item.type))
     val taskTintBg = cmrTintedCardColor(if (item.isClassAssignment) CMRCardTone.LAVENDER else CMRCardTone.SUNNY)
+    val completedCardBg = if (isDark) DarkSoft else Color(0xFFF3F4F8)
     val cardContainerColor by animateColorAsState(
         targetValue = when {
             ongoingProgress != null -> cmrTintedCardColor(CMRCardTone.MINT)
-            item.isTask && item.isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            isCompletedTask -> completedCardBg
             item.isTask -> taskTintBg
             else -> baseEventToneBg
         },
@@ -478,7 +476,8 @@ fun CalendarDistinctCard(
 
     val borderStroke = when {
         hasConflict -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = conflictBorderAlpha))
-        ongoingProgress != null -> BorderStroke(1.4.dp, CMRMint.copy(alpha = 0.7f))
+        ongoingProgress != null -> BorderStroke(1.4.dp, cmrMintAccent().copy(alpha = 0.7f))
+        isCompletedTask -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         item.isClassAssignment && !item.isDone -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
         else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
@@ -491,36 +490,38 @@ fun CalendarDistinctCard(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
         color = cardContainerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = borderStroke,
-        shadowElevation = 2.dp,
+        shadowElevation = if (isCompletedTask) 0.dp else 2.dp,
         modifier = modifier
             .fillMaxWidth()
-            .alpha(doneAlpha)
             .animateContentSize(
                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
             )
             .testTag(if (item.isTask) "calendar_task_card_${item.id}" else "calendar_event_card_${item.id}")
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle decorative pastel corner halo & curved accent ornament on every Calendar / All Events card
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                drawCircle(
-                    color = accentColor.copy(alpha = 0.08f),
-                    radius = h * 0.68f,
-                    center = Offset(w * 0.96f, h * 0.14f)
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.35f),
-                    radius = h * 0.34f,
-                    center = Offset(w * 0.90f, h * 0.84f)
-                )
-                drawCircle(
-                    color = accentColor.copy(alpha = 0.14f),
-                    radius = 4.dp.toPx(),
-                    center = Offset(w * 0.84f, h * 0.22f)
-                )
+            // Subtle decorative pastel corner halo & curved accent ornament (cleanly omitted on muted completed cards)
+            if (!isCompletedTask) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val w = size.width
+                    val h = size.height
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.08f),
+                        radius = h * 0.68f,
+                        center = Offset(w * 0.96f, h * 0.14f)
+                    )
+                    drawCircle(
+                        color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.35f),
+                        radius = h * 0.34f,
+                        center = Offset(w * 0.90f, h * 0.84f)
+                    )
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.14f),
+                        radius = 4.dp.toPx(),
+                        center = Offset(w * 0.84f, h * 0.22f)
+                    )
+                }
             }
             Column(modifier = Modifier.fillMaxWidth()) {
             Row(
