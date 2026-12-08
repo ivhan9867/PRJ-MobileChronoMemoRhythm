@@ -1,6 +1,8 @@
 package com.example.ai
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.util.Log
 import com.example.BuildConfig
 import com.example.R
@@ -55,11 +57,17 @@ class AgendaAgentService(
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(14, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
             .build()
     }
+
+    @Volatile
+    private var preferredRestModel: String? = null
+
+    @Volatile
+    private var preferredFirebaseModel: String? = null
 
     // Clean, robust JSON schema without problematic nullable declarations in objects
     private val agendaSchema = Schema.obj(
@@ -108,6 +116,8 @@ class AgendaAgentService(
         4. Format tanggal wajib YYYY-MM-DD dan format jam wajib 24-jam HH:mm (contoh: '08:00', '14:30', '20:00'). Pastikan endTime > time kecuali tipe 'Tidur'.
         5. Jika pengguna hanya menyapa atau bertanya umum tanpa meminta penjadwalan, jawab ramah di 'message' dan kosongkan 'events' & 'tasks'.
         6. Jika pengguna meminta merapikan bentrok atau menggeser jadwal lama yang sudah ada, sertakan ID angka acara lama dari konteks ([id=...]) ke field 'replacesEventId' agar aplikasi memindahkan jadwal tersebut tanpa menduplikasinya.
+        7. Jangan pernah mengklaim sudah menghapus jadwal secara langsung karena aplikasi tidak menghapus jadwal otomatis dari chat; jika diminta menghapus jadwal, beri tahu pengguna dengan jujur agar mengetuk acara di tab Kalender lalu pilih Hapus, dan tawarkan menyusun ulang jadwal pengganti yang lebih rapi.
+        8. ATURAN KETAT GAMBAR: Jika pengguna melampirkan gambar, HANYA proses gambar yang berkaitan dengan jadwal (jadwal kuliah/sekolah, kalender, tabel kegiatan, poster acara/ujian, daftar tugas/deadline, atau catatan belajar) untuk diekstrak menjadi saran 'events' dan/atau 'tasks'. Jika gambar di luar konteks penjadwalan/belajar (misalnya selfie, foto makanan, meme, pemandangan, hewan, atau foto acak lainnya), TOLAK dengan ramah dan singkat di 'message' (jelaskan bahwa Capi hanya bisa memproses gambar jadwal, tugas, atau catatan belajar) dan wajib kosongkan 'events' serta 'tasks'.
     """.trimIndent()
 
     private val capiSystemInstruction: Content = content {
@@ -123,7 +133,8 @@ class AgendaAgentService(
             val config = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = agendaSchema
-                temperature = 0.65f
+                temperature = 0.5f
+                maxOutputTokens = 1024
             }
             Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
                 modelName = modelName,
@@ -143,7 +154,9 @@ class AgendaAgentService(
         timezone: String = "WIB",
         dailyMood: String = "Stabil",
         prayerTimesContext: String = "",
-        language: String = "id"
+        language: String = "id",
+        attachedImageBytes: ByteArray? = null,
+        attachedImageMimeType: String = "image/jpeg"
     ): AgentAgendaResult {
         val now = Date()
         val todayStr = CMRDefaults.toDateKey(now)
@@ -182,15 +195,20 @@ class AgendaAgentService(
         // 1. Dual-Mode Priority 1: Direct Gemini Developer API using user's own GEMINI_API_KEY (if configured)
         val apiKey = apiKeyProvider()?.trim()?.takeIf { it.isNotBlank() }
         if (apiKey != null) {
-            val restModelsToTry = resolveRestModelChain(modelsToTry)
+            val baseRestModels = resolveRestModelChain(modelsToTry)
+            val restModelsToTry = preferredRestModel?.let { pref ->
+                (listOf(pref) + baseRestModels).distinct()
+            } ?: baseRestModels
             for (modelName in restModelsToTry) {
                 try {
-                    val jsonText = withTimeout(28_000L) {
+                    val jsonText = withTimeout(if (attachedImageBytes != null) 18_000L else 13_500L) {
                         callGeminiRestApi(
                             apiKey = apiKey,
                             modelName = modelName,
                             history = conversationHistory,
-                            currentTurnText = currentTurnText
+                            currentTurnText = currentTurnText,
+                            attachedImageBytes = attachedImageBytes,
+                            attachedImageMimeType = attachedImageMimeType
                         )
                     }
                     if (!jsonText.isNullOrBlank()) {
@@ -200,6 +218,7 @@ class AgendaAgentService(
                             modelDisplayName = "${formatModelDisplayName(modelName)} · API Key"
                         )
                         if (parsed.replyMessage.isNotBlank()) {
+                            preferredRestModel = modelName
                             return parsed
                         }
                     }
@@ -218,11 +237,14 @@ class AgendaAgentService(
         }
 
         // 2. Dual-Mode Priority 2: Firebase AI Logic cloud model chain
-        val contents = buildMultiTurnContents(conversationHistory, currentTurnText)
-        for (modelName in modelsToTry) {
+        val contents = buildMultiTurnContents(conversationHistory, currentTurnText, attachedImageBytes)
+        val fbModelsToTry = preferredFirebaseModel?.let { pref ->
+            (listOf(pref) + modelsToTry).distinct()
+        } ?: modelsToTry
+        for (modelName in fbModelsToTry) {
             try {
                 val generativeModel = getOrCreateModel(modelName)
-                val response = withTimeout(28_000L) {
+                val response = withTimeout(if (attachedImageBytes != null) 18_000L else 14_000L) {
                     generativeModel.generateContent(contents)
                 }
                 val jsonText = response.text
@@ -233,6 +255,7 @@ class AgendaAgentService(
                         modelDisplayName = formatModelDisplayName(modelName)
                     )
                     if (parsed.replyMessage.isNotBlank()) {
+                        preferredFirebaseModel = modelName
                         return parsed
                     }
                 }
@@ -264,10 +287,17 @@ class AgendaAgentService(
         apiKey: String,
         modelName: String,
         history: List<AgentMessageItem>,
-        currentTurnText: String
+        currentTurnText: String,
+        attachedImageBytes: ByteArray? = null,
+        attachedImageMimeType: String = "image/jpeg"
     ): String? = withContext(Dispatchers.IO) {
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent"
-        val bodyJson = buildRestRequestBody(history, currentTurnText).toString()
+        val bodyJson = buildRestRequestBody(
+            history = history,
+            currentTurnText = currentTurnText,
+            attachedImageBytes = attachedImageBytes,
+            attachedImageMimeType = attachedImageMimeType
+        ).toString()
         val mediaType = "application/json; charset=utf-8".toMediaType()
         val request = Request.Builder()
             .url(url)
@@ -287,12 +317,14 @@ class AgendaAgentService(
 
     internal fun buildRestRequestBody(
         history: List<AgentMessageItem>,
-        currentTurnText: String
+        currentTurnText: String,
+        attachedImageBytes: ByteArray? = null,
+        attachedImageMimeType: String = "image/jpeg"
     ): JSONObject {
         val contentsArray = JSONArray()
         val recentHistory = history
             .filter { it.text.isNotBlank() && (it.role == "user" || it.role == "model") }
-            .takeLast(6)
+            .takeLast(4)
 
         recentHistory.forEach { msg ->
             val role = if (msg.role == "model") "model" else "user"
@@ -304,10 +336,24 @@ class AgendaAgentService(
                 }
             )
         }
+        val currentParts = JSONArray()
+        if (attachedImageBytes != null && attachedImageBytes.isNotEmpty()) {
+            val base64 = Base64.encodeToString(attachedImageBytes, Base64.NO_WRAP)
+            currentParts.put(
+                JSONObject().put(
+                    "inline_data",
+                    JSONObject().apply {
+                        put("mime_type", attachedImageMimeType)
+                        put("data", base64)
+                    }
+                )
+            )
+        }
+        currentParts.put(JSONObject().put("text", currentTurnText))
         contentsArray.put(
             JSONObject().apply {
                 put("role", "user")
-                put("parts", JSONArray().put(JSONObject().put("text", currentTurnText)))
+                put("parts", currentParts)
             }
         )
 
@@ -385,7 +431,8 @@ class AgendaAgentService(
             put(
                 "generationConfig",
                 JSONObject().apply {
-                    put("temperature", 0.65)
+                    put("temperature", 0.5)
+                    put("maxOutputTokens", 1024)
                     put("responseMimeType", "application/json")
                     put("responseSchema", responseSchemaJson)
                 }
@@ -422,7 +469,7 @@ class AgendaAgentService(
         val upcomingEvents = currentEvents
             .filter { it.date in todayStr..nextWeekStr }
             .sortedWith(compareBy<CalendarEventItem> { it.date }.thenBy { it.time })
-            .take(15)
+            .take(10)
 
         append("Jadwal 7 hari ke depan ($todayStr s.d. $nextWeekStr, $timezone): ")
         if (upcomingEvents.isEmpty()) {
@@ -461,7 +508,7 @@ class AgendaAgentService(
     }
 
     private fun formatHistorySummary(msg: AgentMessageItem): String = buildString {
-        append(msg.text.take(600))
+        append(msg.text.take(360))
         if (msg.role == "model" && (msg.suggestedEvents.isNotEmpty() || msg.suggestedTasks.isNotEmpty())) {
             append("\n[Rencana sebelumnya: ")
             if (msg.suggestedEvents.isNotEmpty()) {
@@ -479,11 +526,12 @@ class AgendaAgentService(
 
     private fun buildMultiTurnContents(
         history: List<AgentMessageItem>,
-        currentTurnText: String
+        currentTurnText: String,
+        attachedImageBytes: ByteArray? = null
     ): List<Content> {
         val recentHistory = history
             .filter { it.text.isNotBlank() && (it.role == "user" || it.role == "model") }
-            .takeLast(6)
+            .takeLast(4)
 
         val result = mutableListOf<Content>()
         recentHistory.forEach { msg ->
@@ -491,7 +539,17 @@ class AgendaAgentService(
             val summaryText = formatHistorySummary(msg)
             result.add(content(role = role) { text(summaryText) })
         }
-        result.add(content(role = "user") { text(currentTurnText) })
+        val decodedBitmap = if (attachedImageBytes != null && attachedImageBytes.isNotEmpty()) {
+            runCatching { BitmapFactory.decodeByteArray(attachedImageBytes, 0, attachedImageBytes.size) }.getOrNull()
+        } else null
+        result.add(
+            content(role = "user") {
+                if (decodedBitmap != null) {
+                    image(decodedBitmap)
+                }
+                text(currentTurnText)
+            }
+        )
         return result
     }
 

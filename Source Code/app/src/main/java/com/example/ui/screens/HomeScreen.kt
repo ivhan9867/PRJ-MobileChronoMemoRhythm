@@ -263,9 +263,9 @@ fun HomeScreen(
         }
     }
 
-    // Shared lightweight ambient animation phase driving living motion inside Hero Cards
+    // Shared lightweight ambient animation phase (read strictly inside hero Canvas -> 0 recompositions/sec on HomeScreen!)
     val heroAmbientTransition = rememberInfiniteTransition(label = "home_hero_ambient")
-    val heroAmbientPhase by heroAmbientTransition.animateFloat(
+    val heroAmbientPhaseState = heroAmbientTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -329,7 +329,7 @@ fun HomeScreen(
                                 totalActiveTasks = totalActiveTasks,
                                 dailyGoalMinutes = dailyGoalMinutes,
                                 isDark = isDark,
-                                ambientPhase = heroAmbientPhase,
+                                ambientPhaseState = heroAmbientPhaseState,
                                 onAskCapi = { viewModel.navigateToSub(SubRoute.AsistenAI) },
                                 onStartFocus = {
                                     viewModel.setFocusHubTab(FocusHubTab.POMODORO)
@@ -340,7 +340,7 @@ fun HomeScreen(
                                 waterMlToday = waterMlToday,
                                 waterGoalMl = waterGoalMl,
                                 isDark = isDark,
-                                ambientPhase = heroAmbientPhase,
+                                ambientPhaseState = heroAmbientPhaseState,
                                 onAddWater = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     viewModel.addWaterMl(250)
@@ -351,7 +351,7 @@ fun HomeScreen(
                                 selectedMood = effectiveMood,
                                 currentFocusMinutes = state.studySchedule.focusMinutes,
                                 isDark = isDark,
-                                ambientPhase = heroAmbientPhase,
+                                ambientPhaseState = heroAmbientPhaseState,
                                 onSelectMood = { mood ->
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.setDailyMood(mood)
@@ -1507,7 +1507,7 @@ private fun HomeRhythmHeroSlide(
     totalActiveTasks: Int,
     dailyGoalMinutes: Int,
     isDark: Boolean,
-    ambientPhase: Float,
+    ambientPhaseState: State<Float>,
     onAskCapi: () -> Unit,
     onStartFocus: () -> Unit
 ) {
@@ -1542,6 +1542,7 @@ private fun HomeRhythmHeroSlide(
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
+                val ambientPhase = ambientPhaseState.value
                 val driftX = cos(ambientPhase) * 10.dp.toPx()
                 val driftY = sin(ambientPhase) * 7.dp.toPx()
                 val pulse = 0.94f + 0.08f * sin(ambientPhase)
@@ -1746,7 +1747,7 @@ private fun HomeHydrationCapiSlide(
     waterMlToday: Int,
     waterGoalMl: Int,
     isDark: Boolean,
-    ambientPhase: Float,
+    ambientPhaseState: State<Float>,
     onAddWater: () -> Unit,
     onOpenHydration: () -> Unit
 ) {
@@ -1815,7 +1816,7 @@ private fun HomeHydrationCapiSlide(
                 val w = size.width
                 val h = size.height
                 val waveY = h * 0.74f
-                val sway = sin(ambientPhase) * 9.dp.toPx()
+                val sway = sin(ambientPhaseState.value) * 9.dp.toPx()
                 heroWaterWave.reset()
                 heroWaterWave.moveTo(0f, waveY + sway * 0.4f)
                 heroWaterWave.quadraticTo(w * 0.28f, waveY - 16.dp.toPx() - sway, w * 0.56f, waveY + 4.dp.toPx() + sway * 0.5f)
@@ -1956,7 +1957,7 @@ private fun HomeEnergyCapiSlide(
     selectedMood: String,
     currentFocusMinutes: Int,
     isDark: Boolean,
-    ambientPhase: Float,
+    ambientPhaseState: State<Float>,
     onSelectMood: (String) -> Unit,
     onApplyLightPreset: () -> Unit
 ) {
@@ -2015,6 +2016,7 @@ private fun HomeEnergyCapiSlide(
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
+                val ambientPhase = ambientPhaseState.value
                 val pulse = 0.93f + 0.09f * sin(ambientPhase)
                 val drift = cos(ambientPhase) * 8.dp.toPx()
                 drawCircle(

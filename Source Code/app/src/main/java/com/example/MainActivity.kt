@@ -15,10 +15,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
 import com.example.alarm.ReminderScheduler
 import com.example.auth.AuthManager
 import com.example.model.MainTab
@@ -86,9 +91,22 @@ class MainActivity : ComponentActivity() {
             val sleepTrackerActive by viewModel.sleepTrackerActive.collectAsState()
             val sleepTrackerStartMillis by viewModel.sleepTrackerStartMillis.collectAsState()
             val welcomeTransition by viewModel.welcomeTransition.collectAsState()
+            val activePrayerAlert by viewModel.activePrayerAlert.collectAsState()
 
             // Show creative animated Splash Screen once on app launch
             var showSplash by rememberSaveable { mutableStateOf(true) }
+            // Tracks whether a new user has finished the first 3 intro slides to enter the Login screen
+            var passedIntroSlides by rememberSaveable { mutableStateOf(false) }
+
+            // Live in-app prayer arrival watcher: triggers full-screen animated PrayerTimeAlertOverlay right on time
+            LaunchedEffect(state.prayerReminderEnabled, state.introSeen, state.authCompleted) {
+                if (state.prayerReminderEnabled && state.introSeen && state.authCompleted) {
+                    while (true) {
+                        viewModel.checkLivePrayerArrival()
+                        delay(15_000L)
+                    }
+                }
+            }
 
             // For returning users who already completed onboarding, prompt location permission once so prayer times match real GPS
             var promptedLocationOnEntry by rememberSaveable { mutableStateOf(false) }
@@ -97,8 +115,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 viewModel.detectAndApplyUserLocation(silent = true)
             }
-            LaunchedEffect(state.introSeen, showSplash) {
-                if (!showSplash && state.introSeen && !promptedLocationOnEntry && !com.example.util.LocationHelper.hasLocationPermission(this@MainActivity)) {
+            LaunchedEffect(state.introSeen, state.authCompleted, showSplash) {
+                if (!showSplash && state.authCompleted && state.introSeen && !promptedLocationOnEntry && !com.example.util.LocationHelper.hasLocationPermission(this@MainActivity)) {
                     promptedLocationOnEntry = true
                     entryLocationLauncher.launch(
                         arrayOf(
@@ -111,23 +129,76 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalAppLanguage provides state.language) {
             CMRTheme(darkTheme = state.darkTheme) {
-                val isFullScreenSub = state.introSeen && destination in listOf(
+                val isFullScreenSub = state.authCompleted && state.introSeen && destination in listOf(
                     ScreenDestination.Sub(SubRoute.AsistenAI),
                     ScreenDestination.Sub(SubRoute.Hidrasi),
                     ScreenDestination.Sub(SubRoute.Ibadah)
                 )
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    // If intro has not been seen (or opened from settings), display full-screen onboarding
-                    if (!state.introSeen) {
-                        BackHandler(enabled = isReopeningIntro) {
-                            viewModel.dismissReopenedIntro()
+                    // Clean New-User Flow with silky AnimatedContent transitions:
+                    // 1) Splash -> 2) 3 Intro Slides -> 3) Login (Log In / Sign Up / Google / Guest) -> 4) Fingerprint Portal -> 5) Welcome Transition -> 6) Home
+                    val entryGateStage = when {
+                        isReopeningIntro -> "reopen_intro"
+                        !state.introSeen && !state.authCompleted && !passedIntroSlides -> "intro_slides"
+                        !state.authCompleted -> "login"
+                        !state.introSeen -> "fingerprint_portal"
+                        else -> "main_app"
+                    }
+
+                    if (entryGateStage != "main_app") {
+                        AnimatedContent(
+                            targetState = entryGateStage,
+                            transitionSpec = {
+                                (fadeIn(tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } +
+                                    scaleIn(initialScale = 0.97f, animationSpec = tween(380)))
+                                    .togetherWith(
+                                        fadeOut(tween(240)) + slideOutHorizontally(tween(280)) { -it / 8 }
+                                    )
+                            },
+                            label = "entry_flow_transition",
+                            modifier = Modifier.fillMaxSize()
+                        ) { stage ->
+                            when (stage) {
+                                "reopen_intro" -> {
+                                    BackHandler {
+                                        viewModel.dismissReopenedIntro()
+                                    }
+                                    FullScreenOnboarding(
+                                        viewModel = viewModel,
+                                        mode = OnboardingMode.INTRO_SLIDES,
+                                        canDismiss = true,
+                                        onDismissReopened = { viewModel.dismissReopenedIntro() }
+                                    )
+                                }
+                                "intro_slides" -> {
+                                    FullScreenOnboarding(
+                                        viewModel = viewModel,
+                                        mode = OnboardingMode.INTRO_SLIDES,
+                                        onIntroSlidesComplete = { passedIntroSlides = true }
+                                    )
+                                }
+                                "login" -> {
+                                    BackHandler(enabled = !state.introSeen && passedIntroSlides) {
+                                        passedIntroSlides = false
+                                    }
+                                    CapydenceLoginScreen(
+                                        viewModel = viewModel,
+                                        onBackToIntro = if (!state.introSeen) {
+                                            { passedIntroSlides = false }
+                                        } else null,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                else -> {
+                                    FullScreenOnboarding(
+                                        viewModel = viewModel,
+                                        mode = OnboardingMode.FINGERPRINT_PORTAL
+                                    )
+                                }
+                            }
                         }
-                        FullScreenOnboarding(
-                            viewModel = viewModel,
-                            canDismiss = isReopeningIntro,
-                            onDismissReopened = { viewModel.dismissReopenedIntro() }
-                        )
                     } else if (zenFocusMode) {
                         BackHandler {
                             viewModel.setZenFocusMode(false)
@@ -298,6 +369,7 @@ class MainActivity : ComponentActivity() {
                         InteractiveCapiSpeedDialOverlay(
                             visible = !isFullScreenSub && showContextualFab && activeSheet == null,
                             hasActivePlayer = state.music.isStarted && state.tracks.isNotEmpty(),
+                            isGuest = !state.isLoggedIn || state.authProvider == "guest",
                             onAddEvent = { viewModel.openSheet(SheetType.Event) },
                             onAddTask = { viewModel.openSheet(SheetType.Task) },
                             onAddNote = { viewModel.openSheet(SheetType.Note) },
@@ -334,8 +406,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val showInteractiveCoach = !showSplash &&
+                        state.authCompleted &&
                         state.introSeen &&
                         welcomeTransition == null &&
+                        activePrayerAlert == null &&
                         !zenFocusMode &&
                         !sleepTrackerActive &&
                         activeSheet == null &&
@@ -346,17 +420,43 @@ class MainActivity : ComponentActivity() {
                         InteractiveCapiCoachOverlay(
                             screenKey = activeCoachKey,
                             visible = showInteractiveCoach,
+                            onStepChanged = { key, stepIdx ->
+                                if (key == "focus") {
+                                    // Automatically switch Focus tab to Pomodoro when tutorial highlights Pomodoro Timer & Zen Mode!
+                                    val targetTab = if (stepIdx >= 1) {
+                                        com.example.model.FocusHubTab.POMODORO
+                                    } else {
+                                        com.example.model.FocusHubTab.TUGAS
+                                    }
+                                    viewModel.setFocusHubTab(targetTab)
+                                }
+                            },
                             onFinish = { viewModel.dismissTutorial(activeCoachKey) },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
 
-                    // Animated Capybara welcome portal transition after login / onboarding
+                    // Animated Capybara welcome portal transition after onboarding / login
                     welcomeTransition?.let { transition ->
                         CapybaraWelcomeTransitionOverlay(
                             userName = transition.userName,
                             isGoogleAccount = transition.isGoogleAccount,
+                            authProvider = transition.authProvider,
                             onFinished = { viewModel.clearWelcomeTransition() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    // Full-screen animated Prayer Time Arrival Reminder (with Slide-to-Dismiss)
+                    activePrayerAlert?.let { alert ->
+                        BackHandler {
+                            // Encourage intentional slide-to-dismiss gesture
+                        }
+                        PrayerTimeAlertOverlay(
+                            prayerName = alert.prayerName,
+                            timeHHmm = alert.timeHHmm,
+                            cityName = alert.cityName,
+                            onDismiss = { viewModel.dismissPrayerAlert() },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -410,6 +510,16 @@ class MainActivity : ComponentActivity() {
     private fun handleNotificationIntent(intent: Intent?) {
         val targetRoute = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
         val targetSheet = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_SHEET)
+        if (targetRoute == ReminderScheduler.ROUTE_PRAYER_ALERT) {
+            val prayerName = intent.getStringExtra(ReminderScheduler.EXTRA_PRAYER_NAME) ?: "Subuh"
+            val prayerTime = intent.getStringExtra(ReminderScheduler.EXTRA_PRAYER_TIME) ?: ""
+            val prayerCity = intent.getStringExtra(ReminderScheduler.EXTRA_PRAYER_CITY) ?: ""
+            viewModel.triggerPrayerAlert(prayerName, prayerTime, prayerCity)
+            intent.removeExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
+            intent.removeExtra(ReminderScheduler.EXTRA_PRAYER_NAME)
+            intent.removeExtra(ReminderScheduler.EXTRA_PRAYER_TIME)
+            intent.removeExtra(ReminderScheduler.EXTRA_PRAYER_CITY)
+        }
         if (targetRoute == ReminderScheduler.ROUTE_JAM_TIDUR) {
             viewModel.navigateToSub(SubRoute.JamTidur)
             intent.removeExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)

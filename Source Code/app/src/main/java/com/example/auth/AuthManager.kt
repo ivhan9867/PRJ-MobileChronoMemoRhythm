@@ -15,9 +15,13 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -151,6 +155,74 @@ object AuthManager {
             } catch (e: Exception) {
                 Log.e(TAG, "Login Google gagal", e)
                 onError(e.localizedMessage ?: "Terjadi kesalahan saat masuk dengan Google.")
+            }
+        }
+    }
+
+    fun signUpWithEmail(
+        name: String,
+        email: String,
+        password: String,
+        scope: CoroutineScope,
+        onFirebaseSuccess: (FirebaseUser) -> Unit,
+        onLocalFallback: (displayName: String, email: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanName = name.trim().ifBlank { email.substringBefore("@").ifBlank { "Pengguna" } }
+        val cleanEmail = email.trim()
+        scope.launch {
+            try {
+                val result = Firebase.auth.createUserWithEmailAndPassword(cleanEmail, password).await()
+                val user = result.user
+                if (user != null) {
+                    runCatching {
+                        user.updateProfile(
+                            userProfileChangeRequest { displayName = cleanName }
+                        ).await()
+                    }
+                    onFirebaseSuccess(user)
+                } else {
+                    onLocalFallback(cleanName, cleanEmail)
+                }
+            } catch (e: FirebaseAuthUserCollisionException) {
+                onError("Email ini sudah terdaftar. Silakan masuk menggunakan akun tersebut.")
+            } catch (e: FirebaseAuthInvalidCredentialsException) {
+                onError("Format email atau kata sandi belum valid (minimal 6 karakter).")
+            } catch (e: Exception) {
+                Log.w(TAG, "Firebase Email SignUp fallback ke akun lokal: ${e.message}")
+                onLocalFallback(cleanName, cleanEmail)
+            }
+        }
+    }
+
+    fun signInWithEmail(
+        email: String,
+        password: String,
+        scope: CoroutineScope,
+        onFirebaseSuccess: (FirebaseUser) -> Unit,
+        onLocalFallback: (displayName: String, email: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanEmail = email.trim()
+        val fallbackName = cleanEmail.substringBefore("@")
+            .replaceFirstChar { it.uppercase() }
+            .ifBlank { "Pengguna" }
+        scope.launch {
+            try {
+                val result = Firebase.auth.signInWithEmailAndPassword(cleanEmail, password).await()
+                val user = result.user
+                if (user != null) {
+                    onFirebaseSuccess(user)
+                } else {
+                    onLocalFallback(fallbackName, cleanEmail)
+                }
+            } catch (e: FirebaseAuthInvalidUserException) {
+                onError("Akun dengan email tersebut belum ditemukan. Yuk daftar dulu!")
+            } catch (e: FirebaseAuthInvalidCredentialsException) {
+                onError("Email atau kata sandi tidak sesuai. Coba periksa lagi ya.")
+            } catch (e: Exception) {
+                Log.w(TAG, "Firebase Email SignIn fallback ke akun lokal: ${e.message}")
+                onLocalFallback(fallbackName, cleanEmail)
             }
         }
     }

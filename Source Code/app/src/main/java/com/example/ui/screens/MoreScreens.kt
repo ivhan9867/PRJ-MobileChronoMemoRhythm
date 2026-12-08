@@ -203,17 +203,39 @@ fun MoreScreen(
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = tr("Ubah nama", "Edit name"), modifier = Modifier.size(16.dp))
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = if (state.isLoggedIn) cmrMintAccent().copy(alpha = 0.14f) else cmrPrimaryAccent().copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = if (state.isLoggedIn) "Google ✓" else tr("Akun", "Account"),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (state.isLoggedIn) cmrMintAccent() else cmrPrimaryAccent(),
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
+                        if (state.isLoggedIn && state.authProvider == "google") {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isDark) DarkSoft else Color.White,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    GoogleLogoIcon(size = 13.dp)
+                                    Text(
+                                        text = tr("Masuk", "Signed"),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = CircleShape,
+                                color = cmrPrimaryAccent().copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = if (state.isLoggedIn) tr("Akun", "Account") else tr("Tamu", "Guest"),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cmrPrimaryAccent(),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -283,11 +305,37 @@ fun MoreScreen(
                                 lineHeight = 16.sp
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = if (isDark) Color.White else CMRPrimary
-                        )
+                        if (!state.isLoggedIn || state.authProvider == "guest") {
+                            Surface(
+                                shape = CircleShape,
+                                color = cmrPrimaryAccent().copy(alpha = 0.14f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = cmrPrimaryAccent(),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = tr("Masuk", "Sign In"),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cmrPrimaryAccent()
+                                    )
+                                }
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = if (isDark) Color.White else CMRPrimary
+                            )
+                        }
                     }
                 }
             }
@@ -682,15 +730,13 @@ internal fun SettingsItemRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(
-            shape = CircleShape,
-            color = iconTint.copy(alpha = 0.14f),
-            modifier = Modifier.size(36.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
-            }
-        }
+        CMRIconBadge(
+            icon = icon,
+            tint = iconTint,
+            size = 38.dp,
+            iconSize = 19.dp,
+            cornerRadius = 12.dp
+        )
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -771,15 +817,14 @@ private fun QuickToolTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = accent.copy(alpha = 0.16f),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
-                }
-            }
+            CMRIconBadge(
+                icon = icon,
+                tint = accent,
+                size = 40.dp,
+                iconSize = 20.dp,
+                cornerRadius = 13.dp,
+                filledGradient = true
+            )
             Text(title, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
             Text(
                 text = subtitle,
@@ -824,15 +869,13 @@ fun MenuGroupCard(title: String, items: List<MenuItemData>) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(item.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        }
+                        CMRIconBadge(
+                            icon = item.icon,
+                            tint = MaterialTheme.colorScheme.primary,
+                            size = 42.dp,
+                            iconSize = 20.dp,
+                            cornerRadius = 13.dp
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(item.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

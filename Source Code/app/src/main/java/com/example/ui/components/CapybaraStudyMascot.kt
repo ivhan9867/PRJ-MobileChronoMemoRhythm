@@ -64,8 +64,8 @@ fun CapybaraStudyMascot(
 ) {
     val inf = rememberInfiniteTransition(label = "living_study_capi")
 
-    // Smooth breathing & subtle head sway
-    val breathPhase by inf.animateFloat(
+    // Smooth breathing & subtle head sway (read strictly inside Canvas -> 0 recompositions/sec)
+    val breathPhaseState = inf.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -75,7 +75,7 @@ fun CapybaraStudyMascot(
         label = "study_breath"
     )
     // Continuous writing & particle loop
-    val actionPhase by inf.animateFloat(
+    val actionPhaseState = inf.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -85,7 +85,7 @@ fun CapybaraStudyMascot(
         label = "study_action"
     )
     // Natural blink + ear twitch cycle
-    val blinkPhase by inf.animateFloat(
+    val blinkPhaseState = inf.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -100,6 +100,9 @@ fun CapybaraStudyMascot(
     val heartPath = remember { Path() }
 
     Canvas(modifier = modifier.size(size)) {
+        val breathPhase = breathPhaseState.value
+        val actionPhase = actionPhaseState.value
+        val blinkPhase = blinkPhaseState.value
         val w = this.size.width
         val h = this.size.height
         val s = minOf(w, h)

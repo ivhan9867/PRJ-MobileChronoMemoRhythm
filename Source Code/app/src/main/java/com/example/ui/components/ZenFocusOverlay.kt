@@ -430,7 +430,9 @@ fun ZenFocusOverlay(
                         )
                     }
 
-                    // Front Translucent 3D Crystal Ring (wrapping foreground bottom edge + progress glow!)
+                    // Front Concentric Luminous Progress Ring (100% aligned with the crystal glass dome!)
+                    val progressStartColor = if (isBreak) cmrAmberAccent() else cmrPrimaryAccent()
+                    val progressEndColor = if (isBreak) Color(0xFFFB7185) else CMRPrimaryPurple
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
@@ -440,47 +442,53 @@ fun ZenFocusOverlay(
                             }
                     ) {
                         val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val ringW = size.width * 0.88f
-                        val ringH = size.height * 0.34f
-                        val ringTopLeft = Offset(cx - ringW / 2f, cy + size.height * 0.02f)
+                        val cy = size.height / 2f - 6.dp.toPx()
+                        val domeR = size.minDimension * 0.37f
+                        val ringTopLeft = Offset(cx - domeR, cy - domeR)
+                        val ringSize = Size(domeR * 2f, domeR * 2f)
+                        val strokePx = 5.dp.toPx()
 
-                        // Soft frosted front ring body
+                        // Subtle translucent track hugging the exact dome rim
                         drawArc(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    (if (isDark) Color(0xFFC4B5FD) else Color(0xFFFFD0BA)).copy(alpha = if (isDark) 0.48f else 0.72f),
-                                    Color.White.copy(alpha = if (isDark) 0.34f else 0.78f),
-                                    (if (isDark) Color(0xFF93C5FD) else Color(0xFFFFC5B0)).copy(alpha = if (isDark) 0.48f else 0.72f)
-                                )
-                            ),
-                            startAngle = 8f,
-                            sweepAngle = 164f,
+                            color = (if (isDark) Color.White else progressStartColor).copy(alpha = if (isDark) 0.16f else 0.14f),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
                             useCenter = false,
                             topLeft = ringTopLeft,
-                            size = Size(ringW, ringH),
-                            style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
+                            size = ringSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
                         )
-                        // Specular crisp white rim shine on glass torus
-                        drawArc(
-                            color = Color.White.copy(alpha = if (isDark) 0.55f else 0.92f),
-                            startAngle = 22f,
-                            sweepAngle = 136f,
-                            useCenter = false,
-                            topLeft = Offset(ringTopLeft.x + 2.dp.toPx(), ringTopLeft.y + 1.dp.toPx()),
-                            size = Size(ringW - 4.dp.toPx(), ringH - 2.dp.toPx()),
-                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        // Live progress arc trace along front glass ring
-                        if (progress > 0.01f) {
+
+                        // Live progress arc sweeping smoothly around the crystal dome
+                        val clampedProgress = progress.coerceIn(0f, 1f)
+                        if (clampedProgress > 0.005f) {
+                            val sweep = 360f * clampedProgress
                             drawArc(
-                                color = if (isBreak) cmrAmberAccent() else cmrPrimaryAccent(),
-                                startAngle = 172f,
-                                sweepAngle = -(164f * progress),
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(progressStartColor, progressEndColor, progressStartColor),
+                                    center = Offset(cx, cy)
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = sweep,
                                 useCenter = false,
-                                topLeft = Offset(ringTopLeft.x, ringTopLeft.y + 4.dp.toPx()),
-                                size = Size(ringW, ringH),
-                                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                                topLeft = ringTopLeft,
+                                size = ringSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+
+                            // Luminous tip orb riding the leading edge of the progress ring
+                            val tipAngleRad = (-90f + sweep) * (PI / 180.0)
+                            val tipX = cx + (kotlin.math.cos(tipAngleRad) * domeR).toFloat()
+                            val tipY = cy + (sin(tipAngleRad) * domeR).toFloat()
+                            drawCircle(
+                                color = progressStartColor.copy(alpha = 0.34f),
+                                radius = 7.5.dp.toPx(),
+                                center = Offset(tipX, tipY)
+                            )
+                            drawCircle(
+                                color = Color.White,
+                                radius = 3.8.dp.toPx(),
+                                center = Offset(tipX, tipY)
                             )
                         }
                     }

@@ -33,10 +33,12 @@ import com.example.data.CMRDefaults
 import com.example.model.CMRState
 import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.CMRCardTone
+import com.example.ui.components.CMRIconBadge
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.components.cmrAmberAccent
+import com.example.ui.components.cmrDangerAccent
 import com.example.ui.components.cmrMintAccent
 import com.example.ui.components.cmrPrimaryAccent
 import com.example.ui.components.cmrSkyAccent
@@ -142,59 +144,264 @@ fun HydrationScreen(
     }
 
     if (showCustomDialog) {
-        AlertDialog(
-            onDismissRequest = { showCustomDialog = false },
-            shape = RoundedCornerShape(26.dp),
-            title = { Text(tr("Catat / Kurangi Air", "Log or Adjust Water"), fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var isSubtractMode by remember { mutableStateOf(false) }
+        val parsedAmt = (customMlInput.toIntOrNull() ?: 250).coerceIn(50, 2000)
+        val presets = remember { listOf(100, 200, 250, 350, 500) }
+        val skyColor = cmrSkyAccent()
+        val modeAccent = if (isSubtractMode) cmrDangerAccent() else skyColor
+
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showCustomDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.2.dp, modeAccent.copy(alpha = if (isDark) 0.34f else 0.22f)),
+                shadowElevation = 12.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Header with layered icon badge + live current intake pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CMRIconBadge(
+                            icon = Icons.Default.WaterDrop,
+                            tint = modeAccent,
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            filledGradient = true
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("Catat Air Manual", "Custom Water Log"),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${tr("Total hari ini", "Today's total")}: ${formatHydrationMl(currentMl, lang)} ml",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Segmented Tambah (+) / Kurangi (-) Toggle
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Surface(
+                                onClick = { isSubtractMode = false },
+                                shape = CircleShape,
+                                color = if (!isSubtractMode) skyColor else Color.Transparent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = if (!isSubtractMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = tr("Tambah", "Add"),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (!isSubtractMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { if (currentMl > 0) isSubtractMode = true },
+                                shape = CircleShape,
+                                color = if (isSubtractMode) cmrDangerAccent() else Color.Transparent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Remove,
+                                        contentDescription = null,
+                                        tint = if (isSubtractMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (currentMl > 0) 1f else 0.4f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = tr("Kurangi", "Subtract"),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSubtractMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (currentMl > 0) 1f else 0.4f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Tactile Stepper + Giant Live Amount Readout
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = modeAccent.copy(alpha = if (isDark) 0.14f else 0.08f),
+                        border = BorderStroke(1.dp, modeAccent.copy(alpha = 0.22f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = {
+                                    val next = (parsedAmt - 50).coerceAtLeast(50)
+                                    customMlInput = next.toString()
+                                },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Remove, contentDescription = "-50 ml", tint = modeAccent, modifier = Modifier.size(20.dp))
+                                }
+                            }
+
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "${if (isSubtractMode) "-" else "+"}$parsedAmt",
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = modeAccent
+                                )
+                                Text(
+                                    text = "ml (${String.format(Locale.US, "%.1f", parsedAmt / 250f)} ${tr("gelas", "cups")})",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Surface(
+                                onClick = {
+                                    val next = (parsedAmt + 50).coerceAtMost(2000)
+                                    customMlInput = next.toString()
+                                },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Add, contentDescription = "+50 ml", tint = modeAccent, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    // Quick Preset Chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        presets.forEach { preset ->
+                            val selected = parsedAmt == preset
+                            Surface(
+                                onClick = { customMlInput = preset.toString() },
+                                shape = CircleShape,
+                                color = if (selected) modeAccent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "$preset",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Clean Manual Input Field
                     OutlinedTextField(
                         value = customMlInput,
                         onValueChange = { customMlInput = it.filter { c -> c.isDigit() }.take(4) },
-                        label = { Text(tr("Jumlah (ml)", "Amount (ml)")) },
+                        label = { Text(tr("Atau ketik jumlah (ml)", "Or enter exact amount (ml)"), fontSize = 12.sp) },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (currentMl > 0) {
+
+                    // Action Buttons Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         OutlinedButton(
+                            onClick = { showCustomDialog = false },
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .weight(0.85f)
+                                .height(48.dp)
+                        ) {
+                            Text(tr("Batal", "Cancel"), fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Button(
                             onClick = {
-                                val amt = customMlInput.toIntOrNull()?.coerceIn(50, 2000) ?: 250
-                                viewModel.removeWaterMl(amt, activeDateKey)
+                                if (isSubtractMode) {
+                                    viewModel.removeWaterMl(parsedAmt, activeDateKey)
+                                } else {
+                                    viewModel.addWaterMl(parsedAmt, activeDateKey)
+                                }
                                 showCustomDialog = false
                             },
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = modeAccent,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1.35f)
+                                .height(48.dp)
                         ) {
-                            Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(tr("Kurangi jumlah ini", "Subtract this amount"), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = if (isSubtractMode) {
+                                    tr("Kurangi $parsedAmt ml", "Subtract $parsedAmt ml")
+                                } else {
+                                    tr("Catat +$parsedAmt ml", "Log +$parsedAmt ml")
+                                },
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val amt = customMlInput.toIntOrNull()?.coerceIn(50, 2000) ?: 250
-                        viewModel.addWaterMl(amt, activeDateKey)
-                        showCustomDialog = false
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = cmrActivePillContainerColor(),
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(tr("Tambah", "Add"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCustomDialog = false }) {
-                    Text(tr("Batal", "Cancel"))
-                }
             }
-        )
+        }
     }
 
     val screenBg = if (isDark) {

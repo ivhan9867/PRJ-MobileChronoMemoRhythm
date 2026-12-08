@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,11 +25,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.data.CMRDefaults
+import com.example.model.AgentChatSession
 import com.example.model.AgentMessageItem
 import com.example.model.CalendarEventItem
 import com.example.model.CMRState
@@ -51,11 +58,73 @@ fun AgentScreen(
     viewModel: CMRViewModel,
     modifier: Modifier = Modifier
 ) {
+    if (!state.isLoggedIn || state.authProvider == "guest") {
+        CMRAuroraBackground(modifier = modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = { viewModel.navigateBack() },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = tr("Kembali", "Back"),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Capi AI",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                CMRGuestLockedGate(
+                    featureTitle = tr("Asisten Capi AI Terkunci", "Capi AI Assistant Locked"),
+                    featureSubtitle = tr(
+                        "Fitur asisten pintar Capi AI hanya tersedia untuk pengguna yang sudah masuk. Yuk login atau buat akun biar Capi bisa bantu atur jadwalmu otomatis!",
+                        "Capi AI assistant is available for signed-in users. Sign in or create an account so Capi can auto-plan your schedule!"
+                    ),
+                    accentColor = CMRPrimary,
+                    onSignInClick = { viewModel.openLoginFromGuest() },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        return
+    }
+
     val isGenerating by viewModel.agentGenerating.collectAsState()
     val isApiKeyActive by viewModel.customGeminiApiKeyActive.collectAsState()
     var inputText by remember { mutableStateOf("") }
+    var pendingImageUri by remember { mutableStateOf<String?>(null) }
+    var showHistorySheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            pendingImageUri = uri.toString()
+        }
+    }
 
     val todayKey = CMRDefaults.toDateKey()
     val todayConflicts = remember(state.events, todayKey) {
@@ -142,26 +211,26 @@ fun AgentScreen(
     ) {
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.fillMaxSize(),
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                 shadowElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         onClick = { viewModel.navigateBack() },
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.size(40.dp)
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -173,70 +242,113 @@ fun AgentScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(CMRPrimary.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CapybaraMascot(
-                            mood = CapybaraMood.HERO_WAVE,
-                            size = 38.dp
+                    // Signature Capi AI Avatar with live emerald pulse dot
+                    Box(modifier = Modifier.size(44.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(15.dp),
+                            color = CMRPrimary.copy(alpha = 0.12f),
+                            border = BorderStroke(1.2.dp, CMRPrimary.copy(alpha = 0.28f)),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                CapybaraMascot(
+                                    mood = CapybaraMood.HERO_WAVE,
+                                    size = 40.dp,
+                                    animated = true
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(2.dp)
+                                .clip(CircleShape)
+                                .background(CMRSuccess)
                         )
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Capi",
+                                text = "Capi AI",
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp
+                                fontSize = 17.5.sp,
+                                letterSpacing = (-0.3).sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = activePillBg
+                                color = Color.Transparent,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Brush.horizontalGradient(listOf(CMRPrimary, CMRPrimaryPurple)))
                             ) {
                                 Text(
-                                    text = tr("Asisten AI", "AI Assistant"),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    text = "PRO",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.8.sp,
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }
                         Text(
-                            text = if (isApiKeyActive) {
-                                tr("Capi AI · Gemini API Key Aktif", "Capi AI · Gemini API Key Active")
-                            } else {
-                                tr("Teman Ritme & Jadwal", "Rhythm & Schedule Buddy")
-                            },
+                            text = tr("Asisten Ritme & Jadwal Pintar", "Smart Rhythm & Schedule Assistant"),
                             fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    if (state.agentMessages.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Chat History Drawer Button
                         Surface(
-                            onClick = { viewModel.clearAgentHistory() },
+                            onClick = { showHistorySheet = true },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                            modifier = Modifier.size(38.dp)
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.60f),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("agent_history_button")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.DeleteSweep,
-                                    contentDescription = "Hapus Riwayat",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    imageVector = Icons.Default.History,
+                                    contentDescription = tr("Riwayat Chat", "Chat History"),
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+
+                        // New Chat Session Button
+                        Surface(
+                            onClick = {
+                                pendingImageUri = null
+                                viewModel.startNewAgentSession()
+                            },
+                            shape = CircleShape,
+                            color = CMRPrimary.copy(alpha = 0.12f),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("agent_new_chat_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.AddComment,
+                                    contentDescription = tr("Obrolan Baru", "New Chat"),
+                                    tint = CMRPrimary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -246,60 +358,137 @@ fun AgentScreen(
         },
         bottomBar = {
             Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
                 shadowElevation = 10.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Context-Aware Quick Prompts Row (clean editorial pills)
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) {
-                        items(quickPrompts) { (chipLabel, fullPrompt) ->
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.clickable {
-                                    if (!isGenerating) {
-                                        viewModel.sendAgentPrompt(fullPrompt)
+                    // Context-Aware Quick Prompts Row (auto-hides while typing so keyboard space stays clean!)
+                    if (inputText.isEmpty()) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) {
+                            items(quickPrompts) { (chipLabel, fullPrompt) ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.60f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                    modifier = Modifier.clickable {
+                                        if (!isGenerating) {
+                                            viewModel.sendAgentPrompt(fullPrompt)
+                                        }
                                     }
+                                ) {
+                                    Text(
+                                        text = chipLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
                                 }
-                            ) {
-                                Text(
-                                    text = chipLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
                             }
                         }
                     }
 
-                    // Input Text Bar
+                    // Pending Schedule Image Attachment Preview
+                    if (pendingImageUri != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.28f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                AsyncImage(
+                                    model = pendingImageUri,
+                                    contentDescription = tr("Lampiran gambar jadwal", "Schedule image attachment"),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tr("Foto jadwal / tugas terlampir", "Schedule / task image attached"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = tr("Hanya gambar jadwal, tugas, atau catatan belajar", "Schedules, tasks, or study notes only"),
+                                        fontSize = 10.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { pendingImageUri = null },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = tr("Hapus lampiran", "Remove attachment"),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Sleek Pill Composer Bar with Schedule Image Upload
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Surface(
+                            onClick = {
+                                if (!isGenerating) {
+                                    imagePickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                            },
+                            shape = CircleShape,
+                            color = if (pendingImageUri != null) CMRPrimary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, if (pendingImageUri != null) CMRPrimary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .size(46.dp)
+                                .testTag("agent_attach_image_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.AddPhotoAlternate,
+                                    contentDescription = tr("Unggah foto jadwal", "Upload schedule photo"),
+                                    tint = if (pendingImageUri != null) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
+
                         OutlinedTextField(
                             value = inputText,
                             onValueChange = { inputText = it },
                             placeholder = {
                                 Text(
                                     tr(
-                                        "Tulis instruksi agenda, misal: 'Besok ada kuliah jam 8-10'",
-                                        "Ask Capi, e.g. 'Schedule class tomorrow 08:00-10:00'"
+                                        "Tanya atau kirim foto jadwal ke Capi AI...",
+                                        "Ask or attach a schedule photo for Capi AI..."
                                     ),
                                     fontSize = 13.sp
                                 )
@@ -307,38 +496,40 @@ fun AgentScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("agent_input_field"),
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(24.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
                                 focusedBorderColor = CMRPrimary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                             )
                         )
 
                         FilledIconButton(
                             onClick = {
                                 val text = inputText.trim()
-                                if (text.isNotBlank() && !isGenerating) {
+                                val img = pendingImageUri
+                                if ((text.isNotBlank() || !img.isNullOrBlank()) && !isGenerating) {
                                     inputText = ""
-                                    viewModel.sendAgentPrompt(text)
+                                    pendingImageUri = null
+                                    viewModel.sendAgentPrompt(text, img)
                                 }
                             },
-                            enabled = inputText.isNotBlank() && !isGenerating,
+                            enabled = (inputText.isNotBlank() || !pendingImageUri.isNullOrBlank()) && !isGenerating,
                             shape = CircleShape,
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = activePillBg,
                                 contentColor = Color.White
                             ),
                             modifier = Modifier
-                                .size(50.dp)
+                                .size(48.dp)
                                 .testTag("agent_send_button")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
                                 contentDescription = "Kirim",
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -395,7 +586,7 @@ fun AgentScreen(
             // Message Items
             items(state.agentMessages, key = { it.id }) { msg ->
                 if (msg.role == "user") {
-                    UserMessageBubble(text = msg.text)
+                    UserMessageBubble(text = msg.text, imageUri = msg.imageUri)
                 } else {
                     AgentMessageCard(
                         message = msg,
@@ -411,25 +602,205 @@ fun AgentScreen(
                 }
             }
 
-            // Typing Indicator
+            // Typing Indicator (Clean Capi thinking card)
             if (isGenerating) {
                 item {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = CMRPrimary.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.24f)),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                CapybaraMascot(mood = CapybaraMood.ORGANIZER, size = 32.dp, animated = true)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            shadowElevation = 2.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(15.dp),
+                                    strokeWidth = 2.dp,
+                                    color = CMRPrimary
+                                )
+                                Text(
+                                    text = tr("Capi sedang menyusun jawaban...", "Capi is crafting your reply..."),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Chat History Modal Bottom Sheet
+    if (showHistorySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showHistorySheet = false },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = tr("Riwayat Chat Capi AI", "Capi AI Chat History"),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = tr("Capi sedang merancang agenda terbaikmu...", "Capi is crafting your ideal schedule..."),
+                            text = "${state.agentSessions.size} ${tr("sesi tersimpan", "saved sessions")}",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    Button(
+                        onClick = {
+                            pendingImageUri = null
+                            viewModel.startNewAgentSession()
+                            showHistorySheet = false
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(tr("Obrolan Baru", "New Chat"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (state.agentSessions.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 76.dp, animated = false)
+                            Text(
+                                text = tr("Belum ada riwayat chat tersimpan", "No saved chat history yet"),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = tr("Setiap percakapanmu dengan Capi AI akan tersimpan otomatis di sini.", "Every conversation with Capi AI will be saved here automatically."),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.agentSessions, key = { it.id }) { session ->
+                            val isActive = session.id == state.activeAgentSessionId
+                            val dateLabel = remember(session.updatedAt) {
+                                java.text.SimpleDateFormat("d MMM · HH:mm", java.util.Locale.getDefault())
+                                    .format(java.util.Date(session.updatedAt))
+                            }
+                            Surface(
+                                onClick = {
+                                    pendingImageUri = null
+                                    viewModel.selectAgentSession(session.id)
+                                    showHistorySheet = false
+                                },
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (isActive) {
+                                    CMRPrimary.copy(alpha = 0.12f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isActive) CMRPrimary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CMRIconBadge(
+                                        icon = Icons.Default.ChatBubbleOutline,
+                                        tint = if (isActive) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        size = 38.dp,
+                                        iconSize = 18.dp,
+                                        cornerRadius = 12.dp
+                                    )
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = session.title,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "$dateLabel · ${session.messages.size} ${tr("pesan", "msgs")}",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { viewModel.deleteAgentSession(session.id) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = tr("Hapus sesi", "Delete session"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -439,23 +810,41 @@ fun AgentScreen(
 }
 
 @Composable
-private fun UserMessageBubble(text: String) {
+private fun UserMessageBubble(text: String, imageUri: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End
     ) {
         Surface(
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-            color = cmrActivePillContainerColor(),
-            shadowElevation = 3.dp,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+            color = Color.Transparent,
+            shadowElevation = 4.dp,
             modifier = Modifier.widthIn(max = 285.dp)
         ) {
-            Text(
-                text = text,
-                color = Color.White,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            )
+            Column(
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(CMRPrimary, CMRPrimaryPurple)))
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!imageUri.isNullOrBlank()) {
+                    AsyncImage(
+                        model = imageUri,
+                        contentDescription = tr("Gambar terlampir", "Attached image"),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 175.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                }
+                Text(
+                    text = text,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+            }
         }
     }
 }
@@ -480,19 +869,20 @@ private fun AgentMessageCard(
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.Top
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(AgentGradient),
-            contentAlignment = Alignment.Center
+        // Real Capi Mascot Avatar (replaces old default purple sparkle circle!)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = CMRPrimary.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, CMRPrimary.copy(alpha = 0.25f)),
+            modifier = Modifier.size(36.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(contentAlignment = Alignment.Center) {
+                CapybaraMascot(
+                    mood = CapybaraMood.PEEK_HI,
+                    size = 33.dp,
+                    animated = false
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -509,8 +899,7 @@ private fun AgentMessageCard(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val badgeLabel = message.modelUsed?.takeIf { it.isNotBlank() }
-                        ?: if (message.isOfflineFallback) "Mode Offline" else "Gemini AI"
+                    // Clean Capi AI Label (NO raw model name pill!)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -518,29 +907,24 @@ private fun AgentMessageCard(
                     ) {
                         Text(
                             text = "Capi AI",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.2).sp,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Surface(
-                            shape = CircleShape,
-                            color = if (message.isOfflineFallback) {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        if (message.isOfflineFallback) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = tr("Mode Offline", "Offline Mode"),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
                             }
-                        ) {
-                            Text(
-                                text = badgeLabel,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (message.isOfflineFallback) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
                         }
                     }
 

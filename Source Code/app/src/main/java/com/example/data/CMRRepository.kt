@@ -195,6 +195,104 @@ class CMRRepository(private val context: Context) {
             defaultWhenAbsent
         }
 
+    private fun parseAgentMessage(obj: JSONObject): AgentMessageItem {
+        val sugEventsArr = obj.optJSONArray("suggestedEvents")
+        val sugEvents = if (sugEventsArr != null) {
+            (0 until sugEventsArr.length()).map { j ->
+                val eObj = sugEventsArr.getJSONObject(j)
+                CalendarEventItem(
+                    id = eObj.optLong("id", System.currentTimeMillis() + j),
+                    title = eObj.optString("title", "Agenda"),
+                    time = eObj.optString("time", "09:00"),
+                    end = eObj.optString("end", "10:00"),
+                    location = eObj.optString("location", ""),
+                    type = eObj.optString("type", "Pribadi"),
+                    date = eObj.optString("date", CMRDefaults.toDateKey()),
+                    source = if (eObj.has("source") && !eObj.isNull("source")) eObj.getString("source") else "ai-agent",
+                    replacesEventId = eObj.optNullableLong("replacesEventId")
+                )
+            }
+        } else emptyList()
+
+        val sugTasksArr = obj.optJSONArray("suggestedTasks")
+        val sugTasks = if (sugTasksArr != null) {
+            (0 until sugTasksArr.length()).map { j ->
+                val tObj = sugTasksArr.getJSONObject(j)
+                TaskItem(
+                    id = tObj.optLong("id", System.currentTimeMillis() + 1000L + j),
+                    title = tObj.optString("title", "Tugas"),
+                    description = tObj.optString("description", ""),
+                    label = tObj.optString("label", "Belajar"),
+                    time = tObj.optString("time", "17:00"),
+                    done = tObj.optBoolean("done", false),
+                    priority = tObj.optString("priority", "Sedang"),
+                    date = tObj.optString("date", CMRDefaults.toDateKey())
+                )
+            }
+        } else emptyList()
+
+        return AgentMessageItem(
+            id = obj.optString("id", UUID.randomUUID().toString()),
+            role = obj.getString("role"),
+            text = obj.getString("text"),
+            imageUri = obj.optNullableString("imageUri"),
+            suggestedEvents = sugEvents,
+            suggestedTasks = sugTasks,
+            applied = obj.optBoolean("applied", false),
+            isOfflineFallback = obj.optBoolean("isOfflineFallback", false),
+            modelUsed = if (obj.has("modelUsed") && !obj.isNull("modelUsed")) obj.getString("modelUsed") else null,
+            fallbackReason = if (obj.has("fallbackReason") && !obj.isNull("fallbackReason")) obj.getString("fallbackReason") else null,
+            timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+        )
+    }
+
+    private fun serializeAgentMessage(msg: AgentMessageItem): JSONObject {
+        val obj = JSONObject()
+        obj.put("id", msg.id)
+        obj.put("role", msg.role)
+        obj.put("text", msg.text)
+        if (msg.imageUri != null) obj.put("imageUri", msg.imageUri)
+        obj.put("applied", msg.applied)
+        obj.put("isOfflineFallback", msg.isOfflineFallback)
+        if (msg.modelUsed != null) obj.put("modelUsed", msg.modelUsed)
+        if (msg.fallbackReason != null) obj.put("fallbackReason", msg.fallbackReason)
+        obj.put("timestamp", msg.timestamp)
+        if (msg.suggestedEvents.isNotEmpty()) {
+            val eArr = JSONArray()
+            msg.suggestedEvents.forEach { ev ->
+                val eObj = JSONObject()
+                eObj.put("id", ev.id)
+                eObj.put("title", ev.title)
+                eObj.put("time", ev.time)
+                eObj.put("end", ev.end)
+                eObj.put("location", ev.location)
+                eObj.put("type", ev.type)
+                eObj.put("date", ev.date)
+                if (ev.source != null) eObj.put("source", ev.source)
+                if (ev.replacesEventId != null) eObj.put("replacesEventId", ev.replacesEventId)
+                eArr.put(eObj)
+            }
+            obj.put("suggestedEvents", eArr)
+        }
+        if (msg.suggestedTasks.isNotEmpty()) {
+            val tArr = JSONArray()
+            msg.suggestedTasks.forEach { t ->
+                val tObj = JSONObject()
+                tObj.put("id", t.id)
+                tObj.put("title", t.title)
+                tObj.put("description", t.description)
+                tObj.put("label", t.label)
+                tObj.put("time", t.time)
+                tObj.put("done", t.done)
+                tObj.put("priority", t.priority)
+                tObj.put("date", t.date)
+                tArr.put(tObj)
+            }
+            obj.put("suggestedTasks", tArr)
+        }
+        return obj
+    }
+
     fun loadState(): CMRState {
         var jsonString = prefs.getString("state_json", null)
         if (jsonString == null) {
@@ -399,6 +497,8 @@ class CMRRepository(private val context: Context) {
             val notificationsEnabled = root.optBoolean("notificationsEnabled", true)
             val unreadNotifications = root.optInt("unreadNotifications", 0)
             val introSeen = root.optBoolean("introSeen", false)
+            val authCompleted = root.optBoolean("authCompleted", introSeen || isLoggedIn)
+            val authProvider = root.optString("authProvider", if (isLoggedIn) "google" else "guest")
             val timezone = root.optString("timezone", "WIB")
 
             val sleepObj = root.optJSONObject("sleepSchedule")
@@ -472,55 +572,26 @@ class CMRRepository(private val context: Context) {
 
             val agentMessagesArray = root.optJSONArray("agentMessages") ?: JSONArray()
             val agentMessages = (0 until agentMessagesArray.length()).map { i ->
-                val obj = agentMessagesArray.getJSONObject(i)
-                val sugEventsArr = obj.optJSONArray("suggestedEvents")
-                val sugEvents = if (sugEventsArr != null) {
-                    (0 until sugEventsArr.length()).map { j ->
-                        val eObj = sugEventsArr.getJSONObject(j)
-                        CalendarEventItem(
-                            id = eObj.optLong("id", System.currentTimeMillis() + j),
-                            title = eObj.optString("title", "Agenda"),
-                            time = eObj.optString("time", "09:00"),
-                            end = eObj.optString("end", "10:00"),
-                            location = eObj.optString("location", ""),
-                            type = eObj.optString("type", "Pribadi"),
-                            date = eObj.optString("date", CMRDefaults.toDateKey()),
-                            source = if (eObj.has("source") && !eObj.isNull("source")) eObj.getString("source") else "ai-agent",
-                            replacesEventId = eObj.optNullableLong("replacesEventId")
-                        )
-                    }
-                } else emptyList()
-
-                val sugTasksArr = obj.optJSONArray("suggestedTasks")
-                val sugTasks = if (sugTasksArr != null) {
-                    (0 until sugTasksArr.length()).map { j ->
-                        val tObj = sugTasksArr.getJSONObject(j)
-                        TaskItem(
-                            id = tObj.optLong("id", System.currentTimeMillis() + 1000L + j),
-                            title = tObj.optString("title", "Tugas"),
-                            description = tObj.optString("description", ""),
-                            label = tObj.optString("label", "Belajar"),
-                            time = tObj.optString("time", "17:00"),
-                            done = tObj.optBoolean("done", false),
-                            priority = tObj.optString("priority", "Sedang"),
-                            date = tObj.optString("date", CMRDefaults.toDateKey())
-                        )
-                    }
-                } else emptyList()
-
-                AgentMessageItem(
-                    id = obj.optString("id", UUID.randomUUID().toString()),
-                    role = obj.getString("role"),
-                    text = obj.getString("text"),
-                    suggestedEvents = sugEvents,
-                    suggestedTasks = sugTasks,
-                    applied = obj.optBoolean("applied", false),
-                    isOfflineFallback = obj.optBoolean("isOfflineFallback", false),
-                    modelUsed = if (obj.has("modelUsed") && !obj.isNull("modelUsed")) obj.getString("modelUsed") else null,
-                    fallbackReason = if (obj.has("fallbackReason") && !obj.isNull("fallbackReason")) obj.getString("fallbackReason") else null,
-                    timestamp = obj.optLong("timestamp", System.currentTimeMillis())
-                )
+                parseAgentMessage(agentMessagesArray.getJSONObject(i))
             }
+
+            val agentSessionsArray = root.optJSONArray("agentSessions")
+            val agentSessions = if (agentSessionsArray != null) {
+                (0 until agentSessionsArray.length()).mapNotNull { idx ->
+                    val sObj = agentSessionsArray.optJSONObject(idx) ?: return@mapNotNull null
+                    val msgsArr = sObj.optJSONArray("messages") ?: JSONArray()
+                    val msgs = (0 until msgsArr.length()).mapNotNull { mIdx ->
+                        runCatching { parseAgentMessage(msgsArr.getJSONObject(mIdx)) }.getOrNull()
+                    }
+                    AgentChatSession(
+                        id = sObj.optString("id", UUID.randomUUID().toString()),
+                        title = sObj.optString("title", "Obrolan Capi AI"),
+                        updatedAt = sObj.optLong("updatedAt", System.currentTimeMillis()),
+                        messages = msgs
+                    )
+                }
+            } else emptyList()
+            val activeAgentSessionId = root.optNullableString("activeAgentSessionId")
 
             val seenTutorialsArray = root.optJSONArray("seenTutorials")
             val seenTutorials = if (seenTutorialsArray != null) {
@@ -597,6 +668,8 @@ class CMRRepository(private val context: Context) {
                 userEmail = userEmail,
                 userPhotoUrl = userPhotoUrl,
                 isLoggedIn = isLoggedIn,
+                authCompleted = authCompleted,
+                authProvider = authProvider,
                 darkTheme = darkTheme,
                 notificationsEnabled = notificationsEnabled,
                 unreadNotifications = computedUnread,
@@ -610,6 +683,8 @@ class CMRRepository(private val context: Context) {
                 tracks = tracks,
                 music = MusicPlayerState(),
                 agentMessages = agentMessages,
+                agentSessions = agentSessions,
+                activeAgentSessionId = activeAgentSessionId,
                 seenTutorials = seenTutorials,
                 dismissedReminderKeys = dismissedReminderKeys,
                 dailyMood = dailyMood,
@@ -804,6 +879,8 @@ class CMRRepository(private val context: Context) {
             if (state.userEmail != null) root.put("userEmail", state.userEmail)
             if (state.userPhotoUrl != null) root.put("userPhotoUrl", state.userPhotoUrl)
             root.put("isLoggedIn", state.isLoggedIn)
+            root.put("authCompleted", state.authCompleted)
+            root.put("authProvider", state.authProvider)
             root.put("darkTheme", state.darkTheme)
             root.put("notificationsEnabled", state.notificationsEnabled)
             root.put("unreadNotifications", state.unreadNotifications)
@@ -874,51 +951,25 @@ class CMRRepository(private val context: Context) {
 
             val agentMessagesArray = JSONArray()
             state.agentMessages.takeLast(50).forEach { msg ->
-                val obj = JSONObject()
-                obj.put("id", msg.id)
-                obj.put("role", msg.role)
-                obj.put("text", msg.text)
-                obj.put("applied", msg.applied)
-                obj.put("isOfflineFallback", msg.isOfflineFallback)
-                if (msg.modelUsed != null) obj.put("modelUsed", msg.modelUsed)
-                if (msg.fallbackReason != null) obj.put("fallbackReason", msg.fallbackReason)
-                obj.put("timestamp", msg.timestamp)
-                if (msg.suggestedEvents.isNotEmpty()) {
-                    val eArr = JSONArray()
-                    msg.suggestedEvents.forEach { ev ->
-                        val eObj = JSONObject()
-                        eObj.put("id", ev.id)
-                        eObj.put("title", ev.title)
-                        eObj.put("time", ev.time)
-                        eObj.put("end", ev.end)
-                        eObj.put("location", ev.location)
-                        eObj.put("type", ev.type)
-                        eObj.put("date", ev.date)
-                        if (ev.source != null) eObj.put("source", ev.source)
-                        if (ev.replacesEventId != null) eObj.put("replacesEventId", ev.replacesEventId)
-                        eArr.put(eObj)
-                    }
-                    obj.put("suggestedEvents", eArr)
-                }
-                if (msg.suggestedTasks.isNotEmpty()) {
-                    val tArr = JSONArray()
-                    msg.suggestedTasks.forEach { t ->
-                        val tObj = JSONObject()
-                        tObj.put("id", t.id)
-                        tObj.put("title", t.title)
-                        tObj.put("description", t.description)
-                        tObj.put("label", t.label)
-                        tObj.put("time", t.time)
-                        tObj.put("done", t.done)
-                        tObj.put("priority", t.priority)
-                        tObj.put("date", t.date)
-                        tArr.put(tObj)
-                    }
-                    obj.put("suggestedTasks", tArr)
-                }
-                agentMessagesArray.put(obj)
+                agentMessagesArray.put(serializeAgentMessage(msg))
             }
             root.put("agentMessages", agentMessagesArray)
+
+            val agentSessionsArray = JSONArray()
+            state.agentSessions.take(25).forEach { session ->
+                val sObj = JSONObject()
+                sObj.put("id", session.id)
+                sObj.put("title", session.title)
+                sObj.put("updatedAt", session.updatedAt)
+                val msgsArr = JSONArray()
+                session.messages.takeLast(40).forEach { m -> msgsArr.put(serializeAgentMessage(m)) }
+                sObj.put("messages", msgsArr)
+                agentSessionsArray.put(sObj)
+            }
+            root.put("agentSessions", agentSessionsArray)
+            if (state.activeAgentSessionId != null) {
+                root.put("activeAgentSessionId", state.activeAgentSessionId)
+            }
 
             val seenTutorialsArray = JSONArray()
             state.seenTutorials.forEach { seenTutorialsArray.put(it) }

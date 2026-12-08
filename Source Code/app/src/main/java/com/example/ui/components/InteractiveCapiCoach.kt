@@ -87,7 +87,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Daily Rhythm & Auto-Slide Cards",
             bodyId = "Geser atau biarkan kartu di atas berganti otomatis untuk memantau skor ritme, pengingat minum air, dan mood energimu hari ini.",
             bodyEn = "Swipe or watch the hero card auto-slide to check your rhythm score, hydration reminder, and today's energy check-in.",
-            region = SpotlightRegion(0.04f, 0.115f, 0.92f, 0.275f, 28f),
+            region = SpotlightRegion(0.04f, 0.178f, 0.92f, 0.315f, 28f),
             bubbleAtTop = false,
             mood = CapybaraMood.HERO_WAVE,
             accent = CMRPrimary
@@ -99,8 +99,8 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Track Water & Live Prayer Times",
             bodyId = "Ketuk kartu Hidrasi untuk mencatat air harian bersama Capi, atau kartu Ibadah untuk melihat langit 5 waktu sesuai GPS lokasimu.",
             bodyEn = "Tap Hydration to log daily water with Capi, or Prayer to explore 5 live sky animations synced to your GPS location.",
-            region = SpotlightRegion(0.04f, 0.415f, 0.92f, 0.21f, 24f),
-            bubbleAtTop = false,
+            region = SpotlightRegion(0.04f, 0.525f, 0.92f, 0.195f, 24f),
+            bubbleAtTop = true,
             mood = CapybaraMood.DUCK_ON_HEAD,
             accent = CMRTeal
         ),
@@ -109,9 +109,9 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             badgeEn = "Interactive Capi",
             titleId = "Ketuk Capi untuk Menu Cepat!",
             titleEn = "Tap Capi for Quick Actions!",
-            bodyId = "Ketuk tombol Capi interaktif di pojok kanan bawah ini untuk langsung menambah Agenda, Tugas, Catatan, Jam Belajar, atau tanya Capi AI.",
-            bodyEn = "Tap the interactive Capi companion at the bottom-right to quickly open Events, Tasks, Notes, Study Timer, or Capi AI.",
-            region = SpotlightRegion(0.74f, 0.755f, 0.22f, 0.115f, 22f),
+            bodyId = "Ketuk Capi mengambang di pojok kanan bawah ini untuk langsung menambah Agenda, Tugas, Catatan, Jam Belajar, atau tanya Capi AI.",
+            bodyEn = "Tap the floating Capi companion at the bottom-right to quickly open Events, Tasks, Notes, Study Timer, or Capi AI.",
+            region = SpotlightRegion(0.74f, 0.775f, 0.22f, 0.11f, 28f),
             bubbleAtTop = true,
             mood = CapybaraMood.HAPPY_SPARKLE,
             accent = CMRPrimaryPurple
@@ -135,10 +135,10 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             badgeEn = "Events & Focus",
             titleId = "Ketuk Acara untuk Pengingat & Fokus",
             titleEn = "Tap Any Event for Reminders & Focus",
-            bodyId = "Ketuk agenda yang ada di area ini untuk mengaktifkan pengingat notifikasi atau langsung mulai sesi Pomodoro dari acaramu.",
-            bodyEn = "Tap any scheduled item here to trigger a reminder alert or jump straight into a Pomodoro focus session.",
-            region = SpotlightRegion(0.04f, 0.30f, 0.92f, 0.30f, 26f),
-            bubbleAtTop = false,
+            bodyId = "Ketuk agenda atau saran Capi di area ini untuk mengaktifkan pengingat notifikasi atau langsung mulai sesi Pomodoro.",
+            bodyEn = "Tap any scheduled item or Capi suggestion here to trigger a reminder alert or jump straight into a Pomodoro session.",
+            region = SpotlightRegion(0.04f, 0.46f, 0.92f, 0.26f, 26f),
+            bubbleAtTop = true,
             mood = CapybaraMood.PEEK_HI,
             accent = CMRAmber
         )
@@ -151,7 +151,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Switch Tasks & Pomodoro Easily",
             bodyId = "Gunakan pil di atas untuk berpindah antara daftar tugas prioritas dan ruang timer belajarmu.",
             bodyEn = "Use the top pill switcher to jump between your priority task list and your study timer space.",
-            region = SpotlightRegion(0.04f, 0.115f, 0.92f, 0.08f, 28f),
+            region = SpotlightRegion(0.04f, 0.190f, 0.92f, 0.075f, 28f),
             bubbleAtTop = false,
             mood = CapybaraMood.ORGANIZER,
             accent = CMRPrimary
@@ -163,7 +163,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Pomodoro Switch or Custom Hours",
             bodyId = "Aktifkan switch untuk Pomodoro 25 menit, atau matikan ke Mode Bebas lalu ketuk angka 00:00 untuk scroll jam dan menit sesukamu!",
             bodyEn = "Toggle the switch for classic 25-min Pomodoro, or switch to Free Timer and tap 00:00 to scroll hours and minutes!",
-            region = SpotlightRegion(0.04f, 0.215f, 0.92f, 0.355f, 28f),
+            region = SpotlightRegion(0.04f, 0.28f, 0.92f, 0.36f, 28f),
             bubbleAtTop = false,
             mood = CapybaraMood.FOCUS_MUSIC,
             accent = CMRTeal
@@ -175,7 +175,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Distraction-Free Study with Capi",
             bodyId = "Tekan Mulai Mode Zen di area ini untuk layar penuh tenang sambil ditemani animasi Capi belajar setiap detik.",
             bodyEn = "Tap Start Zen Mode right here for a calm full-screen sanctuary with animated Capi studying alongside you.",
-            region = SpotlightRegion(0.06f, 0.59f, 0.88f, 0.11f, 26f),
+            region = SpotlightRegion(0.06f, 0.64f, 0.88f, 0.11f, 26f),
             bubbleAtTop = true,
             mood = CapybaraMood.HAPPY_SPARKLE,
             accent = CMRPrimaryPurple
@@ -189,7 +189,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "One Entry, Synced for Everyone",
             bodyId = "Jadwal kuliah, papan info cepat, dan deadline tugas di circle kelas otomatis tersinkron ke kalender seluruh anggota.",
             bodyEn = "Course schedules, pinned notices, and assignment deadlines in a class circle auto-sync to every member's calendar.",
-            region = SpotlightRegion(0.04f, 0.13f, 0.92f, 0.44f, 28f),
+            region = SpotlightRegion(0.04f, 0.21f, 0.92f, 0.195f, 28f),
             bubbleAtTop = false,
             mood = CapybaraMood.ORGANIZER,
             accent = CMRPrimary
@@ -201,8 +201,8 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Join with Code or Paste Invite",
             bodyId = "Ketuk tombol ini untuk membuat kelas baru, atau tempel pesan undangan temanmu dari clipboard untuk langsung bergabung!",
             bodyEn = "Tap here to create a new class, or paste a friend's invite message from your clipboard to join instantly!",
-            region = SpotlightRegion(0.04f, 0.59f, 0.92f, 0.105f, 26f),
-            bubbleAtTop = true,
+            region = SpotlightRegion(0.04f, 0.405f, 0.92f, 0.085f, 26f),
+            bubbleAtTop = false,
             mood = CapybaraMood.LOVE_HEART,
             accent = CMRRose
         )
@@ -215,7 +215,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Capi AI, Music, Notes & Sleep",
             bodyId = "Akses Capi AI untuk menyusun jadwal otomatis, serta buka Musik Fokus, Catatan, dan Sleep Tracker dari ubin cepat di atas.",
             bodyEn = "Open Capi AI for smart planning, plus quick access to Focus Music, Notes, and Sleep Tracker right up here.",
-            region = SpotlightRegion(0.04f, 0.12f, 0.92f, 0.33f, 26f),
+            region = SpotlightRegion(0.04f, 0.325f, 0.92f, 0.285f, 26f),
             bubbleAtTop = false,
             mood = CapybaraMood.HERO_WAVE,
             accent = CMRPrimary
@@ -227,7 +227,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Profile, Theme & Gemini API Key",
             bodyId = "Ubah nama, bahasa ID/EN, mode gelap, lokasi sholat GPS, hingga Gemini API Key langsung dari kartu pengaturan yang rapi ini.",
             bodyEn = "Customize your name, ID/EN language, dark mode, GPS prayer location, and Gemini API Key right from this panel.",
-            region = SpotlightRegion(0.04f, 0.47f, 0.92f, 0.36f, 26f),
+            region = SpotlightRegion(0.04f, 0.625f, 0.92f, 0.225f, 26f),
             bubbleAtTop = true,
             mood = CapybaraMood.PEEK_HI,
             accent = CMRTeal
@@ -241,7 +241,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Daily Progress & 7-Day Trends",
             bodyId = "Geser tab di atas antara Hari Ini dan Tren untuk melihat grafik konsumsi air mingguan serta streak hidrasimu.",
             bodyEn = "Switch the top tab between Today and Trends to track your weekly water chart and hydration streak.",
-            region = SpotlightRegion(0.05f, 0.095f, 0.90f, 0.085f, 26f),
+            region = SpotlightRegion(0.05f, 0.125f, 0.90f, 0.068f, 26f),
             bubbleAtTop = false,
             mood = CapybaraMood.DUCK_ON_HEAD,
             accent = CMRSky
@@ -253,7 +253,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Log Water & Watch Capi React!",
             bodyId = "Ketuk tombol +200ml, +300ml, atau +500ml di bawah ini dan lihat Capi makin segar seiring target harianmu tercapai.",
             bodyEn = "Tap +200ml, +300ml, or +500ml below and watch Capi brighten up as you hit your daily hydration goal.",
-            region = SpotlightRegion(0.06f, 0.72f, 0.88f, 0.21f, 28f),
+            region = SpotlightRegion(0.06f, 0.76f, 0.88f, 0.215f, 28f),
             bubbleAtTop = true,
             mood = CapybaraMood.HAPPY_SPARKLE,
             accent = CMRTeal
@@ -279,7 +279,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
             titleEn = "Tap Any Slot to Preview Its Sky",
             bodyId = "Ketuk Subuh, Dzuhur, Ashar, Maghrib, atau Isya di daftar bawah untuk melihat perubahan langit dan nuansa masing-masing waktu.",
             bodyEn = "Tap Fajr, Dhuhr, Asr, Maghrib, or Isha below to preview each prayer time's live sky animation.",
-            region = SpotlightRegion(0.04f, 0.48f, 0.92f, 0.42f, 28f),
+            region = SpotlightRegion(0.04f, 0.56f, 0.92f, 0.34f, 28f),
             bubbleAtTop = true,
             mood = CapybaraMood.LOVE_HEART,
             accent = CMRPrimary
@@ -324,6 +324,7 @@ private fun coachStepsForScreen(screenKey: String): List<CapiCoachStep> = when (
 fun InteractiveCapiCoachOverlay(
     screenKey: String,
     visible: Boolean,
+    onStepChanged: (String, Int) -> Unit = { _, _ -> },
     onFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -334,6 +335,13 @@ fun InteractiveCapiCoachOverlay(
     val safeIdx = stepIndex.coerceIn(0, steps.lastIndex)
     val currentStep = steps[safeIdx]
     val isLastStep = safeIdx == steps.lastIndex
+
+    // Auto-align underlying screen state (e.g. switch Focus tab to Pomodoro when explaining Pomodoro & Zen Mode!)
+    LaunchedEffect(visible, screenKey, safeIdx) {
+        if (visible) {
+            onStepChanged(screenKey, safeIdx)
+        }
+    }
     val lang = LocalAppLanguage.current
     val haptic = LocalHapticFeedback.current
     val isDark = MaterialTheme.colorScheme.background == DarkBg

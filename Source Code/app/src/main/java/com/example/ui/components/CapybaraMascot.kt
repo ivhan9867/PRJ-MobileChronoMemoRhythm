@@ -55,7 +55,9 @@ enum class CapybaraMood {
     DUCK_ON_HEAD,   // Zen Capi with a cute yellow rubber ducky perched on head
     LOADING_TIRED,  // Relatable tired Capi with eye-bags & spinning loading gears
     THIRSTY_DROOP,  // Sleepy/thirsty Capi with water drop cue (low hydration)
-    HAPPY_SPARKLE   // Energetic beaming Capi with raised paws & hearts (fresh energy)
+    HAPPY_SPARKLE,  // Energetic beaming Capi with raised paws & hearts (fresh energy)
+    LOGIN_SHY_COVER,// Chibi Capi covering both eyes with chubby paws (password privacy!)
+    LOGIN_PEEK_EYE  // Chibi Capi playfully peeking through one eye (password revealed!)
 }
 
 // Warm Kawaii Capybara Palette (inspired by hand-drawn mochi capybara stickers + soft plush shading)
@@ -88,18 +90,19 @@ fun CapybaraMascot(
 ) {
     // Only allocate active animation tracks actually used by this mood (cuts Compose frame overhead ~60%)
     val needsSpinner = animated && mood == CapybaraMood.LOADING_TIRED
-    val needsWave = animated && (mood == CapybaraMood.HERO_WAVE || mood == CapybaraMood.PEEK_HI || mood == CapybaraMood.HAPPY_SPARKLE)
-    val needsBlink = animated && (mood == CapybaraMood.PEEK_HI || mood == CapybaraMood.HAPPY_SPARKLE || mood == CapybaraMood.FOCUS_MUSIC || mood == CapybaraMood.ORGANIZER || mood == CapybaraMood.HERO_WAVE)
+    val needsWave = animated && (mood == CapybaraMood.HERO_WAVE || mood == CapybaraMood.PEEK_HI || mood == CapybaraMood.HAPPY_SPARKLE || mood == CapybaraMood.LOGIN_SHY_COVER || mood == CapybaraMood.LOGIN_PEEK_EYE)
+    val needsBlink = animated && (mood == CapybaraMood.PEEK_HI || mood == CapybaraMood.HAPPY_SPARKLE || mood == CapybaraMood.FOCUS_MUSIC || mood == CapybaraMood.ORGANIZER || mood == CapybaraMood.HERO_WAVE || mood == CapybaraMood.LOGIN_PEEK_EYE)
 
-    val bobPhase: Float
-    val propPhase: Float
-    val spinnerAngle: Float
-    val blinkCycle: Float
-    val waveAngle: Float
+    val zeroState = remember { mutableFloatStateOf(0f) }
+    val bobPhaseState: State<Float>
+    val propPhaseState: State<Float>
+    val spinnerAngleState: State<Float>
+    val blinkCycleState: State<Float>
+    val waveAngleState: State<Float>
 
     if (animated) {
         val infinite = rememberInfiniteTransition(label = "capybara_mascot")
-        bobPhase = infinite.animateFloat(
+        bobPhaseState = infinite.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -107,8 +110,8 @@ fun CapybaraMascot(
                 repeatMode = RepeatMode.Restart
             ),
             label = "bob_phase"
-        ).value
-        propPhase = infinite.animateFloat(
+        )
+        propPhaseState = infinite.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -116,8 +119,8 @@ fun CapybaraMascot(
                 repeatMode = RepeatMode.Restart
             ),
             label = "prop_phase"
-        ).value
-        spinnerAngle = if (needsSpinner) {
+        )
+        spinnerAngleState = if (needsSpinner) {
             infinite.animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,
@@ -126,9 +129,9 @@ fun CapybaraMascot(
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "spinner_angle"
-            ).value
-        } else 0f
-        blinkCycle = if (needsBlink) {
+            )
+        } else zeroState
+        blinkCycleState = if (needsBlink) {
             infinite.animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
@@ -144,9 +147,9 @@ fun CapybaraMascot(
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "blink_cycle"
-            ).value
-        } else 0f
-        waveAngle = if (needsWave) {
+            )
+        } else zeroState
+        waveAngleState = if (needsWave) {
             infinite.animateFloat(
                 initialValue = -9f,
                 targetValue = 12f,
@@ -155,21 +158,27 @@ fun CapybaraMascot(
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "wave_angle"
-            ).value
-        } else 0f
+            )
+        } else zeroState
     } else {
-        bobPhase = 0f
-        propPhase = 0f
-        spinnerAngle = 0f
-        blinkCycle = 0f
-        waveAngle = 0f
+        bobPhaseState = zeroState
+        propPhaseState = zeroState
+        spinnerAngleState = zeroState
+        blinkCycleState = zeroState
+        waveAngleState = zeroState
     }
 
-    val bobY = sin(bobPhase)
-    val propY = sin(propPhase)
-    val swayX = cos(propPhase)
-
+    // Read animated floats strictly inside Canvas draw phase (0 recompositions/sec!)
     Canvas(modifier = modifier.size(size)) {
+        val bobPhase = bobPhaseState.value
+        val propPhase = propPhaseState.value
+        val spinnerAngle = spinnerAngleState.value
+        val blinkCycle = blinkCycleState.value
+        val waveAngle = waveAngleState.value
+        val bobY = sin(bobPhase)
+        val propY = sin(propPhase)
+        val swayX = cos(propPhase)
+
         val w = this.size.width
         val h = this.size.height
         val u = minOf(w, h)
@@ -298,6 +307,40 @@ fun CapybaraMascot(
                 drawKawaiiYuzu(cx, cy + dy - u * 0.24f + propY * u * 0.008f, u, strokeW)
                 drawFourPointSparkle(Offset(cx - u * 0.36f, cy - u * 0.20f + propY * u * 0.025f), u * 0.048f, Color(0xFFFDE047))
                 drawFourPointSparkle(Offset(cx + u * 0.37f, cy - u * 0.16f - propY * u * 0.025f), u * 0.038f, CMRSky)
+            }
+            CapybaraMood.LOGIN_SHY_COVER -> {
+                drawKawaiiCapiBase(cx, cy + dy + u * 0.04f, u, strokeW, earWiggle = swayX * 3.5f)
+                drawKawaiiSnout(cx, cy + dy + u * 0.07f, u, strokeW, mouthStyle = MouthStyle.CALM_Y)
+                drawKawaiiBlush(cx, cy + dy + u * 0.05f, u, withStripes = true, intensity = 1.35f)
+                // Both chubby paws raised up covering eyes shyly!
+                drawEyeCoveringPaws(
+                    cx = cx,
+                    cy = cy + dy + u * 0.01f,
+                    u = u,
+                    strokeW = strokeW,
+                    peekRightEye = false,
+                    wiggleDeg = waveAngle * 0.35f
+                )
+                drawKawaiiYuzu(cx, cy + dy - u * 0.24f + propY * u * 0.006f, u, strokeW)
+                drawMiniHeart(Offset(cx - u * 0.36f, cy - u * 0.17f + propY * u * 0.02f), u * 0.046f, Color(0xFFFB7185))
+                drawFourPointSparkle(Offset(cx + u * 0.36f, cy - u * 0.19f - propY * u * 0.02f), u * 0.042f, CMRPrimaryLight)
+            }
+            CapybaraMood.LOGIN_PEEK_EYE -> {
+                drawKawaiiCapiBase(cx, cy + dy + u * 0.04f, u, strokeW, earWiggle = waveAngle * 0.35f)
+                drawKawaiiSnout(cx, cy + dy + u * 0.07f, u, strokeW, mouthStyle = MouthStyle.STRAIGHT_I)
+                drawKawaiiBlush(cx, cy + dy + u * 0.05f, u, withStripes = true, intensity = 1.15f)
+                drawKawaiiEyes(cx, cy + dy + u * 0.01f, u, strokeW, if (blinkCycle > 0.5f) EyeStyle.HAPPY_ARC else EyeStyle.DOT_CUTE)
+                // Left paw covers left eye, right paw drops slightly so Capi peeks mischievously!
+                drawEyeCoveringPaws(
+                    cx = cx,
+                    cy = cy + dy + u * 0.01f,
+                    u = u,
+                    strokeW = strokeW,
+                    peekRightEye = true,
+                    wiggleDeg = waveAngle * 0.30f
+                )
+                drawKawaiiYuzu(cx, cy + dy - u * 0.24f + propY * u * 0.006f, u, strokeW)
+                drawFourPointSparkle(Offset(cx + u * 0.35f, cy - u * 0.16f + propY * u * 0.02f), u * 0.048f, Color(0xFFFDE047))
             }
         }
     }
@@ -736,6 +779,29 @@ private fun DrawScope.drawWavingHeroPaws(
     }
 }
 
+private fun DrawScope.drawEyeCoveringPaws(
+    cx: Float,
+    cy: Float,
+    u: Float,
+    strokeW: Float,
+    peekRightEye: Boolean,
+    wiggleDeg: Float
+) {
+    val pw = u * 0.165f
+    val ph = u * 0.145f
+    val leftPivot = Offset(cx - u * 0.155f, cy - u * 0.01f)
+    val rightPivot = Offset(cx + u * 0.155f, if (peekRightEye) cy + u * 0.10f else cy - u * 0.01f)
+
+    rotate(degrees = 18f + wiggleDeg, pivot = leftPivot) {
+        drawOval(CapiPawBase, Offset(leftPivot.x - pw / 2f, leftPivot.y - ph / 2f), Size(pw, ph))
+        drawOval(CapiOutline, Offset(leftPivot.x - pw / 2f, leftPivot.y - ph / 2f), Size(pw, ph), style = Stroke(strokeW * 0.95f))
+    }
+    rotate(degrees = (if (peekRightEye) -8f else -18f) - wiggleDeg, pivot = rightPivot) {
+        drawOval(CapiPawBase, Offset(rightPivot.x - pw / 2f, rightPivot.y - ph / 2f), Size(pw, ph))
+        drawOval(CapiOutline, Offset(rightPivot.x - pw / 2f, rightPivot.y - ph / 2f), Size(pw, ph), style = Stroke(strokeW * 0.95f))
+    }
+}
+
 /**
  * Iconic bright yellow rubber ducky sitting calmly on Capi's head (Reference Image 3!).
  */
@@ -930,44 +996,102 @@ private fun DrawScope.drawMiniCalendarBadge(center: Offset, s: Float, strokeW: F
 }
 
 /**
- * Bright, joyful 3D-feel Welcome Transition Overlay shown right after Google sign-in / onboarding.
+ * Super-animated, smooth 3-stage Welcome Transition Screen shown right before entering Home
+ * (after fingerprint onboarding or returning login).
+ * Features expanding aurora portal ripples, orbiting pastel constellation particles,
+ * luminous rotating halo rings, bouncing Capi mascot, staggered kinetic greeting,
+ * and a silky progress sweep before revealing Home.
  */
 @Composable
 fun CapybaraWelcomeTransitionOverlay(
     userName: String,
     isGoogleAccount: Boolean,
+    authProvider: String = if (isGoogleAccount) "google" else "guest",
     onFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkBg
     val overlayAlpha = remember { Animatable(0f) }
-    val cardScale = remember { Animatable(0.84f) }
-    val mascotRise = remember { Animatable(36f) }
+    val portalReveal = remember { Animatable(0f) }
+    val cardScale = remember { Animatable(0.78f) }
+    val mascotRise = remember { Animatable(54f) }
+    val titleAlpha = remember { Animatable(0f) }
+    val titleSlide = remember { Animatable(24f) }
+    val progressSweep = remember { Animatable(0f) }
+    var readyPhase by remember { mutableStateOf(false) }
+
+    val inf = rememberInfiniteTransition(label = "welcome_portal_orbit")
+    val orbitDegState = inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+        label = "welcome_orbit"
+    )
+    val pulsePhaseState = inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart),
+        label = "welcome_pulse"
+    )
 
     LaunchedEffect(Unit) {
-        launch { overlayAlpha.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+        launch { overlayAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) }
+        launch { portalReveal.animateTo(1f, tween(850, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) }
         launch {
             cardScale.animateTo(
                 1f,
                 spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
             )
         }
-        launch { mascotRise.animateTo(0f, tween(480, easing = FastOutSlowInEasing)) }
+        launch {
+            delay(100L)
+            mascotRise.animateTo(
+                0f,
+                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
+            )
+        }
+        launch {
+            delay(260L)
+            launch { titleAlpha.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
+            launch { titleSlide.animateTo(0f, tween(420, easing = FastOutSlowInEasing)) }
+        }
+        launch {
+            delay(180L)
+            progressSweep.animateTo(1f, tween(1850, easing = FastOutSlowInEasing))
+        }
 
-        delay(1750L)
+        delay(1320L)
+        readyPhase = true
+        delay(980L)
 
-        launch { cardScale.animateTo(1.06f, tween(280, easing = FastOutSlowInEasing)) }
-        overlayAlpha.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+        // Smooth scale-bloom exit right into Home
+        launch { cardScale.animateTo(1.09f, tween(340, easing = FastOutSlowInEasing)) }
+        overlayAlpha.animateTo(0f, tween(360, easing = FastOutSlowInEasing))
         onFinished()
     }
 
-    val backdropBrush = if (isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF141830), Color(0xFF1D234A), Color(0xFF141830)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFFEEF2FF), Color(0xFFFFF3E8), Color(0xFFF3EEFF)))
+    val backdropBrush = remember(isDark) {
+        if (isDark) {
+            Brush.verticalGradient(listOf(Color(0xFF121630), Color(0xFF1E224C), Color(0xFF141832)))
+        } else {
+            Brush.verticalGradient(listOf(Color(0xFFEEF0FF), Color(0xFFFFF3E8), Color(0xFFF3ECFF)))
+        }
     }
     val inkPrimary = if (isDark) Color.White else CMRObsidian
-    val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.68f)
+    val inkMuted = if (isDark) Color.White.copy(alpha = 0.76f) else CMRObsidian.copy(alpha = 0.68f)
+    val badgeLabel = when (authProvider) {
+        "google" -> tr("Google Terhubung", "Google Synced")
+        "manual" -> tr("Akun Capydence", "Capydence Account")
+        else -> tr("Mode Tamu", "Guest Mode")
+    }
+    val badgeColor = when (authProvider) {
+        "google" -> CMRMint
+        "manual" -> CMRPrimary
+        else -> CMRAmber
+    }
+    val cleanName = remember(userName) {
+        userName.trim().takeIf { it.isNotBlank() && it != "Pengguna" && it != "User" }
+    }
 
     Box(
         modifier = modifier
@@ -976,20 +1100,61 @@ fun CapybaraWelcomeTransitionOverlay(
             .background(backdropBrush),
         contentAlignment = Alignment.Center
     ) {
+        // Full-screen Aurora Ripples + Orbiting Celebration Particles (0-alloc Canvas)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.45f
+            val reveal = portalReveal.value
+            val pulse = 0.95f + 0.06f * sin(pulsePhaseState.value)
+
+            // Expanding concentric aurora portal rings
+            val maxR = size.minDimension * 0.58f
+            for (ring in 1..3) {
+                val r = maxR * (ring / 3f) * reveal * pulse
+                drawCircle(
+                    color = (if (ring % 2 == 0) CMRPrimaryPurple else CMRPrimary).copy(
+                        alpha = (if (isDark) 0.16f else 0.11f) * (1f - ring * 0.18f)
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+            }
+
+            // Orbiting joyful pastel confetti dots & mini stars
+            val orbitR = size.minDimension * 0.36f * reveal
+            val particleColors = listOf(CMRPrimary, CMRPrimaryPurple, CMRLimeMint, CMRAmber, CMRRose, CMRSky)
+            for (i in 0 until 12) {
+                val deg = orbitDegState.value * (if (i % 2 == 0) 1f else -0.7f) + i * 30f
+                val rad = deg * (PI / 180.0)
+                val dist = orbitR * (0.76f + (i % 3) * 0.16f)
+                val px = cx + (cos(rad) * dist).toFloat()
+                val py = cy + (sin(rad) * dist).toFloat()
+                val pColor = particleColors[i % particleColors.size]
+                val pr = (3.2f + (i % 3) * 1.4f).dp.toPx() * reveal
+                drawCircle(
+                    color = pColor.copy(alpha = if (isDark) 0.72f else 0.62f),
+                    radius = pr,
+                    center = Offset(px, py)
+                )
+            }
+        }
+
+        // Main Floating Welcome Card
         Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = if (isDark) DarkSurface.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.94f),
+            shape = RoundedCornerShape(34.dp),
+            color = if (isDark) DarkSurface.copy(alpha = 0.93f) else Color.White.copy(alpha = 0.95f),
             border = BorderStroke(
                 1.5.dp,
                 if (isDark) Color.White.copy(alpha = 0.16f) else Color.White
             ),
             modifier = Modifier
-                .fillMaxWidth(0.84f)
+                .fillMaxWidth(0.86f)
                 .graphicsLayer {
                     scaleX = cardScale.value
                     scaleY = cardScale.value
                 }
-                .shadow(18.dp, RoundedCornerShape(32.dp), spotColor = CMRPrimary.copy(alpha = 0.22f))
+                .shadow(22.dp, RoundedCornerShape(34.dp), spotColor = CMRPrimary.copy(alpha = 0.24f))
         ) {
             Column(
                 modifier = Modifier
@@ -998,51 +1163,109 @@ fun CapybaraWelcomeTransitionOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Radiant pastel halo stage for kawaii Capi
+                // Account Mode Pill Badge
+                Surface(
+                    shape = CircleShape,
+                    color = badgeColor.copy(alpha = if (isDark) 0.22f else 0.13f),
+                    modifier = Modifier.graphicsLayer { alpha = titleAlpha.value }
+                ) {
+                    Text(
+                        text = badgeLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color.White else badgeColor,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+
+                // Radiant Orbital Halo Stage for Capi
                 Box(
-                    modifier = Modifier
-                        .size(164.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFFFE4C4).copy(alpha = if (isDark) 0.25f else 0.72f),
-                                    Color(0xFFE0E7FF).copy(alpha = if (isDark) 0.18f else 0.55f),
-                                    Color.Transparent
-                                )
-                            )
-                        ),
+                    modifier = Modifier.size(174.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 3.dp.toPx()
+                        val pad = 4.dp.toPx()
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFFFFE4C4).copy(alpha = if (isDark) 0.28f else 0.78f),
+                                    Color(0xFFE0E7FF).copy(alpha = if (isDark) 0.18f else 0.52f),
+                                    Color.Transparent
+                                )
+                            ),
+                            radius = size.minDimension * 0.48f
+                        )
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                listOf(Color.Transparent, CMRPrimary, CMRPrimaryPurple, CMRLimeMint, Color.Transparent)
+                            ),
+                            startAngle = orbitDegState.value,
+                            sweepAngle = 240f,
+                            useCenter = false,
+                            topLeft = Offset(pad, pad),
+                            size = Size(size.width - pad * 2, size.height - pad * 2),
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                    }
+
                     CapybaraMascot(
-                        mood = if (isGoogleAccount) CapybaraMood.LOVE_HEART else CapybaraMood.HERO_WAVE,
-                        size = 152.dp,
+                        mood = if (isGoogleAccount) CapybaraMood.LOVE_HEART else CapybaraMood.HAPPY_SPARKLE,
+                        size = 148.dp,
                         modifier = Modifier.graphicsLayer { translationY = mascotRise.value }
                     )
                 }
 
                 Column(
+                    modifier = Modifier.graphicsLayer {
+                        alpha = titleAlpha.value
+                        translationY = titleSlide.value
+                    },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        text = tr("Selamat datang, $userName!", "Welcome, $userName!"),
+                        text = if (cleanName != null) {
+                            tr("Selamat datang, $cleanName!", "Welcome, $cleanName!")
+                        } else {
+                            tr("Selamat datang di Capydence!", "Welcome to Capydence!")
+                        },
                         fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = inkPrimary,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = if (isGoogleAccount) {
-                            tr("Akun Google terhubung. Capi siap menemani harimu!", "Google account synced. Capi is ready for your day!")
+                        text = if (readyPhase) {
+                            tr("Semuanya siap — yuk mulai harimu! ✨", "All set — let's make today great! ✨")
                         } else {
-                            tr("Capi siap bantu atur jadwal dan fokusmu hari ini.", "Capi is ready to plan your schedule and focus today.")
+                            tr("Menyiapkan ruang fokus & ritme harianmu...", "Preparing your focus space & daily rhythm...")
                         },
                         fontSize = 13.sp,
                         color = inkMuted,
                         textAlign = TextAlign.Center,
                         lineHeight = 19.sp
                     )
+                }
+
+                // Silky Glowing Progress Bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark) Color.White.copy(alpha = 0.12f) else CMRPrimary.copy(alpha = 0.12f))
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val w = size.width * progressSweep.value.coerceIn(0f, 1f)
+                        if (w > 1f) {
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(listOf(CMRPrimary, CMRPrimaryPurple, CMRLimeMint)),
+                                size = Size(w, size.height),
+                                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                            )
+                        }
+                    }
                 }
             }
         }

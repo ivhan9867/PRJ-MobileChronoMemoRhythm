@@ -32,6 +32,10 @@ object ReminderScheduler {
     const val CHANNEL_NAME = "Pengingat Agenda & Tugas"
     const val CHANNEL_DESC = "Notifikasi alarm pengingat untuk setiap acara dan tugas di Capydence"
 
+    const val CHANNEL_ID_PRAYER = "cmr_prayer_single_vibe_channel"
+    const val CHANNEL_NAME_PRAYER = "Pengingat Waktu Sholat"
+    const val CHANNEL_DESC_PRAYER = "Notifikasi lembut dengan getaran sekali saat waktu sholat tiba"
+
     const val EXTRA_ITEM_ID = "extra_item_id"
     const val EXTRA_ITEM_TYPE = "extra_item_type"
     const val EXTRA_TITLE = "extra_title"
@@ -39,17 +43,24 @@ object ReminderScheduler {
     const val EXTRA_DATE_KEY = "extra_date_key"
     const val EXTRA_OPEN_SHEET = "extra_open_sheet"
     const val EXTRA_OPEN_ROUTE = "extra_open_route"
+    const val EXTRA_PRAYER_NAME = "extra_prayer_name"
+    const val EXTRA_PRAYER_TIME = "extra_prayer_time"
+    const val EXTRA_PRAYER_CITY = "extra_prayer_city"
 
     const val SHEET_SLEEP_QUALITY = "sleep_quality"
     const val ROUTE_JAM_TIDUR = "jam_tidur"
+    const val ROUTE_PRAYER_ALERT = "prayer_alert"
 
     const val TYPE_SLEEP_BEDTIME = "sleep_bedtime"
     const val TYPE_SLEEP_WAKE = "sleep_wake"
+    const val TYPE_PRAYER_TIME = "prayer_time"
     const val NOTIF_ID_SLEEP_BEDTIME = 900101
     const val NOTIF_ID_SLEEP_WAKE = 900102
+    const val NOTIF_ID_PRAYER_BASE = 900200
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 CHANNEL_NAME,
@@ -58,8 +69,19 @@ object ReminderScheduler {
                 description = CHANNEL_DESC
                 enableVibration(true)
             }
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             manager?.createNotificationChannel(channel)
+
+            val prayerChannel = NotificationChannel(
+                CHANNEL_ID_PRAYER,
+                CHANNEL_NAME_PRAYER,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = CHANNEL_DESC_PRAYER
+                enableVibration(true)
+                // Single gentle vibration pulse when prayer time arrives
+                vibrationPattern = longArrayOf(0L, 350L)
+            }
+            manager?.createNotificationChannel(prayerChannel)
         }
     }
 
@@ -144,6 +166,7 @@ object ReminderScheduler {
     fun requestCodeFor(type: String, id: Long): Int {
         if (type == TYPE_SLEEP_BEDTIME) return NOTIF_ID_SLEEP_BEDTIME
         if (type == TYPE_SLEEP_WAKE) return NOTIF_ID_SLEEP_WAKE
+        if (type == TYPE_PRAYER_TIME) return NOTIF_ID_PRAYER_BASE + (id.toInt().coerceIn(0, 20))
         val base = (id xor (id ushr 32)).toInt()
         return when (type) {
             "event" -> base * 31 + 1
@@ -324,6 +347,111 @@ object ReminderScheduler {
         }
     }
 
+    fun cancelPrayerReminders(context: Context) {
+        for (i in 0L..5L) {
+            cancelAlarm(context, TYPE_PRAYER_TIME, i)
+        }
+    }
+
+    fun schedulePrayerReminders(
+        context: Context,
+        state: CMRState,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        cancelPrayerReminders(context)
+        if (!state.notificationsEnabled || !state.prayerReminderEnabled) return
+        createNotificationChannel(context)
+
+        val nowDate = java.util.Date(nowMillis)
+        val todaySchedule = com.example.util.PrayerTimesCalculator.calculateForState(state, nowDate)
+        val todayKey = CMRDefaults.toDateKey(nowDate)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+
+        val slots = todaySchedule.allSlots
+        var scheduledAnyToday = false
+        slots.forEachIndexed { idx, slot ->
+            val triggerAt = computeTriggerAtMillis(todayKey, slot.timeHHmm, 0) ?: return@forEachIndexed
+            if (triggerAt > nowMillis) {
+                scheduledAnyToday = true
+                schedulePrayerAlarm(
+                    context = context,
+                    alarmManager = alarmManager,
+                    slotIdx = idx.toLong(),
+                    prayerName = slot.name,
+                    prayerTime = slot.timeHHmm,
+                    cityName = todaySchedule.cityName,
+                    dateKey = todayKey,
+                    triggerAtMillis = triggerAt
+                )
+            }
+        }
+
+        // Also schedule tomorrow's Subuh so overnight prayers always fire seamlessly
+        val tomorrowCal = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val tomorrowDate = tomorrowCal.time
+        val tomorrowSchedule = com.example.util.PrayerTimesCalculator.calculateForState(state, tomorrowDate)
+        val tomorrowKey = CMRDefaults.toDateKey(tomorrowDate)
+        val subuhTomorrow = tomorrowSchedule.subuh
+        val subuhTrigger = computeTriggerAtMillis(tomorrowKey, subuhTomorrow.timeHHmm, 0)
+        if (subuhTrigger != null && subuhTrigger > nowMillis) {
+            schedulePrayerAlarm(
+                context = context,
+                alarmManager = alarmManager,
+                slotIdx = 5L,
+                prayerName = subuhTomorrow.name,
+                prayerTime = subuhTomorrow.timeHHmm,
+                cityName = tomorrowSchedule.cityName,
+                dateKey = tomorrowKey,
+                triggerAtMillis = subuhTrigger
+            )
+        }
+    }
+
+    private fun schedulePrayerAlarm(
+        context: Context,
+        alarmManager: AlarmManager,
+        slotIdx: Long,
+        prayerName: String,
+        prayerTime: String,
+        cityName: String,
+        dateKey: String,
+        triggerAtMillis: Long
+    ) {
+        val intent = Intent(context, ReminderBroadcastReceiver::class.java).apply {
+            putExtra(EXTRA_ITEM_ID, slotIdx)
+            putExtra(EXTRA_ITEM_TYPE, TYPE_PRAYER_TIME)
+            putExtra(EXTRA_TITLE, "Waktunya Sholat $prayerName ($prayerTime)")
+            putExtra(EXTRA_MESSAGE, "Telah masuk waktu Sholat $prayerName untuk wilayah $cityName. Ketuk untuk membuka pengingat.")
+            putExtra(EXTRA_DATE_KEY, dateKey)
+            putExtra(EXTRA_PRAYER_NAME, prayerName)
+            putExtra(EXTRA_PRAYER_TIME, prayerTime)
+            putExtra(EXTRA_PRAYER_CITY, cityName)
+        }
+        val reqCode = requestCodeFor(TYPE_PRAYER_TIME, slotIdx)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                }
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            }
+        } catch (_: Exception) {
+            runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent) }
+        }
+    }
+
     fun cancelSleepReminders(context: Context) {
         cancelAlarm(context, TYPE_SLEEP_BEDTIME, -1L)
         cancelAlarm(context, TYPE_SLEEP_WAKE, -1L)
@@ -373,6 +501,7 @@ object ReminderScheduler {
             state.events.forEach { cancelEventReminder(context, it.id) }
             state.notes.forEach { cancelNoteReminder(context, it.id) }
             cancelSleepReminders(context)
+            cancelPrayerReminders(context)
             return
         }
         createNotificationChannel(context)
@@ -437,6 +566,11 @@ object ReminderScheduler {
         if (state.introSeen || state.sleepSchedule.updatedAtMillis > 0L) {
             scheduleSleepReminders(context, state)
         }
+        if (state.introSeen && state.prayerReminderEnabled) {
+            schedulePrayerReminders(context, state)
+        } else {
+            cancelPrayerReminders(context)
+        }
     }
 
     fun showSystemNotification(
@@ -445,7 +579,12 @@ object ReminderScheduler {
         title: String,
         message: String,
         openSheet: String? = null,
-        openRoute: String? = null
+        openRoute: String? = null,
+        channelId: String = CHANNEL_ID,
+        singleVibrationOnly: Boolean = false,
+        prayerName: String? = null,
+        prayerTime: String? = null,
+        prayerCity: String? = null
     ) {
         createNotificationChannel(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -460,6 +599,9 @@ object ReminderScheduler {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             if (openSheet != null) putExtra(EXTRA_OPEN_SHEET, openSheet)
             if (openRoute != null) putExtra(EXTRA_OPEN_ROUTE, openRoute)
+            if (prayerName != null) putExtra(EXTRA_PRAYER_NAME, prayerName)
+            if (prayerTime != null) putExtra(EXTRA_PRAYER_TIME, prayerTime)
+            if (prayerCity != null) putExtra(EXTRA_PRAYER_CITY, prayerCity)
         }
         val contentPendingIntent = PendingIntent.getActivity(
             context,
@@ -468,7 +610,7 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(message)
@@ -476,9 +618,15 @@ object ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(contentPendingIntent)
-            .build()
+
+        if (singleVibrationOnly) {
+            builder.setVibrate(longArrayOf(0L, 350L))
+        } else {
+            builder.setDefaults(NotificationCompat.DEFAULT_ALL)
+        }
+
+        val notification = builder.build()
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
@@ -549,9 +697,13 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
         val openSheet = if (itemType == ReminderScheduler.TYPE_SLEEP_WAKE) {
             ReminderScheduler.SHEET_SLEEP_QUALITY
         } else null
-        val openRoute = if (itemType == ReminderScheduler.TYPE_SLEEP_WAKE || itemType == ReminderScheduler.TYPE_SLEEP_BEDTIME) {
-            ReminderScheduler.ROUTE_JAM_TIDUR
-        } else null
+        val isPrayer = itemType == ReminderScheduler.TYPE_PRAYER_TIME
+        val openRoute = when {
+            isPrayer -> ReminderScheduler.ROUTE_PRAYER_ALERT
+            itemType == ReminderScheduler.TYPE_SLEEP_WAKE || itemType == ReminderScheduler.TYPE_SLEEP_BEDTIME ->
+                ReminderScheduler.ROUTE_JAM_TIDUR
+            else -> null
+        }
 
         ReminderScheduler.showSystemNotification(
             context = context,
@@ -559,8 +711,21 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
             title = title,
             message = message,
             openSheet = openSheet,
-            openRoute = openRoute
+            openRoute = openRoute,
+            channelId = if (isPrayer) ReminderScheduler.CHANNEL_ID_PRAYER else ReminderScheduler.CHANNEL_ID,
+            singleVibrationOnly = isPrayer,
+            prayerName = if (isPrayer) intent.getStringExtra(ReminderScheduler.EXTRA_PRAYER_NAME) else null,
+            prayerTime = if (isPrayer) intent.getStringExtra(ReminderScheduler.EXTRA_PRAYER_TIME) else null,
+            prayerCity = if (isPrayer) intent.getStringExtra(ReminderScheduler.EXTRA_PRAYER_CITY) else null
         )
+
+        if (isPrayer) {
+            ReminderScheduler.schedulePrayerReminders(
+                context = context,
+                state = state,
+                nowMillis = System.currentTimeMillis() + 60_000L
+            )
+        }
 
         if (itemType == ReminderScheduler.TYPE_SLEEP_BEDTIME || itemType == ReminderScheduler.TYPE_SLEEP_WAKE) {
             // Add 60s buffer so an alarm firing slightly early does not reschedule itself for the same minute

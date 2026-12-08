@@ -631,9 +631,9 @@ private fun IntegratedPomodoroSegment(
                 else -> tr("Fokus berjalan tenang", "Locked in deep focus")
             }
 
-            // Gentle living breathing halo animation
+            // Gentle living breathing halo animation (read inside graphicsLayer only -> 0 recompositions/sec)
             val breathInf = rememberInfiniteTransition(label = "softday_breath")
-            val breathScale by breathInf.animateFloat(
+            val breathScaleState = breathInf.animateFloat(
                 initialValue = if (isRunning) 0.92f else 0.96f,
                 targetValue = if (isRunning) 1.09f else 1.04f,
                 animationSpec = infiniteRepeatable(
@@ -642,7 +642,7 @@ private fun IntegratedPomodoroSegment(
                 ),
                 label = "breath_scale"
             )
-            val mascotFloatY by breathInf.animateFloat(
+            val mascotFloatYState = breathInf.animateFloat(
                 initialValue = -3f,
                 targetValue = 3f,
                 animationSpec = infiniteRepeatable(
@@ -856,8 +856,8 @@ private fun IntegratedPomodoroSegment(
                                 modifier = Modifier
                                     .size(146.dp)
                                     .graphicsLayer {
-                                        scaleX = breathScale
-                                        scaleY = breathScale
+                                        scaleX = breathScaleState.value
+                                        scaleY = breathScaleState.value
                                     }
                                     .clip(CircleShape)
                                     .background(
@@ -878,7 +878,7 @@ private fun IntegratedPomodoroSegment(
                                 ),
                                 modifier = Modifier
                                     .size(122.dp)
-                                    .graphicsLayer { translationY = mascotFloatY }
+                                    .graphicsLayer { translationY = mascotFloatYState.value }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     CapybaraMascot(

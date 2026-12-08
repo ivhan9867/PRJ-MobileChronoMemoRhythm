@@ -86,10 +86,17 @@ private fun lerpPalette(a: StagePalette, b: StagePalette, t: Float): StagePalett
     )
 }
 
+enum class OnboardingMode {
+    INTRO_SLIDES,
+    FINGERPRINT_PORTAL
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullScreenOnboarding(
     viewModel: CMRViewModel,
+    mode: OnboardingMode = OnboardingMode.INTRO_SLIDES,
+    onIntroSlidesComplete: () -> Unit = {},
     canDismiss: Boolean = false,
     onDismissReopened: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -168,30 +175,35 @@ fun FullScreenOnboarding(
         )
     }
 
-    val totalPages = waveSlides.size + 1
+    val isPortalOnly = mode == OnboardingMode.FINGERPRINT_PORTAL
+    val totalPages = if (isPortalOnly) 1 else waveSlides.size
     val pagerState = rememberPagerState(pageCount = { totalPages })
-    val isFinalPage = pagerState.currentPage == totalPages - 1
+    val isFinalPage = isPortalOnly
     val isDark = MaterialTheme.colorScheme.background == DarkBg
     val bgColor = MaterialTheme.colorScheme.background
 
-    // Continuous scroll progress across all 4 slides for truly seamless wave & color morphing
-    val scrollProgress by remember {
+    // Continuous scroll progress for seamless wave & color morphing
+    val scrollProgress by remember(isPortalOnly) {
         derivedStateOf {
-            (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                .coerceIn(0f, (totalPages - 1).toFloat())
+            if (isPortalOnly) {
+                3f
+            } else {
+                (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                    .coerceIn(0f, (waveSlides.size - 1).toFloat())
+            }
         }
     }
-    val portalBlend = (scrollProgress - 2f).coerceIn(0f, 1f)
+    val portalBlend = if (isPortalOnly) 1f else 0f
 
     val activeAccent by animateColorAsState(
-        targetValue = if (isFinalPage) CMRPrimary else waveSlides[pagerState.currentPage].accentColor,
+        targetValue = if (isPortalOnly) CMRPrimary else waveSlides[pagerState.currentPage.coerceIn(0, waveSlides.lastIndex)].accentColor,
         animationSpec = tween(320),
         label = "onboarding_accent"
     )
 
-    // Continuous living wave drift shared across slides (no reset or seam on swipe!)
+    // Continuous living wave drift shared across slides (read only inside Canvas for 0 recompositions/sec!)
     val infinite = rememberInfiniteTransition(label = "continuous_onboarding_backdrop")
-    val waveDrift by infinite.animateFloat(
+    val waveDriftState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -293,7 +305,7 @@ fun FullScreenOnboarding(
                 val frac = scrollProgress - idxA
                 val palette = lerpPalette(stagePalettes[idxA], stagePalettes[idxB], frac)
 
-                val phaseShift = waveDrift + scrollProgress * 1.35f
+                val phaseShift = waveDriftState.value + scrollProgress * 1.35f
                 val driftY = sin(phaseShift) * h * 0.016f
                 val waveAlpha = (1f - portalBlend * 0.92f).coerceIn(0f, 1f)
 
@@ -439,9 +451,9 @@ fun FullScreenOnboarding(
                     val relOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                     val absOffset = abs(relOffset).coerceIn(0f, 1f)
 
-                    if (page < waveSlides.size) {
+                    if (!isPortalOnly) {
                         EditorialWaveSlideBody(
-                            slide = waveSlides[page],
+                            slide = waveSlides[page.coerceIn(0, waveSlides.lastIndex)],
                             relOffset = relOffset,
                             absOffset = absOffset
                         )
@@ -451,7 +463,7 @@ fun FullScreenOnboarding(
                             absOffset = absOffset,
                             isDark = isDark,
                             isSigningIn = isSigningIn,
-                            onGoogleSignIn = triggerGoogleSignIn
+                            onEnterPortal = triggerGuestEntry
                         )
                     }
                 }
@@ -465,40 +477,42 @@ fun FullScreenOnboarding(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Continuous Animated Segmented Pill Progress Bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(0.50f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        repeat(totalPages) { idx ->
-                            val isActive = pagerState.currentPage == idx
-                            val isPassed = idx < pagerState.currentPage
-                            val barWeight by animateFloatAsState(
-                                targetValue = if (isActive) 2.3f else 1f,
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                label = "bar_weight_$idx"
-                            )
-                            val barColor by animateColorAsState(
-                                targetValue = when {
-                                    isActive -> activeAccent
-                                    isPassed -> activeAccent.copy(alpha = 0.45f)
-                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
-                                },
-                                animationSpec = tween(280),
-                                label = "bar_color_$idx"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(barWeight)
-                                    .height(4.dp)
-                                    .clip(CircleShape)
-                                    .background(barColor)
-                            )
+                    // Continuous Animated Segmented Pill Progress Bar (only on 3 intro slides)
+                    if (!isPortalOnly) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(0.46f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(totalPages) { idx ->
+                                val isActive = pagerState.currentPage == idx
+                                val isPassed = idx < pagerState.currentPage
+                                val barWeight by animateFloatAsState(
+                                    targetValue = if (isActive) 2.3f else 1f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    label = "bar_weight_$idx"
+                                )
+                                val barColor by animateColorAsState(
+                                    targetValue = when {
+                                        isActive -> activeAccent
+                                        isPassed -> activeAccent.copy(alpha = 0.45f)
+                                        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
+                                    },
+                                    animationSpec = tween(280),
+                                    label = "bar_color_$idx"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(barWeight)
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(barColor)
+                                )
+                            }
                         }
                     }
 
-                    // Morphing Bottom Controls (Slides 1-3: Lewati / Lanjutkan -> Slide 4: Google / Guest)
+                    // Morphing Bottom Controls (Intro Slides 1-3: Lewati / Lanjutkan -> Login; Fingerprint Portal: Enter)
                     AnimatedContent(
                         targetState = isFinalPage,
                         transitionSpec = {
@@ -508,6 +522,7 @@ fun FullScreenOnboarding(
                         label = "onboarding_footer_actions"
                     ) { onFinal ->
                         if (!onFinal) {
+                            val isLastIntroSlide = pagerState.currentPage == totalPages - 1
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -515,9 +530,7 @@ fun FullScreenOnboarding(
                             ) {
                                 TextButton(
                                     onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(totalPages - 1)
-                                        }
+                                        if (canDismiss) onDismissReopened() else onIntroSlidesComplete()
                                     }
                                 ) {
                                     Text(
@@ -530,10 +543,14 @@ fun FullScreenOnboarding(
 
                                 Button(
                                     onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(
-                                                (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
-                                            )
+                                        if (isLastIntroSlide) {
+                                            if (canDismiss) onDismissReopened() else onIntroSlidesComplete()
+                                        } else {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(
+                                                    (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
+                                                )
+                                            }
                                         }
                                     },
                                     shape = RoundedCornerShape(16.dp),
@@ -542,7 +559,11 @@ fun FullScreenOnboarding(
                                     modifier = Modifier.testTag("onboarding_next_button")
                                 ) {
                                     Text(
-                                        text = tr("Lanjutkan", "Next"),
+                                        text = if (isLastIntroSlide) {
+                                            if (canDismiss) tr("Selesai", "Done") else tr("Masuk", "Continue")
+                                        } else {
+                                            tr("Lanjutkan", "Next")
+                                        },
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         color = Color.White
@@ -559,59 +580,45 @@ fun FullScreenOnboarding(
                         } else {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Button(
-                                    onClick = triggerGoogleSignIn,
+                                    onClick = triggerGuestEntry,
                                     enabled = !isSigningIn,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = CMRPrimary,
                                         contentColor = Color.White
                                     ),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(52.dp)
-                                        .testTag("google_signin_button")
+                                        .height(54.dp)
+                                        .testTag("onboarding_enter_portal_button")
                                 ) {
-                                    if (isSigningIn) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(20.dp),
-                                            strokeWidth = 2.2.dp,
-                                            color = Color.White
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(tr("Menghubungkan ke Google...", "Connecting to Google..."), fontWeight = FontWeight.SemiBold)
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.AccountCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = tr("Masuk dengan Akun Google", "Sign In with Google"),
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.Fingerprint,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = tr("Mulai Masuk ke Capydence", "Enter Capydence"),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
                                 }
 
-                                OutlinedButton(
-                                    onClick = triggerGuestEntry,
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
-                                        .testTag("skip_signin_button"),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    )
-                                ) {
-                                    Text(tr("Mulai Tanpa Akun", "Continue Without Account"), fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                                }
+                                Text(
+                                    text = tr(
+                                        "Ketuk tombol di atas atau ikon sidik jari untuk memulai",
+                                        "Tap the button above or the fingerprint portal to begin"
+                                    ),
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
@@ -792,11 +799,11 @@ private fun HeroPortalFinalSlideBody(
     absOffset: Float,
     isDark: Boolean,
     isSigningIn: Boolean,
-    onGoogleSignIn: () -> Unit
+    onEnterPortal: () -> Unit
 ) {
     val infinite = rememberInfiniteTransition(label = "portal_hero_body")
 
-    val ringRotation by infinite.animateFloat(
+    val ringRotationState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -805,7 +812,7 @@ private fun HeroPortalFinalSlideBody(
         ),
         label = "ring_rotation"
     )
-    val pulseScale by infinite.animateFloat(
+    val pulseScaleState = infinite.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
@@ -814,7 +821,7 @@ private fun HeroPortalFinalSlideBody(
         ),
         label = "pulse_scale"
     )
-    val cardFloat by infinite.animateFloat(
+    val cardFloatState = infinite.animateFloat(
         initialValue = -3.5f,
         targetValue = 3.5f,
         animationSpec = infiniteRepeatable(
@@ -842,7 +849,7 @@ private fun HeroPortalFinalSlideBody(
                 .size(width = 76.dp, height = 98.dp)
                 .graphicsLayer {
                     rotationZ = -12f
-                    translationY = cardFloat
+                    translationY = cardFloatState.value
                     alpha = (1f - absOffset).coerceIn(0f, 1f)
                 }
         ) {
@@ -865,7 +872,7 @@ private fun HeroPortalFinalSlideBody(
                 .size(width = 78.dp, height = 102.dp)
                 .graphicsLayer {
                     rotationZ = 11f
-                    translationY = -cardFloat
+                    translationY = -cardFloatState.value
                     alpha = (1f - absOffset).coerceIn(0f, 1f)
                 }
         ) {
@@ -902,7 +909,7 @@ private fun HeroPortalFinalSlideBody(
                     .padding(top = 20.dp)
                     .graphicsLayer {
                         rotationZ = -3.8f
-                        translationY = cardFloat * 0.6f
+                        translationY = cardFloatState.value * 0.6f
                     }
                     .shadow(16.dp, RoundedCornerShape(30.dp))
             ) {
@@ -1012,15 +1019,15 @@ private fun HeroPortalFinalSlideBody(
                                 .padding(top = 4.dp)
                                 .size(66.dp)
                                 .clip(CircleShape)
-                                .clickable(enabled = !isSigningIn, onClick = onGoogleSignIn),
+                                .clickable(enabled = !isSigningIn, onClick = onEnterPortal),
                             contentAlignment = Alignment.Center
                         ) {
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        scaleX = pulseScale
-                                        scaleY = pulseScale
+                                        scaleX = pulseScaleState.value
+                                        scaleY = pulseScaleState.value
                                     }
                             ) {
                                 val strokeW = 2.8.dp.toPx()
@@ -1043,7 +1050,7 @@ private fun HeroPortalFinalSlideBody(
                                             Color.Transparent
                                         )
                                     ),
-                                    startAngle = ringRotation,
+                                    startAngle = ringRotationState.value,
                                     sweepAngle = 220f,
                                     useCenter = false,
                                     topLeft = Offset(inset, inset),

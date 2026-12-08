@@ -1,22 +1,28 @@
-# ChronoMemo 2.0 — Student Rhythm & Focus OS
+<div align="center">
 
-**ChronoMemo** adalah aplikasi Android (Kotlin + Jetpack Compose) berbahasa Indonesia yang menyatukan seluruh siklus produktivitas harian pelajar & mahasiswa dalam **5 Tab terfokus**:
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:4F46E5,50:7C3AED,100:0D9488&height=190&section=header&text=capydence.&fontSize=58&fontColor=ffffff&fontAlignY=38&desc=Student%20Rhythm%2C%20Focus%20%26%20Wellness%20OS%20with%20Capi%20AI&descAlignY=62&descSize=16&animation=fadeIn" alt="Capydence Banner" />
 
-- **Hari Ini (`Beranda`)**: Dashboard tenang berisi *Telemetry Rhythm Hero Card* (**Rhythm Ring Gauge 0–100**, status ritme, *Focus Streak*, dan *empathic insight*), **Energy Check-In adaptif** (*Segar / Stabil / Lelah*), peringatan bentrok jadwal proaktif, *Agenda Berikutnya*, *Prioritas Tugas Terpadu*, serta **Grafik Tren Ritme 7 Hari** ringkas.
-- **Kalender**: Tampilan Hari, Minggu, Bulan, dan Agenda dengan dukungan jadwal berulang, rapat daring/Maps, integrasi otomatis tugas & jadwal kelas, serta **Smart Schedule Conflict Detector** otomatis (*Error Prevention*).
-- **Fokus (Hub Terpadu)**:
-  - **Segmen Tugas**: Menyatukan **Tugas Pribadi** dan **Tugas Kelas** dalam satu layar dengan filter (`Semua`, `Aktif`, `Pribadi`, `Kelas`, `Selesai`) serta tombol 1-ketukan untuk fokus pada tugas tersebut.
-  - **Segmen Pomodoro**: Timer Fokus/Istirahat yang terhubung langsung ke tugas aktif, **Mode Zen Penuh** (*full-screen breathing ring*), kontrol cepat Musik Fokus inline, dan **Analisis Ritme 7 Hari** lengkap dengan rincian 4 sub-skor ritme.
-- **Kelas Kolaboratif**: Buat/gabung kelas lewat kode atau link undangan (`chronomemo://kelas/join?code=...`) dengan sinkronisasi *real-time* via Cloud Firestore.
-- **Lainnya**: Akses bersih ke **Catatan Multimedia**, **Musik Lokal**, **Jam Tidur** (termasuk pencatatan kualitas langsung & rata-rata 7 hari), serta **Profil & Pengaturan**.
-- **Taurus · Asisten AI Agenda (Dual-Mode + Selective Apply + Conflict Preview)**:
-  - Bisa diakses 1-ketukan dari Top Bar mana saja.
-  - **Dual-Mode**: Otomatis memakai **Firebase AI Logic (`gemini-3.8-flash` → `gemini-3.5-flash-lite`)** atau **Gemini API Key pribadi** (via `.env` / layar Profil), dengan *fallback* **Mode Offline Cerdas**.
-  - **Selective Apply & Error Prevention**: Centang item secara selektif sebelum diterapkan, lengkap dengan lencana peringatan otomatis bila saran jadwal bentrok dengan agenda yang sudah ada.
+<a href="https://github.com/ivhan9867/PRJ-MobileChronoMemoRhythm">
+  <img src="https://readme-typing-svg.demolab.com?font=Poppins&weight=700&size=20&duration=2600&pause=900&color=4F46E5&center=true&vCenter=true&width=720&height=42&lines=Calm+Productivity+%26+Daily+Rhythm+for+Students+%E2%9C%A8;Multimodal+Capi+AI+Schedule+Planner+%F0%9F%93%B8;Live+5-Time+GPS+Prayer+Sky+%26+Zen+Focus+Sanctuary+%F0%9F%8C%99" alt="Capydence Typing" />
+</a>
+
+</div>
+
+---
+
+# Capydence — Student Rhythm & Focus OS
+
+**Capydence** adalah aplikasi Android (**Kotlin + Jetpack Compose · Material 3**) bilingual (**ID / EN**) yang menyatukan produktivitas harian, keseimbangan ritme belajar, ibadah, hidrasi, tidur, dan kolaborasi kelas bersama maskot chibi **Capi**.
+
+## Sorotan Utama
+- **Hari Ini (`Beranda`)**: *Telemetry Rhythm Ring (0–100)*, *Auto-Slide Hero Carousel*, *Energy Check-In* adaptif, deteksi jadwal bentrok, serta tren ritme 7 hari.
+- **Capi AI (Multimodal Vision + Riwayat Chat)**: Mendukung **upload gambar jadwal/tugas** (khusus konteks penjadwalan & belajar), *Selective Apply + Conflict Preview*, cache model tercepat, serta **Riwayat Chat Multi-Sesi**.
+- **Kalender & Fokus (Zen Mode)**: Mode Hari/Minggu/Bulan/Agenda, *Pomodoro & Free Timer*, dan *Zen Focus Overlay* dengan cincin progres konsentris & animasi Capi belajar.
+- **Ibadah (Langit 5 Waktu + Pengingat Slide-to-Dismiss)**: Transisi langit kontinu *Subuh → Dzuhur → Ashar → Maghrib → Isya* sesuai GPS, notifikasi getar sekali, & layar pengingat penuh interaktif.
+- **Hidrasi, Tidur & Circle Kelas**: Pencatatan air manual modern, *Ultra-Dim Live Sleep Tracker*, serta kolaborasi kelas *real-time* via Cloud Firestore.
 
 ## Konfigurasi Firebase Aktif (Siap Pakai AI Studio)
 - **Firebase Project ID**: `gen-lang-client-0287379204` (`project_number: 845879082827`)
 - **Android Package Name (`applicationId`)**: `com.chronomemo.app`
 - **Firestore Database ID**: `ai-studio-android-remixcod-5a35609c-2f3f-4354-9bf3-5aeb4f9a6357`
-- **Model Taurus AI** *(diatur di `app/src/main/res/values/strings.xml`)*: `gemini-3.8-flash` → `gemini-3.5-flash-lite`
-- Lihat [FIREBASE_SETUP_GUIDE.md](FIREBASE_SETUP_GUIDE.md) untuk detail pengelolaan Firebase Console, penambahan SHA-1 Android Studio lokal, maupun opsional Gemini API Key pribadi.
+- Lihat [FIREBASE_SETUP_GUIDE.md](FIREBASE_SETUP_GUIDE.md) untuk detail pengelolaan Firebase Console & Gemini API Key.

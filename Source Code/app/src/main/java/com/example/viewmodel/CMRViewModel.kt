@@ -69,7 +69,14 @@ data class FirebaseDiagnosticsInfo(
 
 data class WelcomeTransitionState(
     val userName: String,
-    val isGoogleAccount: Boolean
+    val isGoogleAccount: Boolean,
+    val authProvider: String = if (isGoogleAccount) "google" else "guest"
+)
+
+data class PrayerAlertState(
+    val prayerName: String,
+    val timeHHmm: String,
+    val cityName: String
 )
 
 class CMRViewModel(application: Application) : AndroidViewModel(application) {
@@ -131,6 +138,10 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _sleepTrackerStartMillis = MutableStateFlow(0L)
     val sleepTrackerStartMillis: StateFlow<Long> = _sleepTrackerStartMillis.asStateFlow()
+
+    private val _activePrayerAlert = MutableStateFlow<PrayerAlertState?>(null)
+    val activePrayerAlert: StateFlow<PrayerAlertState?> = _activePrayerAlert.asStateFlow()
+    private var lastAlertedPrayerKey: String? = null
 
     // Focus Timer
     private val _focusSecondsLeft = MutableStateFlow(25 * 60)
@@ -217,7 +228,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         } catch (_: Exception) {
             null
         }
-        if (currentUser != null) {
+        val localCompletedFlow = _state.value.authCompleted && _state.value.introSeen
+        if (currentUser != null && localCompletedFlow) {
             val safeName = currentUser.displayName?.trim()?.ifBlank { _state.value.userName } ?: _state.value.userName
             _state.update {
                 it.copy(
@@ -225,13 +237,28 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     userEmail = currentUser.email,
                     userPhotoUrl = currentUser.photoUrl?.toString(),
                     isLoggedIn = true,
+                    authCompleted = true,
                     introSeen = true
                 )
             }
             startClassSync(currentUser.uid)
             startUserDataSync(currentUser.uid)
-        } else if (firebaseInitialized && _state.value.isLoggedIn) {
-            // Reconcile stale logged-in flag (e.g. after backup restore or revoked token)
+        } else if (currentUser != null && !localCompletedFlow) {
+            // Fresh install or incomplete onboarding: never skip onboarding/login due to cached Firebase auth!
+            runCatching { Firebase.auth.signOut() }
+            _state.update {
+                it.copy(
+                    isLoggedIn = false,
+                    authCompleted = false,
+                    introSeen = false,
+                    authProvider = "guest",
+                    userEmail = null,
+                    userPhotoUrl = null
+                )
+            }
+            persist()
+        } else if (firebaseInitialized && _state.value.isLoggedIn && _state.value.authProvider == "google") {
+            // Reconcile stale Google logged-in flag (e.g. revoked token)
             _state.update {
                 it.copy(
                     isLoggedIn = false,
@@ -253,7 +280,44 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     fun shouldAttemptAutoSignIn(): Boolean {
         if (hasAttemptedAutoSignIn) return false
         hasAttemptedAutoSignIn = true
-        return true
+        // Never prompt Google account picker for new users or guests who haven't signed in with Google
+        val snap = _state.value
+        return snap.authCompleted && snap.introSeen && snap.isLoggedIn && snap.authProvider == "google"
+    }
+
+    fun triggerPrayerAlert(prayerName: String, timeHHmm: String, cityName: String = "") {
+        val resolvedCity = cityName.ifBlank {
+            com.example.util.PrayerTimesCalculator.calculateForState(_state.value).cityName
+        }
+        _activePrayerAlert.value = PrayerAlertState(
+            prayerName = prayerName,
+            timeHHmm = timeHHmm,
+            cityName = resolvedCity
+        )
+    }
+
+    fun dismissPrayerAlert() {
+        _activePrayerAlert.value = null
+    }
+
+    fun checkLivePrayerArrival() {
+        val snap = _state.value
+        if (!snap.prayerReminderEnabled || !snap.introSeen || !snap.authCompleted) return
+        if (_activePrayerAlert.value != null) return
+        val now = Date()
+        val cal = Calendar.getInstance().apply { time = now }
+        val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val todayKey = CMRDefaults.toDateKey(now)
+        val schedule = com.example.util.PrayerTimesCalculator.calculateForState(snap, now)
+        val matched = schedule.allSlots.firstOrNull { it.minutesOfDay == nowMinutes } ?: return
+        val uniqueKey = "${todayKey}_${matched.name}"
+        if (lastAlertedPrayerKey == uniqueKey) return
+        lastAlertedPrayerKey = uniqueKey
+        _activePrayerAlert.value = PrayerAlertState(
+            prayerName = matched.name,
+            timeHHmm = matched.timeHHmm,
+            cityName = schedule.cityName
+        )
     }
 
     fun showToast(message: String, undo: (() -> Unit)? = null) {
@@ -3383,23 +3447,91 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         _welcomeTransition.value = null
     }
 
+    fun openLoginFromGuest() {
+        _state.update { it.copy(authCompleted = false) }
+        persist()
+    }
+
+    fun continueAsGuestFromLogin() {
+        val prev = _state.value
+        _state.update {
+            it.copy(
+                authCompleted = true,
+                authProvider = "guest",
+                isLoggedIn = false
+            )
+        }
+        persist()
+        if (prev.introSeen) {
+            _welcomeTransition.value = WelcomeTransitionState(
+                userName = prev.userName,
+                isGoogleAccount = false,
+                authProvider = "guest"
+            )
+        }
+    }
+
+    fun handleManualAuthSuccess(
+        displayName: String,
+        email: String,
+        firebaseUid: String? = null
+    ) {
+        val prev = _state.value
+        val safeName = displayName.trim().ifBlank { "Pengguna" }
+        _state.update {
+            it.copy(
+                userName = safeName,
+                userEmail = email.trim(),
+                isLoggedIn = true,
+                authCompleted = true,
+                authProvider = "manual"
+            )
+        }
+        persist()
+        if (firebaseUid != null) {
+            startClassSync(firebaseUid)
+            startUserDataSync(firebaseUid)
+            viewModelScope.launch {
+                userRepository.upsertUserProfile(
+                    uid = firebaseUid,
+                    displayName = safeName,
+                    email = email.trim(),
+                    photoUrl = null
+                )
+            }
+        }
+        if (prev.introSeen) {
+            _welcomeTransition.value = WelcomeTransitionState(
+                userName = safeName,
+                isGoogleAccount = false,
+                authProvider = "manual"
+            )
+        }
+    }
+
     fun completeOnboarding(showWelcomeAnimation: Boolean = false) {
         _isReopeningIntro.value = false
-        val name = _state.value.userName
-        _state.update { it.copy(introSeen = true) }
+        val snap = _state.value
+        _state.update { it.copy(introSeen = true, authCompleted = true) }
         persist()
         closeSheet()
+        ReminderScheduler.rescheduleAll(getApplication(), _state.value)
         if (showWelcomeAnimation) {
             _welcomeTransition.value = WelcomeTransitionState(
-                userName = name,
-                isGoogleAccount = false
+                userName = snap.userName,
+                isGoogleAccount = snap.authProvider == "google",
+                authProvider = snap.authProvider
             )
         } else {
             showToast("Selamat datang di Capydence!")
         }
     }
 
-    fun handleGoogleSignInSuccess(user: FirebaseUser, isSilent: Boolean = false) {
+    fun handleGoogleSignInSuccess(
+        user: FirebaseUser,
+        isSilent: Boolean = false,
+        fromLoginGate: Boolean = false
+    ) {
         _classError.value = null
         _isReopeningIntro.value = false
         val prevSnapshot = _state.value
@@ -3417,20 +3549,26 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         if (guestNotes.isNotEmpty()) pendingGuestNoteIds.addAll(guestNotes.map { it.id })
 
         val safeName = user.displayName?.trim()?.ifBlank { "Pengguna" } ?: "Pengguna"
+        // If signing in from the Login Gate before seeing onboarding, keep introSeen = false
+        // so the user goes smoothly to the fingerprint Onboarding screen first!
+        val nextIntroSeen = if (fromLoginGate && !prevSnapshot.introSeen) false else true
         _state.update {
             it.copy(
                 userName = safeName,
                 userEmail = user.email,
                 userPhotoUrl = user.photoUrl?.toString(),
                 isLoggedIn = true,
-                introSeen = true
+                authCompleted = true,
+                authProvider = "google",
+                introSeen = nextIntroSeen
             )
         }
         persist()
-        if (!isSilent) {
+        if (!isSilent && nextIntroSeen) {
             _welcomeTransition.value = WelcomeTransitionState(
                 userName = safeName,
-                isGoogleAccount = true
+                isGoogleAccount = true,
+                authProvider = "google"
             )
             val guestItemsCount = guestEvents.size + guestTasks.size + guestNotes.size
             if (guestItemsCount > 0) {
@@ -3486,22 +3624,137 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                     userName = "Pengguna",
                     userEmail = null,
                     userPhotoUrl = null,
-                    isLoggedIn = false
+                    isLoggedIn = false,
+                    authCompleted = false,
+                    authProvider = "guest"
                 )
             }
             persist()
-            showToast("Berhasil keluar dari akun Google")
+            showToast("Berhasil keluar dari akun")
         }
     }
 
-    fun sendAgentPrompt(userPrompt: String) {
-        if (userPrompt.isBlank()) return
+    private fun syncActiveSessionList(
+        sessions: List<AgentChatSession>,
+        sessionId: String,
+        messages: List<AgentMessageItem>
+    ): List<AgentChatSession> {
+        if (messages.isEmpty()) return sessions
+        val firstUserText = messages.firstOrNull { it.role == "user" }?.text?.trim().orEmpty()
+        val autoTitle = firstUserText
+            .replace("\n", " ")
+            .take(42)
+            .ifBlank { "Obrolan Jadwal Capi AI" }
+        val nowMs = System.currentTimeMillis()
+        val existingIdx = sessions.indexOfFirst { it.id == sessionId }
+        val updatedSession = AgentChatSession(
+            id = sessionId,
+            title = if (existingIdx >= 0 && sessions[existingIdx].title.isNotBlank()) sessions[existingIdx].title else autoTitle,
+            updatedAt = nowMs,
+            messages = messages.takeLast(40)
+        )
+        val filtered = sessions.filterNot { it.id == sessionId }
+        return (listOf(updatedSession) + filtered).take(25)
+    }
+
+    fun startNewAgentSession() {
+        val snap = _state.value
+        val updatedSessions = if (snap.agentMessages.isNotEmpty()) {
+            val sid = snap.activeAgentSessionId ?: java.util.UUID.randomUUID().toString()
+            syncActiveSessionList(snap.agentSessions, sid, snap.agentMessages)
+        } else {
+            snap.agentSessions
+        }
+        val newSessionId = java.util.UUID.randomUUID().toString()
+        _state.update {
+            it.copy(
+                agentMessages = emptyList(),
+                agentSessions = updatedSessions,
+                activeAgentSessionId = newSessionId
+            )
+        }
+        persist()
+    }
+
+    fun selectAgentSession(sessionId: String) {
+        val snap = _state.value
+        val synced = if (snap.agentMessages.isNotEmpty()) {
+            val currentSid = snap.activeAgentSessionId ?: java.util.UUID.randomUUID().toString()
+            syncActiveSessionList(snap.agentSessions, currentSid, snap.agentMessages)
+        } else {
+            snap.agentSessions
+        }
+        val target = synced.find { it.id == sessionId } ?: return
+        _state.update {
+            it.copy(
+                agentMessages = target.messages,
+                agentSessions = synced,
+                activeAgentSessionId = target.id
+            )
+        }
+        persist()
+    }
+
+    fun deleteAgentSession(sessionId: String) {
+        _state.update { snap ->
+            val remaining = snap.agentSessions.filterNot { it.id == sessionId }
+            val wasActive = snap.activeAgentSessionId == sessionId
+            snap.copy(
+                agentSessions = remaining,
+                agentMessages = if (wasActive) emptyList() else snap.agentMessages,
+                activeAgentSessionId = if (wasActive) null else snap.activeAgentSessionId
+            )
+        }
+        persist()
+    }
+
+    private suspend fun compressImageUriToJpegBytes(uriString: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val resolver = getApplication<Application>().contentResolver
+            val uri = uriString.toUri()
+            val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
+            val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts)
+            var sampleSize = 1
+            val maxDim = 1024
+            while (opts.outWidth / sampleSize > maxDim || opts.outHeight / sampleSize > maxDim) {
+                sampleSize *= 2
+            }
+            val decodeOpts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
+                ?: return@runCatching null
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+            bmp.recycle()
+            out.toByteArray()
+        }.getOrNull()
+    }
+
+    fun sendAgentPrompt(userPrompt: String, imageUri: String? = null) {
+        val cleanPrompt = userPrompt.trim()
+        if (cleanPrompt.isBlank() && imageUri.isNullOrBlank()) return
+        val effectivePrompt = cleanPrompt.ifBlank {
+            if (_state.value.language == "en") {
+                "Read this schedule/task image and organize it into my calendar."
+            } else {
+                "Baca gambar jadwal/tugas ini dan susun ke dalam agendaku."
+            }
+        }
         val historyBefore = _state.value.agentMessages
+        val sessionId = _state.value.activeAgentSessionId ?: java.util.UUID.randomUUID().toString()
         val userMsg = AgentMessageItem(
             role = "user",
-            text = userPrompt.trim()
+            text = effectivePrompt,
+            imageUri = imageUri
         )
-        _state.update { it.copy(agentMessages = it.agentMessages + userMsg) }
+        _state.update { snap ->
+            val nextMsgs = snap.agentMessages + userMsg
+            snap.copy(
+                agentMessages = nextMsgs,
+                activeAgentSessionId = sessionId,
+                agentSessions = syncActiveSessionList(snap.agentSessions, sessionId, nextMsgs)
+            )
+        }
         _agentGenerating.value = true
         persist()
 
@@ -3521,8 +3774,12 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 ""
             }
+            val imageBytes = if (!imageUri.isNullOrBlank()) {
+                compressImageUriToJpegBytes(imageUri)
+            } else null
+
             val result = agentService.planAgenda(
-                userPrompt = userPrompt,
+                userPrompt = effectivePrompt,
                 currentEvents = snapshot.events,
                 currentTasks = snapshot.tasks,
                 conversationHistory = historyBefore,
@@ -3531,7 +3788,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 timezone = snapshot.timezone,
                 dailyMood = effectiveMood,
                 prayerTimesContext = prayerContext,
-                language = snapshot.language
+                language = snapshot.language,
+                attachedImageBytes = imageBytes
             )
             val modelMsg = AgentMessageItem(
                 role = "model",
@@ -3542,7 +3800,14 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 modelUsed = result.modelUsed,
                 fallbackReason = result.fallbackReason
             )
-            _state.update { it.copy(agentMessages = it.agentMessages + modelMsg) }
+            _state.update { snap ->
+                val nextMsgs = snap.agentMessages + modelMsg
+                snap.copy(
+                    agentMessages = nextMsgs,
+                    activeAgentSessionId = sessionId,
+                    agentSessions = syncActiveSessionList(snap.agentSessions, sessionId, nextMsgs)
+                )
+            }
             _agentGenerating.value = false
             persist()
             currentFirebaseUser()?.let { user ->

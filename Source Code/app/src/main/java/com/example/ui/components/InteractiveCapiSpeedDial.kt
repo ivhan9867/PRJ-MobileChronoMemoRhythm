@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,8 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,6 +59,8 @@ private data class SpeedDialMenuEntry(
     val subtitleEn: String,
     val icon: ImageVector,
     val badgeColor: Color,
+    val tone: CMRCardTone,
+    val lockedForGuest: Boolean = false,
     val onClick: () -> Unit
 )
 
@@ -69,6 +75,7 @@ private data class SpeedDialMenuEntry(
 fun InteractiveCapiSpeedDialOverlay(
     visible: Boolean,
     hasActivePlayer: Boolean,
+    isGuest: Boolean = false,
     onAddEvent: () -> Unit,
     onAddTask: () -> Unit,
     onAddNote: () -> Unit,
@@ -128,17 +135,35 @@ fun InteractiveCapiSpeedDialOverlay(
     }
 
     val inf = rememberInfiniteTransition(label = "capi_fab_bob")
-    val fabBobY by inf.animateFloat(
-        initialValue = -2.5f,
-        targetValue = 2.5f,
+    val fabBobYState = inf.animateFloat(
+        initialValue = -5f,
+        targetValue = 4f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
+            animation = tween(1700, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "capi_bob_y"
     )
+    val fabPulseScaleState = inf.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "capi_pulse_scale"
+    )
+    val fabTiltState = inf.animateFloat(
+        initialValue = -4.5f,
+        targetValue = 4.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "capi_tilt"
+    )
 
-    val entries = remember(onAddEvent, onAddTask, onAddNote, onStartFocus, onOpenCapiAi) {
+    val entries = remember(onAddEvent, onAddTask, onAddNote, onStartFocus, onOpenCapiAi, isGuest) {
         listOf(
             SpeedDialMenuEntry(
                 key = "agenda",
@@ -148,6 +173,7 @@ fun InteractiveCapiSpeedDialOverlay(
                 subtitleEn = "New schedule & reminder",
                 icon = Icons.Outlined.CalendarToday,
                 badgeColor = Color(0xFF4F46E5),
+                tone = CMRCardTone.LAVENDER,
                 onClick = onAddEvent
             ),
             SpeedDialMenuEntry(
@@ -157,7 +183,8 @@ fun InteractiveCapiSpeedDialOverlay(
                 subtitleId = "Daftar yang harus selesai",
                 subtitleEn = "To-do & deadline tracker",
                 icon = Icons.Default.Check,
-                badgeColor = Color(0xFF9333EA),
+                badgeColor = Color(0xFFDB2777),
+                tone = CMRCardTone.PEACH,
                 onClick = onAddTask
             ),
             SpeedDialMenuEntry(
@@ -167,7 +194,8 @@ fun InteractiveCapiSpeedDialOverlay(
                 subtitleId = "Tulis ide dengan cepat",
                 subtitleEn = "Capture quick ideas & links",
                 icon = Icons.Default.EditNote,
-                badgeColor = Color(0xFF6D28D9),
+                badgeColor = Color(0xFF7C3AED),
+                tone = CMRCardTone.LAVENDER,
                 onClick = onAddNote
             ),
             SpeedDialMenuEntry(
@@ -177,17 +205,20 @@ fun InteractiveCapiSpeedDialOverlay(
                 subtitleId = "Mulai sesi fokus tenang",
                 subtitleEn = "Launch calm Pomodoro session",
                 icon = Icons.AutoMirrored.Outlined.MenuBook,
-                badgeColor = Color(0xFF0F766E),
+                badgeColor = Color(0xFF0D9488),
+                tone = CMRCardTone.MINT,
                 onClick = onStartFocus
             ),
             SpeedDialMenuEntry(
                 key = "capi_ai",
                 titleId = "Tanya Capi AI",
                 titleEn = "Ask Capi AI",
-                subtitleId = "Atur agenda otomatis",
-                subtitleEn = "Auto-plan your day with AI",
+                subtitleId = if (isGuest) "Masuk akun untuk membuka AI" else "Atur agenda otomatis",
+                subtitleEn = if (isGuest) "Sign in to unlock Capi AI" else "Auto-plan your day with AI",
                 icon = Icons.Default.AutoAwesome,
                 badgeColor = Color(0xFF2563EB),
+                tone = CMRCardTone.SKY,
+                lockedForGuest = isGuest,
                 onClick = onOpenCapiAi
             )
         )
@@ -236,22 +267,39 @@ fun InteractiveCapiSpeedDialOverlay(
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Compact Frosted Header Pill
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                    ) {
+                        Text(
+                            text = tr("Aksi Cepat Capi", "Capi Quick Actions"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.8.sp,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+
                     entries.forEach { entry ->
-                        val cardSurface = if (isDark) DarkSurface else Color.White
-                        val cardBorder = if (isDark) entry.badgeColor.copy(alpha = 0.34f) else Color.White
+                        val tintedBg = cmrTintedCardColor(entry.tone)
+                        val cardBorder = entry.badgeColor.copy(alpha = if (isDark) 0.42f else 0.22f)
                         Surface(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 expanded = false
                                 entry.onClick()
                             },
-                            shape = RoundedCornerShape(22.dp),
-                            color = cardSurface,
+                            shape = RoundedCornerShape(24.dp),
+                            color = tintedBg,
                             contentColor = MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(1.dp, cardBorder),
-                            shadowElevation = if (isDark) 4.dp else 8.dp,
+                            border = BorderStroke(1.1.dp, cardBorder),
+                            shadowElevation = if (isDark) 5.dp else 10.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("speed_dial_${entry.key}")
@@ -261,37 +309,60 @@ fun InteractiveCapiSpeedDialOverlay(
                                     .fillMaxWidth()
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                horizontalArrangement = Arrangement.spacedBy(13.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(15.dp),
-                                    color = entry.badgeColor,
-                                    modifier = Modifier.size(46.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = entry.icon,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
+                                CMRIconBadge(
+                                    icon = entry.icon,
+                                    tint = entry.badgeColor,
+                                    size = 46.dp,
+                                    iconSize = 22.dp,
+                                    cornerRadius = 15.dp,
+                                    filledGradient = true
+                                )
                                 Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
                                         text = CMRLang.tr(lang, entry.titleId, entry.titleEn),
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.ExtraBold,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = CMRLang.tr(lang, entry.subtitleId, entry.subtitleEn),
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                                if (entry.lockedForGuest) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = entry.badgeColor.copy(alpha = 0.14f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = tr("Terkunci", "Locked"),
+                                            tint = entry.badgeColor,
+                                            modifier = Modifier
+                                                .padding(7.dp)
+                                                .size(15.dp)
+                                        )
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.85f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = entry.badgeColor,
+                                            modifier = Modifier
+                                                .padding(5.dp)
+                                                .size(17.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -330,65 +401,78 @@ fun InteractiveCapiSpeedDialOverlay(
                     }
                 }
 
-                // Interactive Capi Companion Button (morphs into sleek Indigo X button when expanded!)
-                val buttonShape = RoundedCornerShape(20.dp)
-                Surface(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (!expanded) {
-                            poseIdx = (poseIdx + 1) % poses.size
-                        }
-                        expanded = !expanded
-                    },
-                    shape = buttonShape,
-                    color = if (expanded) {
-                        if (isDark) CMRPrimaryLight else CMRPrimary
-                    } else {
-                        if (isDark) DarkTintLavender else Color.White
-                    },
-                    border = BorderStroke(
-                        width = if (expanded) 0.dp else 1.8.dp,
-                        color = if (expanded) Color.Transparent else if (isDark) CMRPrimaryLight.copy(alpha = 0.55f) else Color(0xFFE2DAFF)
-                    ),
-                    shadowElevation = if (isDark) 6.dp else 10.dp,
-                    modifier = Modifier
-                        .size(60.dp)
-                        .graphicsLayer {
-                            translationY = if (expanded) 0f else fabBobY
-                        }
-                        .testTag("fab_quick_add")
-                ) {
-                    Box(
+                // Pure Floating Capi Companion (NO background box!) with highlighted idle glow + breathing bob;
+                // morphs cleanly into a sleek circular gradient X button when expanded!
+                if (expanded) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            expanded = false
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        shadowElevation = 10.dp,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                if (expanded) {
-                                    Brush.linearGradient(listOf(CMRPrimary, CMRPrimaryPurple))
-                                } else {
-                                    Brush.radialGradient(
-                                        listOf(
-                                            if (isDark) Color(0xFF2B3263) else Color(0xFFFFF6EE),
-                                            if (isDark) DarkSurface else Color(0xFFF2EEFF)
-                                        )
-                                    )
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
+                            .size(58.dp)
+                            .testTag("fab_quick_add")
                     ) {
-                        if (expanded) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Brush.linearGradient(listOf(CMRPrimary, CMRPrimaryPurple))),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = tr("Tutup menu cepat", "Close quick menu"),
                                 tint = Color.White,
                                 modifier = Modifier.size(26.dp)
                             )
-                        } else {
-                            CapybaraMascot(
-                                mood = poses[poseIdx % poses.size],
-                                size = 50.dp,
-                                animated = true
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .graphicsLayer {
+                                translationY = fabBobYState.value
+                                scaleX = fabPulseScaleState.value
+                                scaleY = fabPulseScaleState.value
+                                rotationZ = fabTiltState.value
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                poseIdx = (poseIdx + 1) % poses.size
+                                expanded = true
+                            }
+                            .testTag("fab_quick_add"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // Soft luminous radial highlight aura behind floating Capi (zero box/border!)
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val c = Offset(size.width / 2f, size.height * 0.56f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        (if (isDark) DarkPrimary else Color(0xFFFFD59E)).copy(alpha = if (isDark) 0.34f else 0.42f),
+                                        (if (isDark) CMRPrimaryPurple else CMRPrimaryLight).copy(alpha = 0.16f),
+                                        Color.Transparent
+                                    ),
+                                    center = c,
+                                    radius = size.minDimension * 0.50f
+                                ),
+                                radius = size.minDimension * 0.50f,
+                                center = c
                             )
                         }
+                        CapybaraMascot(
+                            mood = poses[poseIdx % poses.size],
+                            size = 64.dp,
+                            animated = true
+                        )
                     }
                 }
             }

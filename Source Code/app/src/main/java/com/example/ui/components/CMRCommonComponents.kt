@@ -528,9 +528,9 @@ fun CMRMiniPlayer(
 }
 
 @Composable
-private fun MiniEqualizerBars(modifier: Modifier = Modifier) {
+fun MiniEqualizerBars(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "mini_equalizer")
-    val bar1 by infiniteTransition.animateFloat(
+    val bar1State = infiniteTransition.animateFloat(
         initialValue = 0.28f,
         targetValue = 0.95f,
         animationSpec = infiniteRepeatable(
@@ -539,7 +539,7 @@ private fun MiniEqualizerBars(modifier: Modifier = Modifier) {
         ),
         label = "eq_bar_1"
     )
-    val bar2 by infiniteTransition.animateFloat(
+    val bar2State = infiniteTransition.animateFloat(
         initialValue = 0.85f,
         targetValue = 0.25f,
         animationSpec = infiniteRepeatable(
@@ -548,7 +548,7 @@ private fun MiniEqualizerBars(modifier: Modifier = Modifier) {
         ),
         label = "eq_bar_2"
     )
-    val bar3 by infiniteTransition.animateFloat(
+    val bar3State = infiniteTransition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.90f,
         animationSpec = infiniteRepeatable(
@@ -558,20 +558,23 @@ private fun MiniEqualizerBars(modifier: Modifier = Modifier) {
         label = "eq_bar_3"
     )
 
-    Row(
-        modifier = modifier.height(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.Bottom
+    // Draw-phase only Canvas equalizer (0 layout/composition passes per second!)
+    androidx.compose.foundation.Canvas(
+        modifier = modifier
+            .width(15.dp)
+            .height(16.dp)
     ) {
-        listOf(bar1, bar2, bar3).forEach { fraction ->
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .fillMaxHeight(fraction.coerceIn(0.2f, 1f))
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White)
-            )
-        }
+        val barW = 3.dp.toPx()
+        val gap = 3.dp.toPx()
+        val r = 1.5.dp.toPx()
+        val h = size.height
+        val f1 = bar1State.value.coerceIn(0.2f, 1f)
+        val f2 = bar2State.value.coerceIn(0.2f, 1f)
+        val f3 = bar3State.value.coerceIn(0.2f, 1f)
+
+        drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset(0f, h * (1f - f1)), androidx.compose.ui.geometry.Size(barW, h * f1), androidx.compose.ui.geometry.CornerRadius(r, r))
+        drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset(barW + gap, h * (1f - f2)), androidx.compose.ui.geometry.Size(barW, h * f2), androidx.compose.ui.geometry.CornerRadius(r, r))
+        drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset((barW + gap) * 2f, h * (1f - f3)), androidx.compose.ui.geometry.Size(barW, h * f3), androidx.compose.ui.geometry.CornerRadius(r, r))
     }
 }
 

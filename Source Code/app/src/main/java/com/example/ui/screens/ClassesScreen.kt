@@ -57,6 +57,7 @@ import com.example.model.NoteItem
 import com.example.model.SheetType
 import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.CMRCardTone
+import com.example.ui.components.CMRGuestLockedGate
 import com.example.ui.components.CapybaraMascot
 import com.example.ui.components.CapybaraMood
 import com.example.ui.components.FullScreenPhotoPreviewDialog
@@ -77,6 +78,20 @@ fun ClassesScreen(
     viewModel: CMRViewModel,
     modifier: Modifier = Modifier
 ) {
+    if (!state.isLoggedIn || state.authProvider == "guest") {
+        CMRGuestLockedGate(
+            featureTitle = tr("Kelas Kolaboratif Terkunci", "Collaborative Classes Locked"),
+            featureSubtitle = tr(
+                "Mode Tamu hanya menyimpan data lokal di perangkat. Masuk dengan akun Capydence atau Google untuk bergabung & sinkronisasi circle kelas bareng teman.",
+                "Guest mode stores data locally only. Sign in with a Capydence or Google account to join and sync class circles with friends."
+            ),
+            accentColor = CMRTeal,
+            onSignInClick = { viewModel.openLoginFromGuest() },
+            modifier = modifier
+        )
+        return
+    }
+
     val selectedCourseId by viewModel.selectedCourseId.collectAsState()
     val selectedCourse = remember(state.courses, selectedCourseId) {
         state.courses.find { it.id == selectedCourseId }

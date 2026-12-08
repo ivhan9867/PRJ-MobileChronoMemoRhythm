@@ -254,6 +254,7 @@ data class AgentMessageItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val role: String, // "user", "model"
     val text: String,
+    val imageUri: String? = null,
     val suggestedEvents: List<CalendarEventItem> = emptyList(),
     val suggestedTasks: List<TaskItem> = emptyList(),
     val applied: Boolean = false,
@@ -261,6 +262,14 @@ data class AgentMessageItem(
     val modelUsed: String? = null,
     val fallbackReason: String? = null,
     val timestamp: Long = System.currentTimeMillis()
+)
+
+@Immutable
+data class AgentChatSession(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val title: String,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val messages: List<AgentMessageItem> = emptyList()
 )
 
 @Immutable
@@ -289,6 +298,8 @@ data class CMRState(
     val userEmail: String? = null,
     val userPhotoUrl: String? = null,
     val isLoggedIn: Boolean = false,
+    val authCompleted: Boolean = false,
+    val authProvider: String = "guest", // "guest", "manual", "google"
     val darkTheme: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val unreadNotifications: Int = 0,
@@ -301,6 +312,8 @@ data class CMRState(
     val studySessions: List<StudySessionRecord> = emptyList(),
     val music: MusicPlayerState = MusicPlayerState(),
     val agentMessages: List<AgentMessageItem> = emptyList(),
+    val agentSessions: List<AgentChatSession> = emptyList(),
+    val activeAgentSessionId: String? = null,
     val seenTutorials: List<String> = emptyList(),
     val dismissedReminderKeys: List<String> = emptyList(),
     val dailyMood: String = "Stabil", // Segar, Stabil, Lelah

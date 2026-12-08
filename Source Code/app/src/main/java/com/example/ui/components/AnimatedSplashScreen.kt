@@ -112,9 +112,9 @@ fun AnimatedSplashScreen(
         onFinished()
     }
 
-    // Subtle continuous shimmer & breathing pulse
+    // Subtle continuous shimmer & breathing pulse (read in graphicsLayer only -> 0 recompositions/sec)
     val inf = rememberInfiniteTransition(label = "editorial_splash_pulse")
-    val dotPhase by inf.animateFloat(
+    val dotPhaseState = inf.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -123,7 +123,7 @@ fun AnimatedSplashScreen(
         ),
         label = "dot_phase"
     )
-    val floatY by inf.animateFloat(
+    val floatYState = inf.animateFloat(
         initialValue = -2.5f,
         targetValue = 2.5f,
         animationSpec = infiniteRepeatable(
@@ -199,7 +199,7 @@ fun AnimatedSplashScreen(
                         scaleX = portalScale.value
                         scaleY = portalScale.value
                         alpha = portalAlpha.value
-                        translationY = floatY
+                        translationY = floatYState.value
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -329,14 +329,14 @@ fun AnimatedSplashScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val dotColors = listOf(arcStart, Color(0xFFF59E0B), arcEnd)
+                val dotColors = remember(arcStart, arcEnd) { listOf(arcStart, Color(0xFFF59E0B), arcEnd) }
                 dotColors.forEachIndexed { idx, col ->
-                    val wave = ((sin((dotPhase * 2f * PI - idx * 0.9).toFloat()) + 1f) / 2f)
-                    val s = 0.72f + 0.42f * wave
                     Box(
                         modifier = Modifier
                             .size(6.dp)
                             .graphicsLayer {
+                                val wave = ((sin((dotPhaseState.value * 2f * PI - idx * 0.9).toFloat()) + 1f) / 2f)
+                                val s = 0.72f + 0.42f * wave
                                 scaleX = s
                                 scaleY = s
                                 alpha = 0.38f + 0.62f * wave
