@@ -259,6 +259,9 @@ fun PrayerScreen(
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(skyTop, skyMid, skyBot)))
         ) {
+            val reusableBirdPath = remember { Path() }
+            val reusableFarPath = remember { Path() }
+            val reusableNearPath = remember { Path() }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -321,12 +324,11 @@ fun PrayerScreen(
                             val bx = ((driftPhase + b * 0.09f) % 1.24f - 0.12f) * w
                             val by = h * (0.36f + b * 0.055f) + sin(twinklePhase * 2f + b).toFloat() * 6.dp.toPx()
                             val flap = sin(twinklePhase * 3.2f + b * 1.4f).toFloat() * 4.5.dp.toPx()
-                            val bird = Path().apply {
-                                moveTo(bx - 11.dp.toPx(), by + flap)
-                                quadraticTo(bx - 5.dp.toPx(), by - 5.dp.toPx(), bx, by)
-                                quadraticTo(bx + 5.dp.toPx(), by - 5.dp.toPx(), bx + 11.dp.toPx(), by + flap)
-                            }
-                            drawPath(bird, Color(0xFF693B42).copy(alpha = 0.62f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+                            reusableBirdPath.reset()
+                            reusableBirdPath.moveTo(bx - 11.dp.toPx(), by + flap)
+                            reusableBirdPath.quadraticTo(bx - 5.dp.toPx(), by - 5.dp.toPx(), bx, by)
+                            reusableBirdPath.quadraticTo(bx + 5.dp.toPx(), by - 5.dp.toPx(), bx + 11.dp.toPx(), by + flap)
+                            drawPath(reusableBirdPath, Color(0xFF693B42).copy(alpha = 0.62f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
                         }
                     }
                     "Maghrib" -> {
@@ -368,55 +370,53 @@ fun PrayerScreen(
 
                 // C. Distant Layered Mosque Silhouette & Rolling Hills (anchored cleanly at bottom h)
                 val base = h
-                val farPath = Path().apply {
-                    moveTo(0f, base)
-                    lineTo(0f, base - h * 0.16f)
-                    quadraticTo(w * 0.14f, base - h * 0.34f, w * 0.28f, base - h * 0.16f)
-                    lineTo(w * 0.56f, base - h * 0.15f)
-                    quadraticTo(w * 0.67f, base - h * 0.30f, w * 0.78f, base - h * 0.15f)
-                    lineTo(w, base - h * 0.16f)
-                    lineTo(w, base)
-                    close()
-                }
-                drawPath(farPath, color = farDome.copy(alpha = 0.52f))
+                reusableFarPath.reset()
+                reusableFarPath.moveTo(0f, base)
+                reusableFarPath.lineTo(0f, base - h * 0.16f)
+                reusableFarPath.quadraticTo(w * 0.14f, base - h * 0.34f, w * 0.28f, base - h * 0.16f)
+                reusableFarPath.lineTo(w * 0.56f, base - h * 0.15f)
+                reusableFarPath.quadraticTo(w * 0.67f, base - h * 0.30f, w * 0.78f, base - h * 0.15f)
+                reusableFarPath.lineTo(w, base - h * 0.16f)
+                reusableFarPath.lineTo(w, base)
+                reusableFarPath.close()
+                drawPath(reusableFarPath, color = farDome.copy(alpha = 0.52f))
 
                 // D. Majestic Foreground Mosque Skyline (100% standing cleanly ABOVE the bottom edge!)
                 val courtyardTop = base - h * 0.09f
-                val nearPath = Path().apply {
-                    moveTo(0f, base)
-                    lineTo(0f, courtyardTop)
-                    // Left tall slender minaret with balcony & pointed spire
-                    lineTo(w * 0.14f, courtyardTop)
-                    lineTo(w * 0.14f, base - h * 0.28f)
-                    lineTo(w * 0.125f, base - h * 0.28f)
-                    lineTo(w * 0.125f, base - h * 0.30f)
-                    lineTo(w * 0.145f, base - h * 0.30f)
-                    lineTo(w * 0.17f, base - h * 0.38f)
-                    lineTo(w * 0.195f, base - h * 0.30f)
-                    lineTo(w * 0.215f, base - h * 0.30f)
-                    lineTo(w * 0.215f, base - h * 0.28f)
-                    lineTo(w * 0.20f, base - h * 0.28f)
-                    lineTo(w * 0.20f, courtyardTop - h * 0.02f)
-                    // Small mid side dome
-                    lineTo(w * 0.34f, courtyardTop - h * 0.02f)
-                    quadraticTo(w * 0.42f, base - h * 0.23f, w * 0.50f, courtyardTop - h * 0.02f)
-                    // Grand main onion dome on right
-                    lineTo(w * 0.58f, courtyardTop - h * 0.03f)
-                    cubicTo(
-                        w * 0.56f, base - h * 0.24f,
-                        w * 0.68f, base - h * 0.35f,
-                        w * 0.77f, base - h * 0.38f
-                    )
-                    cubicTo(
-                        w * 0.86f, base - h * 0.35f,
-                        w * 0.98f, base - h * 0.24f,
-                        w * 0.96f, courtyardTop - h * 0.03f
-                    )
-                    lineTo(w, courtyardTop - h * 0.02f)
-                    lineTo(w, base)
-                    close()
-                }
-                drawPath(nearPath, color = nearDome)
+                reusableNearPath.reset()
+                reusableNearPath.moveTo(0f, base)
+                reusableNearPath.lineTo(0f, courtyardTop)
+                // Left tall slender minaret with balcony & pointed spire
+                reusableNearPath.lineTo(w * 0.14f, courtyardTop)
+                reusableNearPath.lineTo(w * 0.14f, base - h * 0.28f)
+                reusableNearPath.lineTo(w * 0.125f, base - h * 0.28f)
+                reusableNearPath.lineTo(w * 0.125f, base - h * 0.30f)
+                reusableNearPath.lineTo(w * 0.145f, base - h * 0.30f)
+                reusableNearPath.lineTo(w * 0.17f, base - h * 0.38f)
+                reusableNearPath.lineTo(w * 0.195f, base - h * 0.30f)
+                reusableNearPath.lineTo(w * 0.215f, base - h * 0.30f)
+                reusableNearPath.lineTo(w * 0.215f, base - h * 0.28f)
+                reusableNearPath.lineTo(w * 0.20f, base - h * 0.28f)
+                reusableNearPath.lineTo(w * 0.20f, courtyardTop - h * 0.02f)
+                // Small mid side dome
+                reusableNearPath.lineTo(w * 0.34f, courtyardTop - h * 0.02f)
+                reusableNearPath.quadraticTo(w * 0.42f, base - h * 0.23f, w * 0.50f, courtyardTop - h * 0.02f)
+                // Grand main onion dome on right
+                reusableNearPath.lineTo(w * 0.58f, courtyardTop - h * 0.03f)
+                reusableNearPath.cubicTo(
+                    w * 0.56f, base - h * 0.24f,
+                    w * 0.68f, base - h * 0.35f,
+                    w * 0.77f, base - h * 0.38f
+                )
+                reusableNearPath.cubicTo(
+                    w * 0.86f, base - h * 0.35f,
+                    w * 0.98f, base - h * 0.24f,
+                    w * 0.96f, courtyardTop - h * 0.03f
+                )
+                reusableNearPath.lineTo(w, courtyardTop - h * 0.02f)
+                reusableNearPath.lineTo(w, base)
+                reusableNearPath.close()
+                drawPath(reusableNearPath, color = nearDome)
 
                 // Spire finials on grand dome & left minaret
                 drawLine(nearDome, Offset(w * 0.77f, base - h * 0.375f), Offset(w * 0.77f, base - h * 0.45f), strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)

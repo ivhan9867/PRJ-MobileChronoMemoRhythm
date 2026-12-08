@@ -824,7 +824,8 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 mediaPlayer = MediaPlayer()
             }
             requestAudioFocus()
-            val uri = uriString.toUri()
+            val isHttpStream = uriString.startsWith("http://", ignoreCase = true) ||
+                uriString.startsWith("https://", ignoreCase = true)
             mediaPlayer?.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -832,9 +833,23 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setDataSource(getApplication(), uri)
+                if (isHttpStream) {
+                    setDataSource(uriString)
+                } else {
+                    setDataSource(getApplication(), uriString.toUri())
+                }
                 setOnPreparedListener { mp ->
                     isMediaPrepared = true
+                    val realDurSec = (mp.duration / 1000).takeIf { it in 10..21600 }
+                    if (realDurSec != null) {
+                        _state.update { cur ->
+                            val idx = cur.music.trackIndex
+                            val updated = cur.tracks.mapIndexed { i, t ->
+                                if (i == idx && t.uriString == uriString) t.copy(duration = realDurSec) else t
+                            }
+                            cur.copy(tracks = updated)
+                        }
+                    }
                     if (_state.value.music.isPlaying) {
                         mp.start()
                     }
@@ -1019,6 +1034,69 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleRepeat() {
         _state.update { it.copy(music = it.music.copy(repeat = !it.music.repeat)) }
+    }
+
+    fun playOnlineStreamTrack(
+        title: String,
+        artist: String,
+        streamUrl: String,
+        color: String = "lilac",
+        durationSec: Int = 3600
+    ) {
+        val cleanUrl = streamUrl.trim()
+        if (cleanUrl.isBlank()) return
+        val existingIdx = _state.value.tracks.indexOfFirst { it.uriString == cleanUrl }
+        if (existingIdx >= 0) {
+            playTrack(existingIdx)
+            return
+        }
+        val newTrack = TrackItem(
+            id = System.currentTimeMillis(),
+            title = title.trim().ifBlank { "Online Focus Stream" },
+            artist = artist.trim().ifBlank { "Online Radio" },
+            color = color,
+            duration = durationSec.coerceAtLeast(60),
+            uriString = cleanUrl,
+            isLocal = false
+        )
+        var targetIdx = 0
+        _state.update { s ->
+            val updated = s.tracks + newTrack
+            targetIdx = updated.lastIndex
+            s.copy(tracks = updated)
+        }
+        persist()
+        playTrack(targetIdx)
+        showToast("Memutar stream: ${newTrack.title}")
+    }
+
+    fun removeTrackAt(index: Int) {
+        val currentTracks = _state.value.tracks
+        if (index !in currentTracks.indices) return
+        val wasPlayingThis = _state.value.music.trackIndex == index
+        if (wasPlayingThis) {
+            stopMusicTicker()
+            stopLocalMedia()
+        }
+        _state.update { s ->
+            val updated = s.tracks.filterIndexed { i, _ -> i != index }
+            val nextIdx = when {
+                updated.isEmpty() -> 0
+                s.music.trackIndex > index -> s.music.trackIndex - 1
+                s.music.trackIndex >= updated.size -> updated.lastIndex
+                else -> s.music.trackIndex
+            }
+            s.copy(
+                tracks = updated,
+                music = s.music.copy(
+                    trackIndex = nextIdx,
+                    isPlaying = if (wasPlayingThis || updated.isEmpty()) false else s.music.isPlaying,
+                    isStarted = if (updated.isEmpty()) false else s.music.isStarted,
+                    seekSeconds = if (wasPlayingThis) 0 else s.music.seekSeconds
+                )
+            )
+        }
+        persist()
     }
 
     fun dismissPlayer() {

@@ -607,29 +607,10 @@ private fun IntegratedPomodoroSegment(
 
         // #SOFTDAY-Inspired Calm Pastel Pomodoro Hero Card with Breathing Capi
         item {
-            val lang = LocalAppLanguage.current
             val isDark = MaterialTheme.colorScheme.background == DarkBg
             val isBreak = pomodoroPhase == PomodoroPhase.BREAK
             val activeSubject = state.studySchedule.linkedTaskTitle?.takeIf { it.isNotBlank() }
                 ?: state.studySchedule.subject
-            val waterMlToday = if (state.waterDate == today) state.waterMlToday else 0
-            val waterGoalMl = state.waterGoalMl.coerceIn(500, 6000)
-            val nextPrayerLabel = remember(
-                state.prayerReminderEnabled,
-                state.prayerCity,
-                state.prayerLatitude,
-                state.prayerLongitude,
-                state.prayerUtcOffset,
-                state.timezone,
-                lang
-            ) {
-                if (!state.prayerReminderEnabled) null
-                else {
-                    val sched = PrayerTimesCalculator.calculateForState(state, java.util.Date())
-                    val np = PrayerTimesCalculator.getNextPrayer(sched)
-                    "${CMRLang.prayerName(np.name, lang)} ${np.timeHHmm}"
-                }
-            }
 
             val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
             val progress = if (maxSec > 0) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
@@ -1008,125 +989,6 @@ private fun IntegratedPomodoroSegment(
                             trackColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.78f)
                         )
 
-                        // Clean Unclipped Mindful + Hydration + Prayer Card
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.88f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isDark) Color.White.copy(alpha = 0.15f) else Color.White
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = (if (isBreak) cmrSkyAccent() else cmrPrimaryAccent()).copy(alpha = 0.15f),
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = if (isBreak) Icons.Default.WaterDrop else Icons.Default.Air,
-                                                contentDescription = null,
-                                                tint = if (isBreak) cmrSkyAccent() else cmrPrimaryAccent(),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = if (isBreak) {
-                                                tr("Minum segelas air dulu!", "Drink a glass of water!")
-                                            } else {
-                                                tr("Rilekskan bahumu sejenak.", "Let your shoulders drop.")
-                                            },
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = primaryTextColor
-                                        )
-                                        Text(
-                                            text = if (isBreak) {
-                                                tr("Segarkan tubuh dan mata sebelum lanjut ke sesi berikutnya.", "Refresh your body and eyes before jumping into the next round.")
-                                            } else {
-                                                tr("Temukan ritme belajar yang nyaman, satu langkah kecil dulu.", "Find a rhythm that feels easy, one calm step at a time.")
-                                            },
-                                            fontSize = 11.5.sp,
-                                            color = mutedTextColor,
-                                            lineHeight = 16.sp
-                                        )
-                                    }
-                                }
-
-                                HorizontalDivider(
-                                    color = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFEEE8F8)
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.WaterDrop,
-                                            contentDescription = null,
-                                            tint = cmrSkyAccent(),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = "$waterMlToday / $waterGoalMl ml",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = primaryTextColor,
-                                            maxLines = 1
-                                        )
-                                        if (nextPrayerLabel != null) {
-                                            Text(
-                                                text = "· $nextPrayerLabel",
-                                                fontSize = 11.sp,
-                                                color = mutedTextColor,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-
-                                    Surface(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            viewModel.addWaterMl(250)
-                                        },
-                                        shape = CircleShape,
-                                        color = cmrSkyAccent().copy(alpha = 0.18f)
-                                    ) {
-                                        Text(
-                                            text = "+250ml",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cmrSkyAccent(),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
                         // SoftDay Signature 2-Button Pill Control Row (Starting launches calm Zen Mode!)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1306,53 +1168,206 @@ private fun IntegratedPomodoroSegment(
         }
 
         if (insightsTab == 0) {
-            // Compact Today / Total Summary Strip + Aligned Weekly Insights Card
+            // Upgraded High-Craft Focus KPI Bento Cards (Today Radial Goal Ring + Total Sessions)
             item {
-                CMRBentoCard(
-                    shape = RoundedCornerShape(20.dp),
-                    containerColor = cmrTintedCardColor(CMRCardTone.SURFACE),
-                    modifier = Modifier.fillMaxWidth()
+                val isDarkStats = MaterialTheme.colorScheme.background == DarkBg
+                val goalProgress = (todayMinutes.toFloat() / dailyGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                val goalPct = (goalProgress * 100).toInt()
+                val primaryAcc = cmrPrimaryAccent()
+                val amberAcc = cmrAmberAccent()
+                val mintAcc = cmrMintAccent()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                    // Card 1: Today's Focus Goal with Radial Progress Gauge
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(24.dp),
+                        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                        borderColor = if (isDarkStats) primaryAcc.copy(alpha = 0.28f) else Color.White,
+                        shadowElevation = if (isDarkStats) 1.dp else 3.dp,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = tr("Hari ini", "Today"),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "$todayMinutes / ${dailyGoal}m",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = cmrPrimaryAccent(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
-                            )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                drawCircle(
+                                    color = (if (isDarkStats) primaryAcc else Color.White).copy(alpha = if (isDarkStats) 0.12f else 0.55f),
+                                    radius = size.width * 0.42f,
+                                    center = Offset(size.width * 0.92f, size.height * 0.10f)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr("Fokus Hari Ini", "Today's Focus"),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Box(
+                                        modifier = Modifier.size(38.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            val stroke = 4.dp.toPx()
+                                            val pad = stroke / 2f
+                                            val sz = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                                            drawArc(
+                                                color = primaryAcc.copy(alpha = 0.18f),
+                                                startAngle = -90f,
+                                                sweepAngle = 360f,
+                                                useCenter = false,
+                                                topLeft = Offset(pad, pad),
+                                                size = sz,
+                                                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                            )
+                                            drawArc(
+                                                color = if (goalProgress >= 1f) mintAcc else primaryAcc,
+                                                startAngle = -90f,
+                                                sweepAngle = (360f * goalProgress).coerceAtLeast(10f),
+                                                useCenter = false,
+                                                topLeft = Offset(pad, pad),
+                                                size = sz,
+                                                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                            )
+                                        }
+                                        Text(
+                                            text = "$goalPct%",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (goalProgress >= 1f) mintAcc else primaryAcc
+                                        )
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "$todayMinutes",
+                                            fontSize = 26.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum")
+                                        )
+                                        Text(
+                                            text = "/ ${dailyGoal} ${tr("mnt", "min")}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 4.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (todayMinutes >= dailyGoal) {
+                                            tr("Target harian tercapai!", "Daily goal achieved!")
+                                        } else {
+                                            tr("Sisa ${(dailyGoal - todayMinutes).coerceAtLeast(0)} mnt lagi", "${(dailyGoal - todayMinutes).coerceAtLeast(0)} min left today")
+                                        },
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (todayMinutes >= dailyGoal) mintAcc else primaryAcc
+                                    )
+                                }
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(30.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                        )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = tr("Total fokus", "Total focus"),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${totalMinutes}m · ${state.studySessions.size} ${tr("sesi", "sessions")}",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = cmrAmberAccent(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
-                            )
+                    }
+
+                    // Card 2: Total Focus Volume & Completed Sessions
+                    CMRBentoCard(
+                        shape = RoundedCornerShape(24.dp),
+                        containerColor = cmrTintedCardColor(CMRCardTone.PEACH),
+                        borderColor = if (isDarkStats) amberAcc.copy(alpha = 0.28f) else Color.White,
+                        shadowElevation = if (isDarkStats) 1.dp else 3.dp,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                drawCircle(
+                                    color = (if (isDarkStats) amberAcc else Color.White).copy(alpha = if (isDarkStats) 0.12f else 0.55f),
+                                    radius = size.width * 0.40f,
+                                    center = Offset(size.width * 0.90f, size.height * 0.14f)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr("Total Fokus", "Total Focus"),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = amberAcc.copy(alpha = 0.16f),
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocalFireDepartment,
+                                                contentDescription = null,
+                                                tint = amberAcc,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (totalMinutes >= 60) {
+                                                "${totalMinutes / 60}${tr("j", "h")} ${totalMinutes % 60}${tr("m", "m")}"
+                                            } else {
+                                                "$totalMinutes"
+                                            },
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum")
+                                        )
+                                        if (totalMinutes < 60) {
+                                            Text(
+                                                text = tr("mnt", "min"),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(bottom = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "${state.studySessions.size} ${tr("sesi selesai", "sessions done")}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = amberAcc
+                                    )
+                                }
+                            }
                         }
                     }
                 }

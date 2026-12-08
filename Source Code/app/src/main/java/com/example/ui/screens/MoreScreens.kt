@@ -62,24 +62,43 @@ fun MoreScreen(
         .ifEmpty { "U" }
 
     var showTutorialCenter by remember { mutableStateOf(false) }
-    var editingName by remember { mutableStateOf(state.userName) }
+    var showEditNameDialog by remember { mutableStateOf(false) }
     var geminiApiKeyInput by remember { mutableStateOf(viewModel.getRuntimeGeminiApiKey()) }
     var showApiKeyText by remember { mutableStateOf(false) }
     val isApiKeyActive by viewModel.customGeminiApiKeyActive.collectAsState()
 
-    LaunchedEffect(state.userName) {
-        if (editingName != state.userName) {
-            editingName = state.userName
-        }
-    }
-    LaunchedEffect(editingName) {
-        if (editingName != state.userName) {
-            delay(450)
-            val cleaned = editingName.trim().ifBlank { "Pengguna" }
-            if (cleaned != state.userName) {
-                viewModel.updateUserName(cleaned)
+    if (showEditNameDialog) {
+        var nameDraft by remember(state.userName) { mutableStateOf(state.userName) }
+        AlertDialog(
+            onDismissRequest = { showEditNameDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            title = { Text(tr("Ubah Nama Pengguna", "Edit Display Name"), fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = { nameDraft = it.take(40) },
+                    label = { Text(tr("Nama panggilan", "Display name")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.updateUserName(nameDraft.trim().ifBlank { "Pengguna" })
+                        showEditNameDialog = false
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White)
+                ) {
+                    Text(tr("Simpan", "Save"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNameDialog = false }) { Text(tr("Batal", "Cancel")) }
             }
-        }
+        )
     }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -165,26 +184,37 @@ fun MoreScreen(
                         }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(state.userName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(state.userName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             text = state.userEmail ?: tr("Ketuk untuk hubungkan Akun Google", "Tap to connect Google Account"),
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (state.isLoggedIn) cmrMintAccent().copy(alpha = 0.14f) else cmrPrimaryAccent().copy(alpha = 0.12f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = if (state.isLoggedIn) "Google ✓" else tr("Akun", "Account"),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (state.isLoggedIn) cmrMintAccent() else cmrPrimaryAccent(),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
+                        FilledTonalIconButton(
+                            onClick = { showEditNameDialog = true },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = tr("Ubah nama", "Edit name"), modifier = Modifier.size(16.dp))
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (state.isLoggedIn) cmrMintAccent().copy(alpha = 0.14f) else cmrPrimaryAccent().copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = if (state.isLoggedIn) "Google ✓" else tr("Akun", "Account"),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (state.isLoggedIn) cmrMintAccent() else cmrPrimaryAccent(),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -232,7 +262,8 @@ fun MoreScreen(
                         ) {
                             CapybaraMascot(
                                 mood = CapybaraMood.HERO_WAVE,
-                                size = 50.dp
+                                size = 50.dp,
+                                animated = false
                             )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -298,254 +329,175 @@ fun MoreScreen(
             }
         }
 
-        // Direct Primary Settings Card (Instant Access right inside Lainnya!)
+        // Group 1: Appearance & Language (Sleek Modern Settings Group)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = tr("PENGATURAN UTAMA", "MAIN SETTINGS"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.1.sp,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-                CMRBentoCard(
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.fillMaxWidth()
+            SettingsSectionGroup(title = tr("TAMPILAN & BAHASA", "APPEARANCE & LANGUAGE")) {
+                SettingsItemRow(
+                    icon = Icons.Default.DarkMode,
+                    iconTint = cmrPrimaryAccent(),
+                    title = tr("Mode Gelap", "Dark Mode"),
+                    subtitle = tr("Tema malam velvet nyaman di mata", "Comfortable velvet night theme")
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        // Display Name
-                        OutlinedTextField(
-                            value = editingName,
-                            onValueChange = { editingName = it },
-                            label = { Text(tr("Nama Pengguna", "Display Name")) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    Switch(
+                        checked = state.darkTheme,
+                        onCheckedChange = { viewModel.toggleDarkTheme() }
+                    )
+                }
 
-                        // App Language Switcher
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(tr("Bahasa Aplikasi", "App Language"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf("id" to "Bahasa Indonesia", "en" to "English").forEach { (code, label) ->
-                                    val selected = state.language == code
-                                    Surface(
-                                        onClick = { viewModel.setLanguage(code) },
-                                        shape = CircleShape,
-                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("more_lang_$code")
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(vertical = 10.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-
-                        // Dark Mode Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(tr("Mode Gelap", "Dark Mode"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(tr("Tampilan tema malam yang nyaman", "Comfortable night theme"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = state.darkTheme,
-                                onCheckedChange = { viewModel.toggleDarkTheme() }
-                            )
-                        }
-
-                        // Notifications Toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(tr("Alarm & Notifikasi", "Alarms & Notifications"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(tr("Pengingat jadwal acara, tugas & fokus", "Alerts for events, tasks & focus"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = state.notificationsEnabled,
-                                onCheckedChange = { turningOn ->
-                                    if (turningOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (!granted) {
-                                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                    }
-                                    viewModel.toggleNotificationsEnabled()
-                                }
-                            )
-                        }
-
-                        // Prayer Schedule Toggle + Live GPS Sync
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(tr("Jadwal & Pengingat Sholat", "Daily Prayer Schedule"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(
-                                    text = if (state.prayerReminderEnabled) {
-                                        "${tr("Lokasi", "Location")}: ${state.prayerCity.ifBlank { tr("Otomatis GPS", "Auto GPS") }}"
-                                    } else {
-                                        tr("Aktifkan pengingat 5 waktu sholat", "Enable 5 daily prayer reminders")
-                                    },
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = state.prayerReminderEnabled,
-                                onCheckedChange = { viewModel.togglePrayerReminder() }
-                            )
-                        }
-
-                        if (state.prayerReminderEnabled) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = cmrPrimaryAccent(), modifier = Modifier.size(18.dp))
-                                        Text(
-                                            text = state.prayerCity.ifBlank { tr("Deteksi lokasi GPS", "Detect GPS location") },
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Surface(
-                                        onClick = {
-                                            if (com.example.util.LocationHelper.hasLocationPermission(context)) {
-                                                viewModel.detectAndApplyUserLocation(silent = false)
-                                            } else {
-                                                locPermLauncher.launch(
-                                                    arrayOf(
-                                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                                        Manifest.permission.ACCESS_FINE_LOCATION
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        shape = CircleShape,
-                                        color = activePillBg
-                                    ) {
-                                        Text(
-                                            text = tr("Perbarui GPS", "Sync GPS"),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-
-                        // Daily Water Goal & Timezone
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(tr("Target Minum Harian", "Daily Drink Goal"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(1500, 2000, 2500).forEach { goalMl ->
-                                    val selected = state.waterGoalMl == goalMl
-                                    Surface(
-                                        onClick = { viewModel.setWaterGoalMl(goalMl) },
-                                        shape = CircleShape,
-                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    ) {
-                                        Text(
-                                            text = "$goalMl ml",
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(tr("Zona Waktu", "Timezone"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("WIB", "WITA", "WIT").forEach { tz ->
-                                    val selected = state.timezone == tz
-                                    Surface(
-                                        onClick = { viewModel.setTimezone(tz) },
-                                        shape = CircleShape,
-                                        color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    ) {
-                                        Text(
-                                            text = tz,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                SettingsItemRow(
+                    icon = Icons.Default.Translate,
+                    iconTint = cmrSkyAccent(),
+                    title = tr("Bahasa", "Language"),
+                    subtitle = if (state.language == "en") "English" else "Bahasa Indonesia"
+                ) {
+                    CompactSegmentedPill(
+                        options = listOf("id" to "ID", "en" to "EN"),
+                        selectedKey = state.language,
+                        activeBg = activePillBg,
+                        onSelect = { viewModel.setLanguage(it) }
+                    )
                 }
             }
         }
 
-        // Clean Minimal Gemini API Key Card (no dual-mode jargon!)
+        // Group 2: Reminders & Daily Routine (Clean Pixel-Aligned Bento Rows)
         item {
-            CMRBentoCard(
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            SettingsSectionGroup(title = tr("PENGINGAT & RUTINITAS", "REMINDERS & ROUTINE")) {
+                SettingsItemRow(
+                    icon = Icons.Default.NotificationsActive,
+                    iconTint = cmrAmberAccent(),
+                    title = tr("Alarm & Notifikasi", "Alarms & Alerts"),
+                    subtitle = tr("Pengingat acara, tugas & fokus", "Event, task & focus alerts")
+                ) {
+                    Switch(
+                        checked = state.notificationsEnabled,
+                        onCheckedChange = { turningOn ->
+                            if (turningOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!granted) {
+                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                            viewModel.toggleNotificationsEnabled()
+                        }
+                    )
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                SettingsItemRow(
+                    icon = Icons.Default.Mosque,
+                    iconTint = cmrMintAccent(),
+                    title = tr("Jadwal Sholat", "Prayer Times"),
+                    subtitle = if (state.prayerReminderEnabled) {
+                        state.prayerCity.ifBlank { tr("Otomatis sesuai GPS", "Auto-synced GPS") }
+                    } else {
+                        tr("Nonaktif", "Disabled")
+                    }
+                ) {
+                    Switch(
+                        checked = state.prayerReminderEnabled,
+                        onCheckedChange = { viewModel.togglePrayerReminder() }
+                    )
+                }
+
+                if (state.prayerReminderEnabled) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 62.dp, end = 16.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = tr("Sinkronisasi lokasi otomatis", "Live GPS location sync"),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            onClick = {
+                                if (com.example.util.LocationHelper.hasLocationPermission(context)) {
+                                    viewModel.detectAndApplyUserLocation(silent = false)
+                                } else {
+                                    locPermLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            Manifest.permission.ACCESS_FINE_LOCATION
+                                        )
+                                    )
+                                }
+                            },
+                            shape = CircleShape,
+                            color = cmrMintAccent().copy(alpha = 0.16f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.MyLocation, contentDescription = null, tint = cmrMintAccent(), modifier = Modifier.size(13.dp))
+                                Text(tr("Perbarui GPS", "Sync GPS"), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = cmrMintAccent())
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                SettingsItemRow(
+                    icon = Icons.Default.WaterDrop,
+                    iconTint = cmrSkyAccent(),
+                    title = tr("Target Air", "Drink Goal"),
+                    subtitle = "${state.waterGoalMl} ml / ${tr("hari", "day")}"
+                ) {
+                    CompactSegmentedPill(
+                        options = listOf("1500" to "1.5L", "2000" to "2L", "2500" to "2.5L"),
+                        selectedKey = state.waterGoalMl.toString(),
+                        activeBg = activePillBg,
+                        onSelect = { it.toIntOrNull()?.let { ml -> viewModel.setWaterGoalMl(ml) } }
+                    )
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                SettingsItemRow(
+                    icon = Icons.Default.Schedule,
+                    iconTint = cmrPrimaryAccent(),
+                    title = tr("Zona Waktu", "Timezone"),
+                    subtitle = state.timezone
+                ) {
+                    CompactSegmentedPill(
+                        options = listOf("WIB" to "WIB", "WITA" to "WITA", "WIT" to "WIT"),
+                        selectedKey = state.timezone,
+                        activeBg = activePillBg,
+                        onSelect = { viewModel.setTimezone(it) }
+                    )
+                }
+            }
+        }
+
+        // Group 3: AI & Integration (Clean Gemini API Key Card)
+        item {
+            SettingsSectionGroup(title = tr("AI & INTEGRASI", "AI & INTEGRATIONS")) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -555,24 +507,38 @@ fun MoreScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.Key, contentDescription = null, tint = cmrPrimaryAccent(), modifier = Modifier.size(20.dp))
-                            Text("Gemini API Key", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        }
-                        if (isApiKeyActive) {
                             Surface(
                                 shape = CircleShape,
-                                color = cmrMintAccent().copy(alpha = 0.16f)
+                                color = cmrPrimaryAccent().copy(alpha = 0.14f),
+                                modifier = Modifier.size(36.dp)
                             ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Key, contentDescription = null, tint = cmrPrimaryAccent(), modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            Column {
+                                Text("Gemini API Key", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(
-                                    text = tr("Aktif", "Active"),
-                                    color = cmrMintAccent(),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    text = if (isApiKeyActive) tr("Menggunakan kunci pribadi", "Using personal key")
+                                    else tr("Menggunakan layanan bawaan", "Using built-in service"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = (if (isApiKeyActive) cmrMintAccent() else cmrPrimaryAccent()).copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = if (isApiKeyActive) tr("Aktif", "Active") else tr("Bawaan", "Default"),
+                                color = if (isApiKeyActive) cmrMintAccent() else cmrPrimaryAccent(),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
                     }
 
@@ -618,7 +584,7 @@ fun MoreScreen(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .height(42.dp)
                         ) {
                             Text(tr("Simpan", "Save"), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                         }
@@ -629,7 +595,7 @@ fun MoreScreen(
                                     viewModel.saveRuntimeGeminiApiKey("")
                                 },
                                 shape = CircleShape,
-                                modifier = Modifier.height(44.dp)
+                                modifier = Modifier.height(42.dp)
                             ) {
                                 Text(tr("Hapus", "Clear"), fontSize = 12.5.sp)
                             }
@@ -675,6 +641,110 @@ fun MoreScreen(
                 viewModel.resetTutorials()
             }
         )
+    }
+}
+
+@Composable
+internal fun SettingsSectionGroup(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.1.sp,
+            modifier = Modifier.padding(start = 6.dp)
+        )
+        CMRBentoCard(
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+@Composable
+internal fun SettingsItemRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    trailing: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = iconTint.copy(alpha = 0.14f),
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = title,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        trailing()
+    }
+}
+
+@Composable
+internal fun CompactSegmentedPill(
+    options: List<Pair<String, String>>,
+    selectedKey: String,
+    activeBg: Color,
+    onSelect: (String) -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    ) {
+        Row(modifier = Modifier.padding(3.dp)) {
+            options.forEach { (key, label) ->
+                val selected = selectedKey == key
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) activeBg else Color.Transparent)
+                        .clickable { onSelect(key) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 

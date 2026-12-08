@@ -40,6 +40,10 @@ import com.example.model.CMRState
 import com.example.ui.components.CMRAppLogo
 import com.example.ui.components.CMRBentoCard
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrAmberAccent
+import com.example.ui.components.cmrMintAccent
+import com.example.ui.components.cmrPrimaryAccent
+import com.example.ui.components.cmrSkyAccent
 import com.example.ui.i18n.tr
 import com.example.ui.theme.CMRDanger
 import com.example.ui.theme.CMRPrimary
@@ -327,16 +331,11 @@ fun ProfileScreen(
             }
         }
 
-        // Settings Form Card
+        // Clean Categorized Settings Groups (reusing shared SettingsSectionGroup / SettingsItemRow)
         item {
-            CMRBentoCard(
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+            val activePillBg = cmrActivePillContainerColor()
+            SettingsSectionGroup(title = tr("PROFIL & TAMPILAN", "PROFILE & APPEARANCE")) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     OutlinedTextField(
                         value = editingName,
                         onValueChange = { editingName = it },
@@ -345,261 +344,189 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp)
                     )
+                }
 
-                    // Full App Language Switcher (Bahasa Indonesia / English)
-                    val langPillBg = cmrActivePillContainerColor()
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Bahasa Aplikasi", "App Language"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("id" to "Bahasa Indonesia", "en" to "English").forEach { (code, label) ->
-                                val selected = state.language == code
-                                Surface(
-                                    onClick = { viewModel.setLanguage(code) },
-                                    shape = CircleShape,
-                                    color = if (selected) langPillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("profile_lang_$code")
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                SettingsItemRow(
+                    icon = Icons.Default.DarkMode,
+                    iconTint = cmrPrimaryAccent(),
+                    title = tr("Mode Gelap", "Dark Mode"),
+                    subtitle = tr("Tema malam velvet yang nyaman", "Comfortable velvet night theme")
+                ) {
+                    Switch(
+                        checked = state.darkTheme,
+                        onCheckedChange = { viewModel.toggleDarkTheme() }
+                    )
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                SettingsItemRow(
+                    icon = Icons.Default.Translate,
+                    iconTint = cmrSkyAccent(),
+                    title = tr("Bahasa Aplikasi", "App Language"),
+                    subtitle = if (state.language == "en") "English" else "Bahasa Indonesia"
+                ) {
+                    CompactSegmentedPill(
+                        options = listOf("id" to "ID", "en" to "EN"),
+                        selectedKey = state.language,
+                        activeBg = activePillBg,
+                        onSelect = { viewModel.setLanguage(it) }
+                    )
+                }
+            }
+        }
+
+        item {
+            val localContext = LocalContext.current
+            val activePillBg = cmrActivePillContainerColor()
+            val notifPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (!granted) {
+                    viewModel.showToast("Izin notifikasi sistem belum aktif; pengingat hanya tampil di dalam aplikasi")
+                }
+            }
+            val locPermLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) { grants ->
+                val granted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+                    grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+                if (granted) {
+                    viewModel.detectAndApplyUserLocation(silent = false)
+                } else {
+                    viewModel.detectAndApplyUserLocation(silent = true)
+                }
+            }
+
+            SettingsSectionGroup(title = tr("PENGINGAT & RUTINITAS", "REMINDERS & ROUTINE")) {
+                SettingsItemRow(
+                    icon = Icons.Default.NotificationsActive,
+                    iconTint = cmrAmberAccent(),
+                    title = tr("Alarm & Notifikasi", "Alarms & Notifications"),
+                    subtitle = tr("Bunyikan pengingat jadwal & tugas", "Alert for scheduled events & tasks")
+                ) {
+                    Switch(
+                        checked = state.notificationsEnabled,
+                        onCheckedChange = { turningOn ->
+                            if (turningOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    localContext,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!granted) {
+                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             }
+                            viewModel.toggleNotificationsEnabled()
                         }
-                    }
+                    )
+                }
 
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                SettingsItemRow(
+                    icon = Icons.Default.Mosque,
+                    iconTint = cmrMintAccent(),
+                    title = tr("Jadwal Sholat", "Prayer Times"),
+                    subtitle = if (state.prayerReminderEnabled) {
+                        state.prayerCity.ifBlank { tr("Otomatis GPS", "Auto GPS") }
+                    } else tr("Nonaktif", "Disabled")
+                ) {
+                    Switch(
+                        checked = state.prayerReminderEnabled,
+                        onCheckedChange = { viewModel.togglePrayerReminder() }
+                    )
+                }
+
+                if (state.prayerReminderEnabled) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 62.dp, end = 16.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(tr("Mode Gelap", "Dark Mode"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text(tr("Tampilan tema malam yang nyaman", "Comfortable night theme"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = state.darkTheme,
-                            onCheckedChange = { viewModel.toggleDarkTheme() },
-                            colors = SwitchDefaults.colors(checkedThumbColor = CMRPrimary, checkedTrackColor = CMRPrimary.copy(alpha = 0.3f))
+                        Text(
+                            text = if (state.prayerLatitude != null && state.prayerLongitude != null) {
+                                String.format(java.util.Locale.US, "GPS · %.2f°, %.2f°", state.prayerLatitude, state.prayerLongitude)
+                            } else tr("Sinkronisasi lokasi perangkat", "Synced to device GPS"),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-
-                    val localContext = LocalContext.current
-                    val notifPermissionLauncher = rememberLauncherForActivityResult(
-                        contract = ActivityResultContracts.RequestPermission()
-                    ) { granted ->
-                        if (!granted) {
-                            viewModel.showToast("Izin notifikasi sistem belum aktif; pengingat hanya tampil di dalam aplikasi")
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(tr("Alarm & Notifikasi Pengingat", "Alarms & Reminder Notifications"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text(tr("Bunyikan notifikasi sesuai jadwal agenda & tugas", "Alert you for scheduled events & tasks"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = state.notificationsEnabled,
-                            onCheckedChange = { turningOn ->
-                                if (turningOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    val granted = ContextCompat.checkSelfPermission(
-                                        localContext,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                    if (!granted) {
-                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
+                        Surface(
+                            onClick = {
+                                if (com.example.util.LocationHelper.hasLocationPermission(localContext)) {
+                                    viewModel.detectAndApplyUserLocation(silent = false)
+                                } else {
+                                    locPermLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            Manifest.permission.ACCESS_FINE_LOCATION
+                                        )
+                                    )
                                 }
-                                viewModel.toggleNotificationsEnabled()
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = CMRPrimary, checkedTrackColor = CMRPrimary.copy(alpha = 0.3f))
-                        )
-                    }
-
-                    val activePillBg = cmrActivePillContainerColor()
-
-                    // Prayer Reminder Toggle & City Picker (Inclusive / Optional)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(tr("Jadwal & Pengingat Sholat", "Daily Prayer Schedule"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            shape = CircleShape,
+                            color = cmrMintAccent().copy(alpha = 0.16f)
+                        ) {
                             Text(
-                                tr(
-                                    "Tampilkan countdown di Beranda & jeda otomatis di Capi AI",
-                                    "Show countdown on Home & smart prayer buffer in Capi AI"
-                                ),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = tr("Perbarui GPS", "Sync GPS"),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cmrMintAccent(),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
-                        Switch(
-                            checked = state.prayerReminderEnabled,
-                            onCheckedChange = { viewModel.togglePrayerReminder() },
-                            colors = SwitchDefaults.colors(checkedThumbColor = CMRPrimary, checkedTrackColor = CMRPrimary.copy(alpha = 0.3f))
-                        )
                     }
+                }
 
-                    if (state.prayerReminderEnabled) {
-                        val locPermLauncher = rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.RequestMultiplePermissions()
-                        ) { grants ->
-                            val granted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
-                                grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
-                            if (granted) {
-                                viewModel.detectAndApplyUserLocation(silent = false)
-                            } else {
-                                viewModel.showToast(
-                                    if (state.language == "en") "Location permission denied, using timezone region"
-                                    else "Izin lokasi ditolak, memakai wilayah zona waktu"
-                                )
-                                viewModel.detectAndApplyUserLocation(silent = true)
-                            }
-                        }
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(
-                                            text = state.prayerCity.ifBlank { tr("Menunggu lokasi GPS", "Awaiting GPS location") },
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = if (state.prayerLatitude != null && state.prayerLongitude != null) {
-                                                String.format(
-                                                    java.util.Locale.US,
-                                                    "GPS · %.2f°, %.2f°",
-                                                    state.prayerLatitude,
-                                                    state.prayerLongitude
-                                                )
-                                            } else {
-                                                tr("Otomatis mengikuti lokasi perangkat", "Automatically synced to device GPS")
-                                            },
-                                            fontSize = 10.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    onClick = {
-                                        if (com.example.util.LocationHelper.hasLocationPermission(localContext)) {
-                                            viewModel.detectAndApplyUserLocation(silent = false)
-                                        } else {
-                                            locPermLauncher.launch(
-                                                arrayOf(
-                                                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                                                    Manifest.permission.ACCESS_FINE_LOCATION
-                                                )
-                                            )
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    color = activePillBg
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(Icons.Default.MyLocation, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                        Text(tr("Perbarui", "Refresh"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                SettingsItemRow(
+                    icon = Icons.Default.WaterDrop,
+                    iconTint = cmrSkyAccent(),
+                    title = tr("Target Air", "Drink Goal"),
+                    subtitle = "${state.waterGoalMl} ml / ${tr("hari", "day")}"
+                ) {
+                    CompactSegmentedPill(
+                        options = listOf("1500" to "1.5L", "2000" to "2L", "2500" to "2.5L"),
+                        selectedKey = state.waterGoalMl.toString(),
+                        activeBg = activePillBg,
+                        onSelect = { it.toIntOrNull()?.let { ml -> viewModel.setWaterGoalMl(ml) } }
+                    )
+                }
 
-                    // Daily Water Goal Selector (ml)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Target Minum Harian", "Daily Drink Goal"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(1500, 2000, 2500).forEach { goalMl ->
-                                val selected = state.waterGoalMl == goalMl
-                                Surface(
-                                    onClick = { viewModel.setWaterGoalMl(goalMl) },
-                                    shape = CircleShape,
-                                    color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                ) {
-                                    Text(
-                                        text = "$goalMl ml",
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Zona Waktu", "Timezone"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("WIB", "WITA", "WIT").forEach { tz ->
-                                val selected = state.timezone == tz
-                                Surface(
-                                    onClick = { viewModel.setTimezone(tz) },
-                                    shape = CircleShape,
-                                    color = if (selected) activePillBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                ) {
-                                    Text(
-                                        text = tz,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                SettingsItemRow(
+                    icon = Icons.Default.Schedule,
+                    iconTint = cmrPrimaryAccent(),
+                    title = tr("Zona Waktu", "Timezone"),
+                    subtitle = state.timezone
+                ) {
+                    CompactSegmentedPill(
+                        options = listOf("WIB" to "WIB", "WITA" to "WITA", "WIT" to "WIT"),
+                        selectedKey = state.timezone,
+                        activeBg = activePillBg,
+                        onSelect = { viewModel.setTimezone(it) }
+                    )
                 }
             }
         }

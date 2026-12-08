@@ -50,6 +50,8 @@ import com.example.ui.components.TimelineEventRow
 import com.example.ui.components.TimelineFreeSlotRow
 import com.example.ui.components.TimelineNowIndicator
 import com.example.ui.components.cmrActivePillContainerColor
+import com.example.ui.components.cmrMintAccent
+import com.example.ui.components.cmrSkyAccent
 import com.example.ui.components.cmrTintedCardColor
 import com.example.ui.components.dateKeyToLocalDate
 import com.example.ui.components.openExternalUrl
@@ -668,8 +670,8 @@ fun CalendarScreen(
 
                 val (recTitle, recDesc, recCta, recAction) = when {
                     dayConflicts.isNotEmpty() -> Quadruple(
-                        tr("Ada ${dayConflicts.size} bentrok waktu", "${dayConflicts.size} schedule conflicts found"),
-                        tr("Biarkan Capi AI menggeser salah satu acara ke jam kosong yang rapi.", "Let Capi AI move one event to a clean free slot."),
+                        tr("Ada ${dayConflicts.size} jadwal bentrok", "${dayConflicts.size} schedule conflicts"),
+                        tr("Biar Capi AI geser salah satu acara ke jam kosong yang rapi.", "Let Capi AI move one event to a clean open slot."),
                         tr("Rapikan dengan Capi", "Fix with Capi AI")
                     ) {
                         val detail = dayConflicts.joinToString("; ") {
@@ -684,35 +686,21 @@ fun CalendarScreen(
                         )
                     }
                     studyEvent != null -> Quadruple(
-                        tr("Siap fokus: ${studyEvent.title}", "Ready to focus: ${studyEvent.title}"),
-                        if (nextPrayerText != null) {
-                            tr(
-                                "Sesi ${studyEvent.time}–${studyEvent.end} bisa langsung dijalankan di Pomodoro. Sholat berikutnya: $nextPrayerText.",
-                                "Run ${studyEvent.time}–${studyEvent.end} directly in Pomodoro. Next prayer: $nextPrayerText."
-                            )
-                        } else {
-                            tr(
-                                "Sesi ${studyEvent.time}–${studyEvent.end} siap dijalankan di timer Pomodoro bareng Capi.",
-                                "Run ${studyEvent.time}–${studyEvent.end} directly in Pomodoro with Capi."
-                            )
-                        },
+                        studyEvent.title,
+                        tr(
+                            "Jadwal belajar ${studyEvent.time}–${studyEvent.end} siap dijalankan langsung di Pomodoro.",
+                            "Your ${studyEvent.time}–${studyEvent.end} study block is ready for Pomodoro."
+                        ),
                         tr("Mulai di Pomodoro", "Launch Pomodoro")
                     ) {
                         viewModel.startFocusFromEvent(studyEvent)
                     }
                     else -> Quadruple(
-                        tr("Rekomendasi Ritme Hari Ini", "Today's Rhythm Tip"),
-                        if (nextPrayerText != null) {
-                            tr(
-                                "Jadwalmu cukup lega! Cocok untuk 1 sesi fokus 25m, minum air ($waterToday/$waterGoal gelas), & bersiap $nextPrayerText.",
-                                "Your day looks clear! Great time for a 25m focus block, water ($waterToday/$waterGoal), & $nextPrayerText."
-                            )
-                        } else {
-                            tr(
-                                "Jadwalmu cukup lega! Cocok untuk 1 sesi fokus 25 menit & jaga hidrasi ($waterToday/$waterGoal gelas).",
-                                "Your schedule is open! Ideal for a 25m deep focus session & hydration ($waterToday/$waterGoal glasses)."
-                            )
-                        },
+                        tr("Jadwal hari ini cukup lega", "Your day looks open"),
+                        tr(
+                            "Waktu pas untuk mulai satu sesi fokus santai bersama Capi.",
+                            "A calm window to start a focused study session with Capi."
+                        ),
                         tr("Mulai Sesi Fokus", "Start Focus Session")
                     ) {
                         viewModel.setFocusHubTab(FocusHubTab.POMODORO)
@@ -722,9 +710,9 @@ fun CalendarScreen(
 
                 Surface(
                     shape = RoundedCornerShape(26.dp),
-                    color = if (isDark) DarkTintSunny else Color.Transparent,
+                    color = if (isDark) DarkTintSunny else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.2.dp, if (isDark) CMRAmber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.90f)),
-                    shadowElevation = 4.dp,
+                    shadowElevation = if (isDark) 2.dp else 4.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("calendar_recommendation_card")
@@ -761,7 +749,7 @@ fun CalendarScreen(
                                     color = if (isDark) CMRAmber.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.72f)
                                 ) {
                                     Text(
-                                        text = tr("REKOMENDASI CAPI", "CAPI SUGGESTS"),
+                                        text = tr("SARAN CAPI", "CAPI TIP"),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.8.sp,
@@ -771,7 +759,8 @@ fun CalendarScreen(
                                 }
                                 CapybaraMascot(
                                     mood = if (dayConflicts.isNotEmpty()) CapybaraMood.LOADING_TIRED else CapybaraMood.ORGANIZER,
-                                    size = 38.dp
+                                    size = 38.dp,
+                                    animated = false
                                 )
                             }
                             Text(
@@ -784,10 +773,54 @@ fun CalendarScreen(
                             )
                             Text(
                                 text = recDesc,
-                                fontSize = 12.sp,
-                                color = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.76f),
-                                lineHeight = 17.sp
+                                fontSize = 12.5.sp,
+                                color = if (isDark) Color.White.copy(alpha = 0.80f) else CMRObsidian.copy(alpha = 0.76f),
+                                lineHeight = 18.sp
                             )
+                            // Compact scannable status chips (Water & Next Prayer) instead of cluttered prose
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.78f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Default.WaterDrop, contentDescription = null, tint = cmrSkyAccent(), modifier = Modifier.size(13.dp))
+                                        Text(
+                                            text = "$waterToday/$waterGoal ${tr("gelas", "cups")}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isDark) Color.White else CMRObsidian
+                                        )
+                                    }
+                                }
+                                if (nextPrayerText != null) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.78f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Mosque, contentDescription = null, tint = cmrMintAccent(), modifier = Modifier.size(13.dp))
+                                            Text(
+                                                text = nextPrayerText,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isDark) Color.White else CMRObsidian
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Surface(
                                 onClick = recAction,
                                 shape = CircleShape,

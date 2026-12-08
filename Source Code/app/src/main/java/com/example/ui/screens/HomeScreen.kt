@@ -438,40 +438,40 @@ fun HomeScreen(
                         .testTag("home_water_card")
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
+                        val homeBackWave = remember { Path() }
+                        val homeFrontWave = remember { Path() }
                         Canvas(modifier = Modifier.matchParentSize()) {
                             val w = size.width
                             val h = size.height
                             val waveY = h * (0.82f - waterRatio * 0.24f)
-                            val backWave = Path().apply {
-                                moveTo(0f, waveY + 6.dp.toPx())
-                                var x = 0f
-                                while (x <= w + 12f) {
-                                    val y = waveY + 4.dp.toPx() + sin((x / w) * 2f * PI + 1.1).toFloat() * 5.dp.toPx()
-                                    lineTo(x, y)
-                                    x += 12f
-                                }
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
+                            homeBackWave.reset()
+                            homeBackWave.moveTo(0f, waveY + 6.dp.toPx())
+                            var x = 0f
+                            while (x <= w + 12f) {
+                                val y = waveY + 4.dp.toPx() + sin((x / w) * 2f * PI + 1.1).toFloat() * 5.dp.toPx()
+                                homeBackWave.lineTo(x, y)
+                                x += 12f
                             }
+                            homeBackWave.lineTo(w, h)
+                            homeBackWave.lineTo(0f, h)
+                            homeBackWave.close()
                             drawPath(
-                                path = backWave,
+                                path = homeBackWave,
                                 color = skyAccent.copy(alpha = if (isDark) 0.16f else 0.13f)
                             )
-                            val frontWave = Path().apply {
-                                moveTo(0f, waveY)
-                                var x = 0f
-                                while (x <= w + 12f) {
-                                    val y = waveY + sin((x / w) * 2f * PI).toFloat() * 4.5.dp.toPx()
-                                    lineTo(x, y)
-                                    x += 12f
-                                }
-                                lineTo(w, h)
-                                lineTo(0f, h)
-                                close()
+                            homeFrontWave.reset()
+                            homeFrontWave.moveTo(0f, waveY)
+                            x = 0f
+                            while (x <= w + 12f) {
+                                val y = waveY + sin((x / w) * 2f * PI).toFloat() * 4.5.dp.toPx()
+                                homeFrontWave.lineTo(x, y)
+                                x += 12f
                             }
+                            homeFrontWave.lineTo(w, h)
+                            homeFrontWave.lineTo(0f, h)
+                            homeFrontWave.close()
                             drawPath(
-                                path = frontWave,
+                                path = homeFrontWave,
                                 color = skyAccent.copy(alpha = if (isDark) 0.24f else 0.20f)
                             )
                             drawCircle(
@@ -1810,20 +1810,20 @@ private fun HomeHydrationCapiSlide(
                 .fillMaxSize()
                 .background(slideBrush)
         ) {
+            val heroWaterWave = remember { Path() }
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
                 val waveY = h * 0.74f
                 val sway = sin(ambientPhase) * 9.dp.toPx()
-                val wave = Path().apply {
-                    moveTo(0f, waveY + sway * 0.4f)
-                    quadraticTo(w * 0.28f, waveY - 16.dp.toPx() - sway, w * 0.56f, waveY + 4.dp.toPx() + sway * 0.5f)
-                    quadraticTo(w * 0.80f, waveY + 18.dp.toPx() - sway * 0.6f, w, waveY - 8.dp.toPx() + sway * 0.4f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(wave, skyAccent.copy(alpha = if (isDark) 0.20f else 0.18f))
+                heroWaterWave.reset()
+                heroWaterWave.moveTo(0f, waveY + sway * 0.4f)
+                heroWaterWave.quadraticTo(w * 0.28f, waveY - 16.dp.toPx() - sway, w * 0.56f, waveY + 4.dp.toPx() + sway * 0.5f)
+                heroWaterWave.quadraticTo(w * 0.80f, waveY + 18.dp.toPx() - sway * 0.6f, w, waveY - 8.dp.toPx() + sway * 0.4f)
+                heroWaterWave.lineTo(w, h)
+                heroWaterWave.lineTo(0f, h)
+                heroWaterWave.close()
+                drawPath(heroWaterWave, skyAccent.copy(alpha = if (isDark) 0.20f else 0.18f))
                 drawCircle(Color.White.copy(alpha = if (isDark) 0.14f else 0.72f), 13.dp.toPx(), Offset(w * 0.88f, h * 0.18f - sway * 0.5f))
                 drawCircle(skyAccent.copy(alpha = 0.24f), 8.dp.toPx(), Offset(w * 0.76f, h * 0.14f + sway * 0.4f))
             }

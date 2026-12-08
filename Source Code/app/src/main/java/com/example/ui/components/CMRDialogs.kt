@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,8 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -2848,6 +2851,8 @@ fun RecurrenceSelector(
 @Composable
 fun FullPlayerSheet(viewModel: CMRViewModel, state: CMRState) {
     val track = state.tracks.getOrNull(state.music.trackIndex) ?: state.tracks.firstOrNull()
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val activePillBg = cmrActivePillContainerColor()
 
     if (track == null) {
         Column(
@@ -2857,27 +2862,17 @@ fun FullPlayerSheet(viewModel: CMRViewModel, state: CMRState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(CMRPrimary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MusicOff,
-                    contentDescription = null,
-                    tint = CMRPrimary,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
+            CapybaraMascot(mood = CapybaraMood.FOCUS_MUSIC, size = 96.dp, animated = false)
             Text(
-                text = "Belum Ada Musik",
+                text = tr("Belum Ada Musik", "No Music Yet"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Daftar lagu kosong. Silakan buka menu Musik untuk memindai folder download atau memilih file lagu Anda.",
+                text = tr(
+                    "Buka menu Musik untuk memutar Radio Lo-Fi Online atau mengimpor lagu lokal dari perangkatmu.",
+                    "Open Music to play Online Lo-Fi Radio or import local audio files."
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -2887,153 +2882,317 @@ fun FullPlayerSheet(viewModel: CMRViewModel, state: CMRState) {
                     viewModel.closeSheet()
                     viewModel.navigateToSub(SubRoute.Musik)
                 },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CMRPrimary)
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White)
             ) {
-                Text("Buka Menu Musik", fontWeight = FontWeight.Bold)
+                Text(tr("Buka Menu Musik", "Open Music Hub"), fontWeight = FontWeight.Bold)
             }
         }
         return
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "vinyl_rotate")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
+    // Metrolist Material 3 Expressive Expanded Player (Pemutar | Antrean)
+    var playerTab by remember { mutableIntStateOf(0) }
+    val artScale by animateFloatAsState(
+        targetValue = if (state.music.isPlaying) 1.0f else 0.90f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "metrolist_art_scale"
+    )
+    val playBtnCorner by animateDpAsState(
+        targetValue = if (state.music.isPlaying) 22.dp else 36.dp,
+        animationSpec = tween(220),
+        label = "metrolist_play_morph"
     )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Vinyl Album Cover
-        Box(
-            modifier = Modifier
-                .size(220.dp)
-                .clip(CircleShape)
-                .background(trackCoverBrush(track.color))
-                .rotate(if (state.music.isPlaying) rotation else 0f),
-            contentAlignment = Alignment.Center
+        // Metrolist Top Switcher: Pemutar | Antrean
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            modifier = Modifier.fillMaxWidth(0.76f)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = CMRPrimary,
-                    modifier = Modifier.size(34.dp)
-                )
+            Row(modifier = Modifier.padding(4.dp)) {
+                listOf(
+                    0 to tr("Pemutar", "Player"),
+                    1 to "${tr("Antrean", "Up Next")} (${state.tracks.size})"
+                ).forEach { (idx, label) ->
+                    val selected = playerTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) activePillBg else Color.Transparent)
+                            .clickable { playerTab = idx },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        if (playerTab == 0) {
+            // Expressive Rounded-Square Artwork (Metrolist signature!)
+            Box(
+                modifier = Modifier
+                    .size(236.dp)
+                    .graphicsLayer {
+                        scaleX = artScale
+                        scaleY = artScale
+                    }
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(trackCoverBrush(track.color)),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.14f),
+                        radius = size.minDimension * 0.42f,
+                        center = Offset(size.width * 0.22f, size.height * 0.22f)
+                    )
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.10f),
+                        radius = size.minDimension * 0.36f,
+                        center = Offset(size.width * 0.85f, size.height * 0.84f)
+                    )
+                }
 
-        // Seek slider
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            Slider(
-                value = state.music.seekSeconds.toFloat(),
-                onValueChange = { viewModel.setMusicSeek(it.toInt()) },
-                valueRange = 0f..track.duration.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = CMRPrimary,
-                    activeTrackColor = CMRPrimary
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.22f),
+                        modifier = Modifier.size(96.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (state.music.isPlaying) {
+                                MiniEqualizerBars()
+                            } else {
+                                Icon(
+                                    imageVector = if (track.isLocal) Icons.Default.MusicNote else Icons.Default.WifiTethering,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.26f)
+                    ) {
+                        Text(
+                            text = if (track.isLocal) tr("AUDIO LOKAL", "LOCAL AUDIO") else tr("ONLINE STREAM", "ONLINE STREAM"),
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.padding(horizontal = 12.dp)
+            ) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-            )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Expressive Seek Slider
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                Slider(
+                    value = state.music.seekSeconds.toFloat().coerceIn(0f, track.duration.coerceAtLeast(1).toFloat()),
+                    onValueChange = { viewModel.setMusicSeek(it.toInt()) },
+                    valueRange = 0f..track.duration.coerceAtLeast(1).toFloat(),
+                    colors = SliderDefaults.colors(
+                        thumbColor = cmrPrimaryAccent(),
+                        activeTrackColor = cmrPrimaryAccent(),
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = CMRDefaults.formatSecondsToTime(state.music.seekSeconds),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = if (track.isLocal) CMRDefaults.formatSecondsToTime(track.duration) else "LIVE",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (!track.isLocal) cmrMintAccent() else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+
+            // Metrolist Material 3 Expressive Controls (Morphing Squircle Play/Pause!)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = CMRDefaults.formatSecondsToTime(state.music.seekSeconds),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = CMRDefaults.formatSecondsToTime(track.duration),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+                IconButton(onClick = { viewModel.toggleShuffle() }) {
+                    Icon(
+                        imageVector = Icons.Default.Shuffle,
+                        contentDescription = tr("Acak", "Shuffle"),
+                        tint = if (state.music.shuffle) cmrPrimaryAccent() else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-        // Controls
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { viewModel.toggleShuffle() }) {
-                Icon(
-                    imageVector = Icons.Default.Shuffle,
-                    contentDescription = "Acak",
-                    tint = if (state.music.shuffle) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+                FilledTonalIconButton(
+                    onClick = { viewModel.nextTrack(-1) },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SkipPrevious,
+                        contentDescription = tr("Sebelumnya", "Previous"),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
 
-            IconButton(onClick = { viewModel.nextTrack(-1) }) {
-                Icon(
-                    imageVector = Icons.Default.SkipPrevious,
-                    contentDescription = "Sebelumnya",
-                    modifier = Modifier.size(36.dp)
-                )
-            }
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(playBtnCorner))
+                        .background(if (isDark) CMRPrimaryLight else CMRPrimary)
+                        .clickable { viewModel.togglePlayPause() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (state.music.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (state.music.isPlaying) tr("Jeda", "Pause") else tr("Putar", "Play"),
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
 
-            Box(
+                FilledTonalIconButton(
+                    onClick = { viewModel.nextTrack(1) },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = tr("Berikutnya", "Next"),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                IconButton(onClick = { viewModel.toggleRepeat() }) {
+                    Icon(
+                        imageVector = Icons.Default.Repeat,
+                        contentDescription = tr("Ulang", "Repeat"),
+                        tint = if (state.music.repeat) cmrPrimaryAccent() else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            // Metrolist Up-Next Interactive Queue List
+            Column(
                 modifier = Modifier
-                    .size(68.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryGradient)
-                    .clickable { viewModel.togglePlayPause() },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .heightIn(min = 240.dp, max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = if (state.music.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (state.music.isPlaying) "Jeda" else "Putar",
-                    tint = Color.White,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-
-            IconButton(onClick = { viewModel.nextTrack(1) }) {
-                Icon(
-                    imageVector = Icons.Default.SkipNext,
-                    contentDescription = "Berikutnya",
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-
-            IconButton(onClick = { viewModel.toggleRepeat() }) {
-                Icon(
-                    imageVector = Icons.Default.Repeat,
-                    contentDescription = "Ulang",
-                    tint = if (state.music.repeat) CMRPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                state.tracks.forEachIndexed { idx, item ->
+                    val active = idx == state.music.trackIndex
+                    Surface(
+                        onClick = {
+                            viewModel.playTrack(idx)
+                            playerTab = 0
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (active) cmrTintedCardColor(CMRCardTone.LAVENDER) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = if (active) BorderStroke(1.dp, cmrPrimaryAccent().copy(alpha = 0.45f)) else null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(trackCoverBrush(item.color)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (active && state.music.isPlaying) {
+                                    MiniEqualizerBars()
+                                } else {
+                                    Icon(
+                                        imageVector = if (item.isLocal) Icons.Default.MusicNote else Icons.Default.WifiTethering,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = item.artist,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (active) {
+                                Text(
+                                    text = tr("Diputar", "Playing"),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cmrPrimaryAccent()
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

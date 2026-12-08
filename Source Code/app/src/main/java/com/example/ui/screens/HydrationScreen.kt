@@ -412,6 +412,8 @@ fun HydrationScreen(
                         .fillMaxWidth()
                 ) {
                     // Animated Wave Canvas + Sparkles
+                    val backWavePath = remember { Path() }
+                    val frontWavePath = remember { Path() }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
@@ -425,21 +427,20 @@ fun HydrationScreen(
                         drawCircle(Color(0xFFF9A8D4).copy(alpha = 0.65f), 8f, spark2)
                         drawCircle(Color(0xFF38BDF8).copy(alpha = 0.65f), 9f, spark3)
 
-                        // Back translucent wave
-                        val backPath = Path().apply {
-                            moveTo(0f, h)
-                            lineTo(0f, waterTopY)
-                            val steps = 36
-                            for (i in 0..steps) {
-                                val x = (i.toFloat() / steps) * w
-                                val y = waterTopY + sin((i.toFloat() / steps) * 2.4f * PI + wavePhase + 1.2f).toFloat() * 16f
-                                lineTo(x, y)
-                            }
-                            lineTo(w, h)
-                            close()
+                        // Back translucent wave (reusable Path, zero per-frame allocation)
+                        backWavePath.reset()
+                        backWavePath.moveTo(0f, h)
+                        backWavePath.lineTo(0f, waterTopY)
+                        val steps = 36
+                        for (i in 0..steps) {
+                            val x = (i.toFloat() / steps) * w
+                            val y = waterTopY + sin((i.toFloat() / steps) * 2.4f * PI + wavePhase + 1.2f).toFloat() * 16f
+                            backWavePath.lineTo(x, y)
                         }
+                        backWavePath.lineTo(w, h)
+                        backWavePath.close()
                         drawPath(
-                            path = backPath,
+                            path = backWavePath,
                             brush = Brush.verticalGradient(
                                 colors = if (isDark) {
                                     listOf(Color(0xFF3B82F6).copy(alpha = 0.32f), Color(0xFF1D4ED8).copy(alpha = 0.45f))
@@ -451,21 +452,19 @@ fun HydrationScreen(
                             )
                         )
 
-                        // Front luminous wave
-                        val frontPath = Path().apply {
-                            moveTo(0f, h)
-                            lineTo(0f, waterTopY + 12f)
-                            val steps = 36
-                            for (i in 0..steps) {
-                                val x = (i.toFloat() / steps) * w
-                                val y = waterTopY + 12f + sin((i.toFloat() / steps) * 2.1f * PI - wavePhase).toFloat() * 14f
-                                lineTo(x, y)
-                            }
-                            lineTo(w, h)
-                            close()
+                        // Front luminous wave (reusable Path, zero per-frame allocation)
+                        frontWavePath.reset()
+                        frontWavePath.moveTo(0f, h)
+                        frontWavePath.lineTo(0f, waterTopY + 12f)
+                        for (i in 0..steps) {
+                            val x = (i.toFloat() / steps) * w
+                            val y = waterTopY + 12f + sin((i.toFloat() / steps) * 2.1f * PI - wavePhase).toFloat() * 14f
+                            frontWavePath.lineTo(x, y)
                         }
+                        frontWavePath.lineTo(w, h)
+                        frontWavePath.close()
                         drawPath(
-                            path = frontPath,
+                            path = frontWavePath,
                             brush = Brush.verticalGradient(
                                 colors = if (isDark) {
                                     listOf(Color(0xFF60A5FA).copy(alpha = 0.35f), Color(0xFF1E3A8A).copy(alpha = 0.72f))
