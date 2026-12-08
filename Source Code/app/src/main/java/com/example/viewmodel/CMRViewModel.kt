@@ -1155,7 +1155,62 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         _focusSecondsLeft.value = minutes * 60
     }
 
+    fun enableStandardPomodoroMode() {
+        _focusRunning.value = false
+        focusJob?.cancel()
+        _state.update { s ->
+            s.copy(
+                studySchedule = s.studySchedule.copy(
+                    focusMinutes = 25,
+                    breakMinutes = 5
+                )
+            )
+        }
+        _pomodoroPhase.value = PomodoroPhase.FOCUS
+        _focusSecondsLeft.value = 25 * 60
+        persist()
+        syncPersonalRhythmToCloud()
+    }
+
+    fun enableFreeTimerZeroMode() {
+        _focusRunning.value = false
+        focusJob?.cancel()
+        _state.update { s ->
+            s.copy(
+                studySchedule = s.studySchedule.copy(
+                    breakMinutes = 0
+                )
+            )
+        }
+        _pomodoroPhase.value = PomodoroPhase.FOCUS
+        _focusSecondsLeft.value = 0
+        persist()
+        syncPersonalRhythmToCloud()
+    }
+
+    fun setFreeTimerDuration(hours: Int, minutes: Int) {
+        val totalMinutes = (hours.coerceIn(0, 12) * 60 + minutes.coerceIn(0, 59)).coerceIn(0, 720)
+        _focusRunning.value = false
+        focusJob?.cancel()
+        _state.update { s ->
+            s.copy(
+                studySchedule = s.studySchedule.copy(
+                    focusMinutes = totalMinutes.coerceAtLeast(1),
+                    breakMinutes = 0
+                )
+            )
+        }
+        _pomodoroPhase.value = PomodoroPhase.FOCUS
+        _focusSecondsLeft.value = totalMinutes * 60
+        persist()
+        syncPersonalRhythmToCloud()
+    }
+
     fun toggleFocusRunning() {
+        if (!_focusRunning.value && _focusSecondsLeft.value <= 0) {
+            showToast("Ketuk 00:00 untuk mengatur jam & menit belajar")
+            return
+        }
         val willRun = !_focusRunning.value
         _focusRunning.value = willRun
         if (willRun) {
@@ -2740,7 +2795,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         days: List<String> = _state.value.studySchedule.days,
         dailyGoalMinutes: Int = _state.value.studySchedule.dailyGoalMinutes
     ) {
-        val safeFocus = focusMinutes.coerceIn(1, 180)
+        val safeFocus = focusMinutes.coerceIn(1, 720)
         val safeBreak = breakMinutes.coerceIn(0, 60)
         val safeDailyGoal = dailyGoalMinutes.coerceIn(15, 720)
         val safeSubject = subject.trim().ifBlank { "Fokus Belajar" }

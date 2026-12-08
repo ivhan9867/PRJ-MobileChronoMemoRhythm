@@ -264,6 +264,16 @@ fun ProfileScreen(
                         }
                     }
 
+                    Text(
+                        text = tr(
+                            "Opsional. Masukkan kunci API dari Google AI Studio jika ingin memakai kuota Gemini pribadimu untuk Capi AI. Jika dikosongkan, Capi tetap berjalan dengan layanan bawaan.",
+                            "Optional. Paste a key from Google AI Studio to use your own Gemini quota for Capi AI. Leave blank to keep using the built-in assistant."
+                        ),
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+
                     OutlinedTextField(
                         value = geminiApiKeyInput,
                         onValueChange = { geminiApiKeyInput = it },

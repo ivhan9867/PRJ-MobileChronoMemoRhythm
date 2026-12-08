@@ -101,27 +101,32 @@ fun ZenFocusOverlay(
     val maxSec = ((if (isBreak) state.studySchedule.breakMinutes else state.studySchedule.focusMinutes).coerceAtLeast(1) * 60).toFloat()
     val progress = if (maxSec > 0f) ((maxSec - secondsLeft) / maxSec).coerceIn(0f, 1f) else 0f
 
-    // Multi-expression animated Capi cycle (auto-rotates calmly while running, or tap Capi anytime!)
-    val runningMoodCycle = remember(isBreak) {
-        if (isBreak) {
-            listOf(CapybaraMood.DUCK_ON_HEAD, CapybaraMood.CHILL_FLOAT, CapybaraMood.HAPPY_SPARKLE, CapybaraMood.LOVE_HEART)
-        } else {
-            listOf(CapybaraMood.FOCUS_MUSIC, CapybaraMood.CHILL_FLOAT, CapybaraMood.DUCK_ON_HEAD, CapybaraMood.HAPPY_SPARKLE)
+    // Living Studying Capi expression cycle: ONE consistent studying Capi model that shifts
+    // expressions naturally every ~6 seconds as the timer ticks (or immediately on tap!)
+    val studyExpressions = remember {
+        listOf(
+            StudyCapiExpression.WRITING_DEEP,
+            StudyCapiExpression.THINKING_AHA,
+            StudyCapiExpression.BLINK_CHEER,
+            StudyCapiExpression.MUSIC_VIBE
+        )
+    }
+    var tapMoodOffset by remember { mutableIntStateOf(0) }
+    val activeStudyExpression = when {
+        isBreak -> StudyCapiExpression.BREAK_TEA
+        !isRunning -> StudyCapiExpression.PAUSED_WAIT
+        else -> {
+            val autoIdx = ((secondsLeft / 6) + tapMoodOffset) % studyExpressions.size
+            studyExpressions[autoIdx.coerceIn(0, studyExpressions.lastIndex)]
         }
     }
-    var moodTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isRunning, isBreak) {
-        while (isRunning) {
-            delay(20000L)
-            moodTick = (moodTick + 1) % runningMoodCycle.size
-        }
-    }
-
-    val activeCapiMood = when {
-        !isRunning && progress > 0.02f -> CapybaraMood.LOADING_TIRED
-        !isRunning -> CapybaraMood.PEEK_HI
-        progress >= 0.85f && !isBreak -> CapybaraMood.HAPPY_SPARKLE
-        else -> runningMoodCycle[moodTick % runningMoodCycle.size]
+    val studyMoodCaption = when (activeStudyExpression) {
+        StudyCapiExpression.WRITING_DEEP -> tr("Capi lagi mencatat bersamamu...", "Capi is taking notes with you...")
+        StudyCapiExpression.THINKING_AHA -> tr("Aha! Ketemu alurnya!", "Aha! Finding the flow!")
+        StudyCapiExpression.BLINK_CHEER -> tr("Keren, lanjutkan pelan-pelan!", "Doing great, keep going!")
+        StudyCapiExpression.MUSIC_VIBE -> tr("Menikmati ritme fokus tenang", "Vibing in calm focus flow")
+        StudyCapiExpression.BREAK_TEA -> tr("Rehat dulu sambil minum hangat", "Sipping a warm break cup")
+        StudyCapiExpression.PAUSED_WAIT -> tr("Capi menunggu kamu mulai...", "Capi is waiting for you to start...")
     }
 
     // Cycling interactive Reminder Cards (0 = Posture/Breath, 1 = Hydration +250ml, 2 = Prayer if enabled)
@@ -341,7 +346,7 @@ fun ZenFocusOverlay(
                             indication = null
                         ) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            moodTick = (moodTick + 1) % runningMoodCycle.size
+                            tapMoodOffset = (tapMoodOffset + 1) % studyExpressions.size
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -411,17 +416,17 @@ fun ZenFocusOverlay(
                         )
                     }
 
-                    // Multi-Expression Animated Capi Floating Inside Glass Dome
+                    // Living Animated Studying Capi Floating Inside Glass Dome
                     Box(
                         modifier = Modifier
-                            .offset(y = (-4).dp)
+                            .offset(y = (-6).dp)
                             .graphicsLayer { translationY = floatY },
                         contentAlignment = Alignment.Center
                     ) {
-                        CapybaraMascot(
-                            mood = activeCapiMood,
-                            size = 136.dp,
-                            animated = true
+                        CapybaraStudyMascot(
+                            expression = activeStudyExpression,
+                            isRunning = isRunning,
+                            size = 152.dp
                         )
                     }
 
@@ -481,7 +486,21 @@ fun ZenFocusOverlay(
                     }
                 }
 
-                // Breathing Cue + Giant Crisp Timer + Time Remaining
+                // Live Study Capi Micro-Caption Pill + Giant Crisp Timer
+                Surface(
+                    shape = CircleShape,
+                    color = topCircleBg,
+                    border = BorderStroke(1.dp, cardBorder)
+                ) {
+                    Text(
+                        text = studyMoodCaption,
+                        color = secondaryInk,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp)
+                    )
+                }
+
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)

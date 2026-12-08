@@ -295,6 +295,38 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // First-time Interactive Capi Spotlight Coach Overlay (once per screen for new users!)
+                    val activeCoachKey = when (val dest = destination) {
+                        is ScreenDestination.Tab -> when (dest.tab) {
+                            MainTab.Beranda -> "home"
+                            MainTab.Kalender -> "calendar"
+                            MainTab.Fokus -> "focus"
+                            MainTab.Kelas -> "classes"
+                            MainTab.Lainnya -> "more"
+                        }
+                        is ScreenDestination.Sub -> when (dest.route) {
+                            SubRoute.Hidrasi -> "hydration"
+                            SubRoute.Ibadah -> "prayer"
+                            else -> null
+                        }
+                    }
+                    val showInteractiveCoach = !showSplash &&
+                        state.introSeen &&
+                        welcomeTransition == null &&
+                        !zenFocusMode &&
+                        activeSheet == null &&
+                        activeCoachKey != null &&
+                        activeCoachKey !in state.seenTutorials
+
+                    if (activeCoachKey != null) {
+                        InteractiveCapiCoachOverlay(
+                            screenKey = activeCoachKey,
+                            visible = showInteractiveCoach,
+                            onFinish = { viewModel.dismissTutorial(activeCoachKey) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
                     // Animated Capybara welcome portal transition after login / onboarding
                     welcomeTransition?.let { transition ->
                         CapybaraWelcomeTransitionOverlay(

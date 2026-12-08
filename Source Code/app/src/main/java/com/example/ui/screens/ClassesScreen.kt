@@ -350,89 +350,183 @@ fun ClassesScreen(
                 }
             }
 
-            // Prominent button to join or create class (NO student/teacher toggle)
-            item {
-                Button(
-                    onClick = { viewModel.openSheet(SheetType.ClassSheet) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("join_create_class_button"),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = cmrActivePillContainerColor(),
-                        contentColor = Color.White
-                    )
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = tr("Gabung / Buat Kelas", "Join / Create Class"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            // Courses list
+            // Courses list (Empty state card first, then Join/Create CTA neatly below!)
             if (state.courses.isEmpty()) {
                 item {
-                    CMRBentoCard(
-                        shape = RoundedCornerShape(24.dp),
-                        containerColor = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                    val isDark = MaterialTheme.colorScheme.background == DarkBg
+                    val cardBgBrush = if (isDark) {
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(DarkTintLavender, DarkSurface, DarkTintSky)
+                        )
+                    } else {
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color(0xFFF3EEFF), Color(0xFFFFF8F2), Color(0xFFEAF4FF))
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (isDark) CMRPrimaryLight.copy(alpha = 0.28f) else Color.White
+                        ),
+                        shadowElevation = if (isDark) 2.dp else 5.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .background(cardBgBrush)
                         ) {
-                            CapybaraMascot(
-                                mood = CapybaraMood.ORGANIZER,
-                                size = 112.dp
-                            )
-                            Text(
-                                text = tr("Belum Ada Circle Kelas", "No Class Circles Yet"),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = tr(
-                                    "Cocok untuk 1 kelas matkul atau kelompok tugas. Buat ruang baru atau masukkan kode dari temanmu:",
-                                    "Great for a course or study group. Create a space or enter a friend's invite code:"
-                                ),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                drawCircle(
+                                    color = (if (isDark) CMRPrimaryLight else Color.White).copy(alpha = if (isDark) 0.14f else 0.65f),
+                                    radius = size.width * 0.30f,
+                                    center = Offset(size.width * 0.90f, size.height * 0.12f)
+                                )
+                                drawCircle(
+                                    color = (if (isDark) DarkSky else Color(0xFFD8EEFF)).copy(alpha = if (isDark) 0.12f else 0.55f),
+                                    radius = size.width * 0.24f,
+                                    center = Offset(size.width * 0.08f, size.height * 0.86f)
+                                )
+                            }
+
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                listOf(
-                                    tr("1. Buat ruang kelas / kelompok & bagikan kodenya", "1. Create a class or study group & share the code"),
-                                    tr("2. Sematkan papan info cepat agar tidak tenggelam di WA", "2. Pin quick notices so updates never get buried in chat"),
-                                    tr("3. Jadwal & tugas kelas otomatis masuk ke kalender semua anggota", "3. Shared schedules & tasks auto-sync to everyone's calendar")
-                                ).forEach { step ->
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = step,
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isDark) DarkSurface else Color.White,
+                                    border = BorderStroke(
+                                        2.dp,
+                                        if (isDark) CMRPrimaryLight.copy(alpha = 0.35f) else Color(0xFFEAE2FF)
+                                    ),
+                                    modifier = Modifier.size(118.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        CapybaraMascot(
+                                            mood = CapybaraMood.ORGANIZER,
+                                            size = 104.dp
                                         )
+                                    }
+                                }
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = tr("Belum Ada Circle Kelas", "No Class Circles Yet"),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "Satukan jadwal matkul, pengumuman penting, dan deadline tugas bersama teman sekelasmu.",
+                                            "Keep course schedules, key notices, and assignment deadlines synced with classmates."
+                                        ),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val steps = listOf(
+                                        Triple(
+                                            Icons.Default.GroupAdd,
+                                            if (isDark) DarkPrimary else CMRPrimary,
+                                            tr("Buat circle baru atau gabung dengan kode undangan teman", "Create a new circle or join using a friend's invite code")
+                                        ),
+                                        Triple(
+                                            Icons.Default.PushPin,
+                                            if (isDark) DarkAmber else CMRAmber,
+                                            tr("Sematkan papan info cepat agar pengumuman tidak tenggelam", "Pin quick notices so updates never get buried in chat")
+                                        ),
+                                        Triple(
+                                            Icons.Default.EventRepeat,
+                                            if (isDark) DarkMint else CMRMint,
+                                            tr("Jadwal & tugas otomatis sinkron ke kalender semua anggota", "Schedules & tasks auto-sync to every member's calendar")
+                                        )
+                                    )
+                                    steps.forEach { (stepIcon, accent, text) ->
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = if (isDark) DarkSurface else Color.White,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isDark) DarkBorder else Color(0xFFEEE8F8)
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = accent.copy(alpha = 0.14f),
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = stepIcon,
+                                                            contentDescription = null,
+                                                            tint = accent,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = text,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    lineHeight = 16.sp,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
+                }
+
+                // Join / Create Class CTA cleanly positioned right below the explanatory empty card!
+                item {
+                    Button(
+                        onClick = { viewModel.openSheet(SheetType.ClassSheet) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("join_create_class_button"),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cmrActivePillContainerColor(),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Gabung / Buat Kelas", "Join / Create Class"),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
                     }
                 }
             } else {
@@ -448,6 +542,29 @@ fun ClassesScreen(
                         onLeaveClick = { courseToLeave = course },
                         onClick = { viewModel.setSelectedCourse(course.id) }
                     )
+                }
+
+                item {
+                    Button(
+                        onClick = { viewModel.openSheet(SheetType.ClassSheet) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("join_create_class_button"),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cmrActivePillContainerColor(),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Gabung / Buat Kelas Baru", "Join / Create New Class"),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         } else {
