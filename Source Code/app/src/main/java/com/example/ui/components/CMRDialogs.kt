@@ -55,6 +55,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -3313,67 +3314,196 @@ fun SleepScheduleSheet(viewModel: CMRViewModel, state: CMRState) {
 
 @Composable
 fun SleepQualitySheet(viewModel: CMRViewModel) {
-    val qualityLabels = listOf(
-        1 to "Lelah",
-        2 to "Kurang",
-        3 to "Cukup",
-        4 to "Baik",
-        5 to "Segar"
+    var sleepHours by remember { mutableFloatStateOf(7.5f) }
+    var selectedQuality by remember { mutableIntStateOf(4) }
+    var confirming by remember { mutableStateOf(false) }
+
+    val feelOptions = listOf(
+        Triple(5, tr("Segar", "Refreshed"), cmrMintAccent()),
+        Triple(4, tr("Cukup", "Good"), cmrPrimaryAccent()),
+        Triple(3, tr("Biasa", "Okay"), cmrAmberAccent()),
+        Triple(2, tr("Kurang", "Tired"), cmrDangerAccent())
     )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(
-            imageVector = Icons.Default.WbSunny,
-            contentDescription = null,
-            tint = CMRAmber,
-            modifier = Modifier.size(44.dp)
-        )
-        Text("Bagaimana tidurmu?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(
-            "Bagikan pendapatmu tentang kualitas istirahat semalam.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        if (!confirming) {
+            CapybaraMascot(mood = CapybaraMood.CHILL_FLOAT, size = 76.dp, animated = false)
+            Text(
+                text = tr("Berapa jam kamu tidur semalam?", "How many hours did you sleep?"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = tr("Geser atau tekan +/- untuk mencatat durasi tidurmu dengan tepat.", "Slide or tap +/- to log your exact sleep duration."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            qualityLabels.forEach { (quality, caption) ->
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = cmrTintedCardColor(CMRCardTone.LAVENDER),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
+                    modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(PrimaryGradient)
-                            .clickable { viewModel.recordSleepQuality(quality) }
-                            .testTag("sleep_quality_option_$quality"),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        Text(
-                            text = "$quality",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
-                        )
+                        FilledTonalIconButton(
+                            onClick = { sleepHours = (sleepHours - 0.5f).coerceAtLeast(1.0f) },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(Icons.Default.Remove, contentDescription = null)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.1f", sleepHours),
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = cmrPrimaryAccent(),
+                                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum")
+                            )
+                            Text(
+                                text = tr("jam tidur", "hours of sleep"),
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilledTonalIconButton(
+                            onClick = { sleepHours = (sleepHours + 0.5f).coerceAtMost(14.0f) },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null)
+                        }
                     }
-                    Text(
-                        text = caption,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                    Slider(
+                        value = sleepHours,
+                        onValueChange = {
+                            sleepHours = (kotlin.math.round(it * 2f) / 2f).coerceIn(1.0f, 14.0f)
+                        },
+                        valueRange = 1.0f..14.0f,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                }
+            }
+
+            // Feel chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                feelOptions.forEach { (q, label, col) ->
+                    val selected = selectedQuality == q
+                    Surface(
+                        onClick = { selectedQuality = q },
+                        shape = CircleShape,
+                        color = if (selected) col else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sleep_quality_option_$q")
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = { confirming = true },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = cmrActivePillContainerColor(),
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(tr("Lanjutkan & Konfirmasi", "Continue & Confirm"), fontWeight = FontWeight.Bold)
+            }
+        } else {
+            // Mandatory Confirmation Step asking whether the logged hours match!
+            CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 82.dp, animated = false)
+            Text(
+                text = tr("Sudah Sesuai Jam Tidurmu?", "Confirm Your Sleep Hours"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cmrTintedCardColor(CMRCardTone.SUNNY),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = String.format(java.util.Locale.US, "%.1f %s", sleepHours, tr("jam", "hours")),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = cmrAmberAccent()
+                    )
+                    Text(
+                        text = tr(
+                            "Kamu mencatat tidur selama ${String.format(java.util.Locale.US, "%.1f", sleepHours)} jam semalam. Apakah sudah sesuai?",
+                            "You logged ${String.format(java.util.Locale.US, "%.1f", sleepHours)} hours of sleep last night. Is this accurate?"
+                        ),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { confirming = false },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(tr("Ubah Lagi", "Edit Hours"), fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { viewModel.recordSleepDuration(sleepHours, selectedQuality, trackedLive = false) },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cmrActivePillContainerColor(),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(tr("Ya, Sudah Sesuai", "Yes, Save"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -4323,11 +4453,17 @@ fun ClassSheet(viewModel: CMRViewModel, state: CMRState) {
             )
         }
 
+        val clipboardManager = LocalClipboardManager.current
         OutlinedTextField(
             value = code,
             onValueChange = { raw ->
                 code = if (mode == "join") {
-                    if (raw.contains("http", ignoreCase = true) || raw.contains("chronomemo://", ignoreCase = true)) {
+                    if (raw.contains("http", ignoreCase = true) ||
+                        raw.contains("capydence://", ignoreCase = true) ||
+                        raw.contains("chronomemo://", ignoreCase = true) ||
+                        raw.contains("Kode Kelas", ignoreCase = true) ||
+                        raw.contains("\n")
+                    ) {
                         ClassInviteLinkHelper.extractInviteCode(raw)
                     } else {
                         raw
@@ -4338,15 +4474,64 @@ fun ClassSheet(viewModel: CMRViewModel, state: CMRState) {
                 viewModel.clearClassError()
             },
             enabled = !isLoading,
-            label = { Text(if (mode == "create") "Kode Kelas (Opsional)" else "Kode / Link Undangan Kelas *") },
+            label = { Text(if (mode == "create") "Kode Kelas (Opsional)" else "Kode / Pesan Undangan Kelas *") },
             placeholder = {
-                Text(if (mode == "create") "Kosongkan untuk otomatis" else "Contoh: KLS4B2 atau tempel link")
+                Text(if (mode == "create") "Kosongkan untuk otomatis" else "Contoh: KLS4B2 atau tempel pesan")
             },
+            trailingIcon = if (mode == "join") {
+                {
+                    IconButton(
+                        enabled = !isLoading,
+                        onClick = {
+                            val clipText = clipboardManager.getText()?.text.orEmpty()
+                            val extracted = ClassInviteLinkHelper.extractInviteCode(clipText)
+                            if (ClassInviteLinkHelper.isValidCode(extracted)) {
+                                code = extracted
+                                viewModel.clearClassError()
+                                viewModel.showToast("Kode kelas $extracted berhasil ditempel")
+                            } else {
+                                viewModel.showToast("Clipboard tidak berisi kode undangan kelas")
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentPaste,
+                            contentDescription = "Tempel kode dari clipboard",
+                            tint = cmrPrimaryAccent()
+                        )
+                    }
+                }
+            } else null,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("class_code_input"),
             shape = RoundedCornerShape(12.dp)
         )
+
+        if (mode == "join") {
+            OutlinedButton(
+                onClick = {
+                    val clipText = clipboardManager.getText()?.text.orEmpty()
+                    val extracted = ClassInviteLinkHelper.extractInviteCode(clipText)
+                    if (ClassInviteLinkHelper.isValidCode(extracted)) {
+                        code = extracted
+                        viewModel.clearClassError()
+                        viewModel.showToast("Kode kelas $extracted otomatis terdeteksi!")
+                    } else {
+                        viewModel.showToast("Salin pesan atau kode undangan kelas dulu ya")
+                    }
+                },
+                enabled = !isLoading,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, cmrPrimaryAccent().copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = cmrPrimaryAccent()),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Tempel Undangan dari Clipboard", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            }
+        }
 
         classError?.takeIf { it.isNotBlank() }?.let { errMsg ->
             Text(

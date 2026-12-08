@@ -416,7 +416,13 @@ class CMRRepository(private val context: Context) {
             val sleepLogsArray = root.optJSONArray("sleepLogs") ?: JSONArray()
             val sleepLogs = (0 until sleepLogsArray.length()).map { i ->
                 val obj = sleepLogsArray.getJSONObject(i)
-                SleepLogRecord(obj.getLong("id"), obj.getString("date"), obj.getInt("quality"))
+                SleepLogRecord(
+                    id = obj.getLong("id"),
+                    date = obj.getString("date"),
+                    quality = obj.getInt("quality"),
+                    durationHours = obj.optDouble("durationHours", 0.0).toFloat(),
+                    trackedLive = obj.optBoolean("trackedLive", false)
+                )
             }
 
             val studyObj = root.optJSONObject("studySchedule")
@@ -819,6 +825,8 @@ class CMRRepository(private val context: Context) {
                 obj.put("id", it.id)
                 obj.put("date", it.date)
                 obj.put("quality", it.quality)
+                obj.put("durationHours", it.durationHours.toDouble())
+                obj.put("trackedLive", it.trackedLive)
                 sleepLogsArray.put(obj)
             }
             root.put("sleepLogs", sleepLogsArray)
@@ -859,7 +867,7 @@ class CMRRepository(private val context: Context) {
                 obj.put("color", it.color)
                 obj.put("duration", it.duration)
                 obj.put("uriString", it.uriString)
-                obj.put("isLocal", true)
+                obj.put("isLocal", it.isLocal)
                 tracksArray.put(obj)
             }
             root.put("tracks", tracksArray)

@@ -459,6 +459,8 @@ class UserFirestoreRepository(private val db: FirebaseFirestore) {
                             put("id", log.id)
                             put("date", log.date)
                             put("quality", log.quality)
+                            put("durationHours", log.durationHours.toDouble())
+                            put("trackedLive", log.trackedLive)
                         }
                     )
                 }
@@ -618,7 +620,13 @@ class UserFirestoreRepository(private val db: FirebaseFirestore) {
             val arr = JSONArray(getString("sleepLogsJson") ?: "[]")
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                SleepLogRecord(o.getLong("id"), o.getString("date"), o.getInt("quality"))
+                SleepLogRecord(
+                    id = o.getLong("id"),
+                    date = o.getString("date"),
+                    quality = o.getInt("quality"),
+                    durationHours = o.optDouble("durationHours", 0.0).toFloat(),
+                    trackedLive = o.optBoolean("trackedLive", false)
+                )
             }
         }.getOrDefault(emptyList())
 

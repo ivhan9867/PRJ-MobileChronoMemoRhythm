@@ -544,6 +544,12 @@ fun ProfileScreen(
                 ) {
                     CMRAppLogo(size = 56.dp, shape = CircleShape, elevation = 3.dp)
                     Text(
+                        text = "Capydence",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
                         text = tr("Versi 2.0 · Student Rhythm & Focus", "Version 2.0 · Student Rhythm & Focus"),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

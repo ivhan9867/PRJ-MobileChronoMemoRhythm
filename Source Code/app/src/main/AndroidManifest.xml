@@ -58,6 +58,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="capydence" android:host="kelas" android:pathPrefix="/join" />
                 <data android:scheme="chronomemo" android:host="kelas" android:pathPrefix="/join" />
             </intent-filter>
 
@@ -67,8 +68,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:scheme="http" />
+                <data android:host="capydence.app" />
                 <data android:host="chronomemo.app" />
                 <data android:pathPrefix="/kelas/join" />
+            </intent-filter>
+
+            <!-- Allows friends to tap Share -> Capydence on any WhatsApp/Telegram class invite message! -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
     </application>

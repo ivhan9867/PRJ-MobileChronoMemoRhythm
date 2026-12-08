@@ -98,7 +98,7 @@ class AgendaAgentService(
     )
 
     private val capiSystemInstructionText = """
-        Anda adalah Capi, maskot capybara sekaligus Asisten AI Agenda & Ritme Mahasiswa resmi di aplikasi ChronoMemo.
+        Anda adalah Capi, maskot capybara sekaligus Asisten AI Agenda & Ritme Mahasiswa resmi di aplikasi Capydence.
         Peran Anda adalah membantu mahasiswa menyusun, mengatur ulang, dan merapikan jadwal harian/mingguan serta daftar tugas secara realistis dan seimbang.
 
         Aturan wajib:
@@ -637,11 +637,11 @@ class AgendaAgentService(
         if (lower in listOf("halo", "hai", "hello", "hi", "halo capi", "hai capi", "capi", "hi capi", "hello capi", "halo taurus", "hai taurus", "siapa kamu", "kamu siapa", "bisa apa", "who are you")) {
             return AgentAgendaResult(
                 replyMessage = if (isEn) {
-                    "Hi! I'm Capi, your AI Agenda & Student Rhythm Assistant in ChronoMemo. " +
+                    "Hi! I'm Capi, your AI Agenda & Student Rhythm Assistant in Capydence. " +
                         "I can help you plan study blocks, avoid sleep & prayer conflicts, and organize your tasks cleanly. " +
                         "Try typing: 'Schedule class tomorrow 08:00-11:00 and meeting at 14:00' or tap a quick suggestion below!"
                 } else {
-                    "Halo! Saya Capi, Asisten AI Agenda & Ritme Mahasiswa di ChronoMemo. " +
+                    "Halo! Saya Capi, Asisten AI Agenda & Ritme Mahasiswa di Capydence. " +
                         "Saya bisa membantu Anda merancang jadwal belajar, menghindari bentrok waktu sholat & tidur, " +
                         "dan menyiapkan to-do list agar ritme harimu seimbang. " +
                         "Coba ketik: 'Atur jadwal padat besok: kuliah jam 08:00-11:00 dan rapat jam 14:00' atau pilih saran di bawah!"

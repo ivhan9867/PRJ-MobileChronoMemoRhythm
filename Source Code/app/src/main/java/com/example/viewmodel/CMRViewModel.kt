@@ -126,6 +126,12 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     private val _zenFocusMode = MutableStateFlow(false)
     val zenFocusMode: StateFlow<Boolean> = _zenFocusMode.asStateFlow()
 
+    private val _sleepTrackerActive = MutableStateFlow(false)
+    val sleepTrackerActive: StateFlow<Boolean> = _sleepTrackerActive.asStateFlow()
+
+    private val _sleepTrackerStartMillis = MutableStateFlow(0L)
+    val sleepTrackerStartMillis: StateFlow<Long> = _sleepTrackerStartMillis.asStateFlow()
+
     // Focus Timer
     private val _focusSecondsLeft = MutableStateFlow(25 * 60)
     val focusSecondsLeft: StateFlow<Int> = _focusSecondsLeft.asStateFlow()
@@ -2853,6 +2859,52 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Jadwal tidur & pengingat notifikasi disimpan")
     }
 
+    fun startSleepTracker() {
+        _sleepTrackerStartMillis.value = System.currentTimeMillis()
+        _sleepTrackerActive.value = true
+    }
+
+    fun stopSleepTracker(saveLog: Boolean, confirmedHours: Float? = null, quality: Int? = null) {
+        val started = _sleepTrackerStartMillis.value
+        _sleepTrackerActive.value = false
+        if (saveLog) {
+            val elapsedHours = if (confirmedHours != null) {
+                confirmedHours.coerceIn(0.5f, 16f)
+            } else if (started > 0L) {
+                val mins = ((System.currentTimeMillis() - started) / 60_000L).coerceAtLeast(1L)
+                ((mins / 60f) * 10f).toInt() / 10f
+            } else 7.0f
+            val finalHours = elapsedHours.coerceIn(0.5f, 16f)
+            val derivedQuality = quality ?: when {
+                finalHours >= 7.5f -> 5
+                finalHours >= 6.5f -> 4
+                finalHours >= 5.5f -> 3
+                finalHours >= 4.0f -> 2
+                else -> 1
+            }
+            recordSleepDuration(hours = finalHours, quality = derivedQuality, trackedLive = true)
+        }
+    }
+
+    fun recordSleepDuration(hours: Float, quality: Int, trackedLive: Boolean = false) {
+        val safeHours = (kotlin.math.round(hours.coerceIn(0.5f, 16f) * 10f) / 10f)
+        val safeQuality = quality.coerceIn(1, 5)
+        val today = CMRDefaults.toDateKey()
+        val newLog = SleepLogRecord(
+            id = System.currentTimeMillis(),
+            date = today,
+            quality = safeQuality,
+            durationHours = safeHours,
+            trackedLive = trackedLive
+        )
+        _state.update { it.copy(sleepLogs = it.sleepLogs + newLog) }
+        persist()
+        syncPersonalRhythmToCloud()
+        closeSheet()
+        navigateToSub(SubRoute.JamTidur)
+        showToast("Tidur ${String.format(Locale.US, "%.1f", safeHours)} jam berhasil dicatat!")
+    }
+
     fun recordSleepQuality(quality: Int) {
         val today = CMRDefaults.toDateKey()
         val newLog = SleepLogRecord(System.currentTimeMillis(), today, quality)
@@ -3343,7 +3395,7 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 isGoogleAccount = false
             )
         } else {
-            showToast("Selamat datang di ChronoMemo!")
+            showToast("Selamat datang di Capydence!")
         }
     }
 

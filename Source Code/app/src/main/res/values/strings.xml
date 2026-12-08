@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ChronoMemo</string>
+    <string name="app_name">Capydence</string>
     <string name="taurus_primary_model" translatable="false">gemini-3.8-flash</string>
     <string name="taurus_fallback_model" translatable="false">gemini-3.5-flash-lite</string>
 </resources>

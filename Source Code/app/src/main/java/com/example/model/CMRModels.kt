@@ -228,7 +228,9 @@ data class SleepScheduleConfig(
 data class SleepLogRecord(
     val id: Long,
     val date: String,
-    val quality: Int
+    val quality: Int,
+    val durationHours: Float = 0f,
+    val trackedLive: Boolean = false
 )
 
 @Immutable

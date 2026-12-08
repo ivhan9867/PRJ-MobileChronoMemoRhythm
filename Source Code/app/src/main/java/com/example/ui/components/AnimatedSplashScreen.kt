@@ -294,7 +294,7 @@ fun AnimatedSplashScreen(
                                 if (cleanFirstName != null) {
                                     tr("Hai, $cleanFirstName", "Hi, $cleanFirstName")
                                 } else {
-                                    "Capi"
+                                    "Capydence"
                                 }
                             )
                         }

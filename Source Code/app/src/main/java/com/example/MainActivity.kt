@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
             val toast by viewModel.toast.collectAsState()
             val isReopeningIntro by viewModel.isReopeningIntro.collectAsState()
             val zenFocusMode by viewModel.zenFocusMode.collectAsState()
+            val sleepTrackerActive by viewModel.sleepTrackerActive.collectAsState()
+            val sleepTrackerStartMillis by viewModel.sleepTrackerStartMillis.collectAsState()
             val welcomeTransition by viewModel.welcomeTransition.collectAsState()
 
             // Show creative animated Splash Screen once on app launch
@@ -134,6 +136,16 @@ class MainActivity : ComponentActivity() {
                             state = state,
                             viewModel = viewModel,
                             onExit = { viewModel.setZenFocusMode(false) }
+                        )
+                    } else if (sleepTrackerActive) {
+                        BackHandler {
+                            // Keep user safe in sleep tracker until they explicitly tap Wake Up / Discard
+                        }
+                        SleepTrackerOverlay(
+                            startMillis = sleepTrackerStartMillis,
+                            targetWakeTime = state.sleepSchedule.wakeTime,
+                            onStopAndSave = { hours -> viewModel.stopSleepTracker(saveLog = true, confirmedHours = hours) },
+                            onCancel = { viewModel.stopSleepTracker(saveLog = false) }
                         )
                     } else {
                         // Back handler for sub-routes, class details & secondary tabs
@@ -235,12 +247,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 floatingActionButton = {
-                                    if (showContextualFab) {
-                                        CMRFab(
-                                            hasActivePlayer = state.music.isStarted && state.tracks.isNotEmpty(),
-                                            onClick = { viewModel.openSheet(SheetType.Quick) }
-                                        )
-                                    }
+                                    // Replaced by full-screen InteractiveCapiSpeedDialOverlay layered above Scaffold
                                 }
                             ) { innerPadding ->
                                 Box(
@@ -287,6 +294,21 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        // Floating Interactive Capi Speed-Dial Menu (replaces old + FAB & Quick bottom sheet!)
+                        InteractiveCapiSpeedDialOverlay(
+                            visible = !isFullScreenSub && showContextualFab && activeSheet == null,
+                            hasActivePlayer = state.music.isStarted && state.tracks.isNotEmpty(),
+                            onAddEvent = { viewModel.openSheet(SheetType.Event) },
+                            onAddTask = { viewModel.openSheet(SheetType.Task) },
+                            onAddNote = { viewModel.openSheet(SheetType.Note) },
+                            onStartFocus = {
+                                viewModel.setFocusHubTab(com.example.model.FocusHubTab.POMODORO)
+                                viewModel.navigateToTab(MainTab.Fokus)
+                            },
+                            onOpenCapiAi = { viewModel.navigateToSub(SubRoute.AsistenAI) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+
                         // Modal Bottom Sheets & Full-screen Note Editor
                         CMRSheetContainer(
                             sheetType = activeSheet,
@@ -307,6 +329,7 @@ class MainActivity : ComponentActivity() {
                         is ScreenDestination.Sub -> when (dest.route) {
                             SubRoute.Hidrasi -> "hydration"
                             SubRoute.Ibadah -> "prayer"
+                            SubRoute.JamTidur -> "sleep"
                             else -> null
                         }
                     }
@@ -314,6 +337,7 @@ class MainActivity : ComponentActivity() {
                         state.introSeen &&
                         welcomeTransition == null &&
                         !zenFocusMode &&
+                        !sleepTrackerActive &&
                         activeSheet == null &&
                         activeCoachKey != null &&
                         activeCoachKey !in state.seenTutorials
@@ -398,11 +422,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleClassDeepLinkIntent(intent: Intent?) {
-        val dataUri = intent?.data ?: return
+        if (intent == null) return
+        // 1. Handle Share -> Capydence (ACTION_SEND text/plain) from WhatsApp / Telegram!
+        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            val extracted = com.example.data.ClassInviteLinkHelper.extractInviteCode(sharedText)
+            if (com.example.data.ClassInviteLinkHelper.isValidCode(extracted)) {
+                viewModel.handleIncomingClassInviteUri(sharedText)
+                intent.removeExtra(Intent.EXTRA_TEXT)
+                return
+            }
+        }
+        // 2. Handle direct deep links (capydence://, chronomemo://, https://capydence.app/kelas/join)
+        val dataUri = intent.data ?: return
         val uriString = dataUri.toString()
-        val isClassJoin = (dataUri.scheme.equals("chronomemo", ignoreCase = true) &&
+        val isClassJoin = ((dataUri.scheme.equals("capydence", ignoreCase = true) ||
+            dataUri.scheme.equals("chronomemo", ignoreCase = true)) &&
             dataUri.host.equals("kelas", ignoreCase = true)) ||
-            (dataUri.host.equals("chronomemo.app", ignoreCase = true) &&
+            ((dataUri.host.equals("capydence.app", ignoreCase = true) ||
+                dataUri.host.equals("chronomemo.app", ignoreCase = true)) &&
                 dataUri.path?.startsWith("/kelas/join", ignoreCase = true) == true)
         if (isClassJoin) {
             viewModel.handleIncomingClassInviteUri(uriString)

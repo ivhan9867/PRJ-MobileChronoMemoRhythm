@@ -535,9 +535,9 @@ fun ClassesScreen(
                         course = course,
                         onShareClick = { shareClassInvite(context, course, viewModel) },
                         onCopyLinkClick = {
-                            val shareUrl = ClassInviteLinkHelper.buildShareUrl(course.code)
-                            clipboardManager.setText(AnnotatedString(shareUrl))
-                            viewModel.showToast("Link kelas ${course.code} disalin")
+                            val inviteMessage = ClassInviteLinkHelper.buildShareMessage(course)
+                            clipboardManager.setText(AnnotatedString(inviteMessage))
+                            viewModel.showToast("Undangan & kode kelas ${course.code} disalin")
                         },
                         onLeaveClick = { courseToLeave = course },
                         onClick = { viewModel.setSelectedCourse(course.id) }
@@ -613,9 +613,9 @@ fun ClassesScreen(
                     course = selectedCourse,
                     onShareClick = { shareClassInvite(context, selectedCourse, viewModel) },
                     onCopyLinkClick = {
-                        val shareUrl = ClassInviteLinkHelper.buildShareUrl(selectedCourse.code)
-                        clipboardManager.setText(AnnotatedString(shareUrl))
-                        viewModel.showToast("Link kelas ${selectedCourse.code} disalin")
+                        val inviteMessage = ClassInviteLinkHelper.buildShareMessage(selectedCourse)
+                        clipboardManager.setText(AnnotatedString(inviteMessage))
+                        viewModel.showToast("Undangan & kode kelas ${selectedCourse.code} disalin")
                     },
                     onClick = {}
                 )

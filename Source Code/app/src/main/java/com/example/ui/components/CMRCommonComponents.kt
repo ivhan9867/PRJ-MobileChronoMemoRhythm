@@ -59,7 +59,7 @@ fun CMRAppLogo(
     ) {
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_launcher_logo),
-            contentDescription = "ChronoMemo Logo",
+            contentDescription = "Capydence Logo",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(size * 0.08f)
@@ -120,13 +120,11 @@ fun CMRTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(58.dp)
+            .height(54.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.End
     ) {
-        CMRBrand(onClick = onBrandClick)
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)

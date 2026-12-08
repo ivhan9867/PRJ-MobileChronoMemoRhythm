@@ -25,13 +25,13 @@ import java.util.Locale
 import java.util.UUID
 
 object ClassInviteLinkHelper {
-    const val WEB_HOST = "chronomemo.app"
+    const val WEB_HOST = "capydence.app"
     const val JOIN_PATH = "/kelas/join"
-    const val SCHEME = "chronomemo"
+    const val SCHEME = "capydence"
 
     fun buildShareUrl(code: String): String {
         val clean = normalizeCode(code)
-        return "https://$WEB_HOST$JOIN_PATH?code=$clean"
+        return "$SCHEME://kelas/join?code=$clean"
     }
 
     fun buildAppDeepLink(code: String): String {
@@ -42,11 +42,14 @@ object ClassInviteLinkHelper {
     fun buildShareMessage(course: CourseItem): String {
         val cleanCode = normalizeCode(course.code)
         return buildString {
-            appendLine("Gabung ke kelas \"${course.name}\" di ChronoMemo!")
+            appendLine("Gabung ke Circle Kelas \"${course.name}\" di Capydence!")
             appendLine("Pengajar: ${course.teacher}")
             appendLine("Kode Kelas: $cleanCode")
-            appendLine("Buka di aplikasi: ${buildAppDeepLink(cleanCode)}")
-            append("Link Undangan: ${buildShareUrl(cleanCode)}")
+            appendLine()
+            appendLine("Cara gabung:")
+            appendLine("1. Buka aplikasi Capydence > tab Kelas > Gabung Kelas")
+            appendLine("2. Masukkan kode $cleanCode (atau tempel seluruh pesan ini / bagikan pesan ini ke Capydence)")
+            append("Link cepat aplikasi: ${buildAppDeepLink(cleanCode)}")
         }
     }
 
@@ -61,8 +64,8 @@ object ClassInviteLinkHelper {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return ""
 
-        // 1. Check URLs inside raw text (either pure URL or shared invitation message)
-        val urlMatch = Regex("(https?://[^\\s]+|chronomemo://[^\\s]+)", RegexOption.IGNORE_CASE)
+        // 1. Check URLs inside raw text (capydence://, chronomemo://, or https://)
+        val urlMatch = Regex("(https?://[^\\s]+|capydence://[^\\s]+|chronomemo://[^\\s]+)", RegexOption.IGNORE_CASE)
             .find(trimmed)
         if (urlMatch != null) {
             try {
@@ -83,8 +86,8 @@ object ClassInviteLinkHelper {
             }
         }
 
-        // 2. Check explicit "Kode Kelas: XXX" in pasted share text
-        val labeledMatch = Regex("Kode\\s*Kelas\\s*[:=]\\s*([A-Za-z0-9_-]{3,24})", RegexOption.IGNORE_CASE)
+        // 2. Check explicit "Kode Kelas: XXX" or "Code: XXX" in pasted share text
+        val labeledMatch = Regex("(?:Kode\\s*Kelas|Class\\s*Code|Kode)\\s*[:=]\\s*([A-Za-z0-9_-]{3,24})", RegexOption.IGNORE_CASE)
             .find(trimmed)
         if (labeledMatch != null) {
             return normalizeCode(labeledMatch.groupValues[1])

@@ -30,7 +30,7 @@ import java.util.Locale
 object ReminderScheduler {
     const val CHANNEL_ID = "cmr_reminders_channel"
     const val CHANNEL_NAME = "Pengingat Agenda & Tugas"
-    const val CHANNEL_DESC = "Notifikasi alarm pengingat untuk setiap acara dan tugas di ChronoMemo"
+    const val CHANNEL_DESC = "Notifikasi alarm pengingat untuk setiap acara dan tugas di Capydence"
 
     const val EXTRA_ITEM_ID = "extra_item_id"
     const val EXTRA_ITEM_TYPE = "extra_item_type"
@@ -490,7 +490,7 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val itemId = intent.getLongExtra(ReminderScheduler.EXTRA_ITEM_ID, -1L)
         val itemType = intent.getStringExtra(ReminderScheduler.EXTRA_ITEM_TYPE) ?: "reminder"
-        val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE) ?: "Pengingat ChronoMemo"
+        val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE) ?: "Pengingat Capydence"
         val message = intent.getStringExtra(ReminderScheduler.EXTRA_MESSAGE) ?: "Waktunya mengecek agenda atau tugas Anda."
         val dateKey = intent.getStringExtra(ReminderScheduler.EXTRA_DATE_KEY) ?: CMRDefaults.toDateKey()
 

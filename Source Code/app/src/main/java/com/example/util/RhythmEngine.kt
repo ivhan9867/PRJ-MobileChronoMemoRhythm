@@ -333,7 +333,7 @@ object RhythmEngine {
         userName: String,
         dailyGoalMinutes: Int
     ): String = buildString {
-        appendLine("Ringkasan Ritme Mingguan ChronoMemo ($userName)")
+        appendLine("Ringkasan Ritme Mingguan Capydence ($userName)")
         appendLine("Skor Ritme Hari Ini: ${snapshot.overallScore}/100 (${snapshot.statusLabel})")
         appendLine("- Keteraturan Tidur: ${snapshot.sleepScore}%")
         appendLine("- Fokus Harian: ${snapshot.focusScore}% (${snapshot.todayFocusMinutes}/${dailyGoalMinutes} mnt)")

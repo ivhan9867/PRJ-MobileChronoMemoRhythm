@@ -1061,7 +1061,7 @@ private fun HeroPortalFinalSlideBody(
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.Fingerprint,
-                                    contentDescription = "Masuk ke ChronoMemo",
+                                    contentDescription = "Masuk ke Capydence",
                                     tint = Color.White,
                                     modifier = Modifier.size(28.dp)
                                 )
