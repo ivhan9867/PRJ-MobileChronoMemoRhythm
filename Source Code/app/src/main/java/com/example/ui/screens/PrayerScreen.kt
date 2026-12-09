@@ -641,6 +641,12 @@ private fun PrayerSkyAtmosphereCanvas(
     val reusableBirdPath = remember { Path() }
     val reusableFarPath = remember { Path() }
     val reusableNearPath = remember { Path() }
+    val reusableCloudPath = remember { Path() }
+    val reusableRayPath = remember { Path() }
+    val reusableMoonOuter = remember { Path() }
+    val reusableMoonCut = remember { Path() }
+    val reusableMoonCrescent = remember { Path() }
+    val reusableStarPath = remember { Path() }
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -658,7 +664,7 @@ private fun PrayerSkyAtmosphereCanvas(
         val asharW = (1f - abs(p - 2f)).coerceIn(0f, 1f)
         val maghribW = (1f - abs(p - 3f)).coerceIn(0f, 1f)
         val isyaW = (1f - abs(p - 4f)).coerceIn(0f, 1f)
-        val nightWeight = (subuhW * 0.90f + maghribW * 0.72f + isyaW).coerceIn(0f, 1f)
+        val nightWeight = (subuhW * 0.88f + maghribW * 0.65f + isyaW).coerceIn(0f, 1f)
 
         // 0. Smooth Continuous 3-Stop Vertical Sky Gradient
         drawRect(
@@ -666,122 +672,327 @@ private fun PrayerSkyAtmosphereCanvas(
             size = size
         )
 
-        // 1. Dawn & Twilight Horizon Glows (Subuh + Maghrib)
+        // 1. Distinct Horizon Atmospheric Glows (Subuh dawn peach-lavender, Ashar warm amber, Maghrib dramatic coral-gold)
         if (subuhW > 0.02f) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFC4B5FD).copy(alpha = 0.32f * pulse * subuhW), Color.Transparent),
-                    center = Offset(w * 0.50f, h * 0.92f),
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.24f * pulse * subuhW),
+                        Color(0xFFC4B5FD).copy(alpha = 0.22f * subuhW),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.50f, h * 0.96f),
+                    radius = w * 0.85f
+                ),
+                radius = w * 0.85f,
+                center = Offset(w * 0.50f, h * 0.96f)
+            )
+        }
+        if (asharW > 0.02f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.26f * asharW),
+                        Color(0xFFFB923C).copy(alpha = 0.14f * asharW),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.72f, h * 0.85f),
                     radius = w * 0.78f
                 ),
                 radius = w * 0.78f,
-                center = Offset(w * 0.50f, h * 0.92f)
+                center = Offset(w * 0.72f, h * 0.85f)
             )
         }
         if (maghribW > 0.02f) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFF9A8D4).copy(alpha = 0.34f * pulse * maghribW), Color.Transparent),
-                    center = Offset(w * 0.50f, h * 0.90f),
-                    radius = w * 0.74f
+                    colors = listOf(
+                        Color(0xFFFDBA74).copy(alpha = 0.42f * pulse * maghribW),
+                        Color(0xFFF472B6).copy(alpha = 0.26f * maghribW),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.58f, h * 0.92f),
+                    radius = w * 0.82f
                 ),
-                radius = w * 0.74f,
-                center = Offset(w * 0.50f, h * 0.90f)
+                radius = w * 0.82f,
+                center = Offset(w * 0.58f, h * 0.92f)
             )
         }
 
-        // 2. Twinkling Stars & Shooting Star (smoothly cross-faded with nightWeight)
+        // 2. Diamond 4-Point Stars, Subtle Isya Constellations & Shooting Star
         if (nightWeight > 0.03f) {
-            drawTwinklingStars(w, h, twinkle, count = 18, maxAlpha = 0.92f * nightWeight)
+            if (isyaW > 0.08f) {
+                // Delicate constellation hairlines unique to Isya night sky
+                val cPts = listOf(
+                    Offset(w * 0.14f, h * 0.22f),
+                    Offset(w * 0.28f, h * 0.15f),
+                    Offset(w * 0.42f, h * 0.26f),
+                    Offset(w * 0.76f, h * 0.18f),
+                    Offset(w * 0.88f, h * 0.30f)
+                )
+                drawLine(Color.White.copy(alpha = 0.14f * isyaW), cPts[0], cPts[1], strokeWidth = 0.9.dp.toPx())
+                drawLine(Color.White.copy(alpha = 0.14f * isyaW), cPts[1], cPts[2], strokeWidth = 0.9.dp.toPx())
+                drawLine(Color.White.copy(alpha = 0.12f * isyaW), cPts[3], cPts[4], strokeWidth = 0.9.dp.toPx())
+            }
+            drawTwinklingStars(w, h, twinkle, count = 20, maxAlpha = 0.94f * nightWeight, starPath = reusableStarPath)
             if (subuhW > 0.08f) {
-                drawShootingStar(w, h, meteor, startXFrac = 0.82f, startYFrac = 0.16f, alphaScale = subuhW)
+                // Bright Morning Star (Venus) shimmering at Subuh
+                val venus = Offset(w * 0.22f, h * 0.32f)
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Color(0xFFE0F2FE).copy(alpha = 0.42f * subuhW), Color.Transparent), venus, 16.dp.toPx()),
+                    radius = 16.dp.toPx(),
+                    center = venus
+                )
+                drawDiamondStar(venus, 5.5.dp.toPx(), Color.White.copy(alpha = 0.95f * subuhW), reusableStarPath)
+                drawShootingStar(w, h, meteor, startXFrac = 0.84f, startYFrac = 0.14f, alphaScale = subuhW)
             }
             if (isyaW > 0.08f) {
-                drawShootingStar(w, h, (meteor + 0.30f) % 1f, startXFrac = 0.28f, startYFrac = 0.22f, alphaScale = isyaW)
+                drawShootingStar(w, h, (meteor + 0.32f) % 1f, startXFrac = 0.26f, startYFrac = 0.20f, alphaScale = isyaW)
             }
         }
 
-        // 3. Connected Celestial Arc Trajectory for SUN (rises after Subuh, peaks Dzuhur, descends Ashar, sets Maghrib)
-        val sunPresence = (1f - abs(p - 1.55f) / 1.45f).coerceIn(0f, 1f)
+        // 3. Connected Celestial Arc Trajectory for ARTISTIC SUN (rises after Subuh, peaks Dzuhur, warms Ashar, sets Maghrib)
+        val sunPresence = (1f - abs(p - 1.55f) / 1.50f).coerceIn(0f, 1f)
         if (sunPresence > 0.02f) {
-            // Smooth arc across the sky from left-east (0.18w) -> center zenith (0.50w) -> right-west (0.82w)
             val sunNorm = ((p - 0.15f) / 2.85f).coerceIn(0f, 1f)
             val sunX = w * (0.16f + sunNorm * 0.68f)
             val sunArcLift = sin(sunNorm * PI).toFloat().coerceIn(0f, 1f)
-            val sunY = h * (0.94f - sunArcLift * 0.40f)
+            val sunY = h * (0.94f - sunArcLift * 0.44f)
             val sunCenter = Offset(sunX, sunY)
 
-            // Rotating luminous sunbeams around the traveling sun during Dzuhur
-            if (dzuhurW > 0.03f) {
-                val rayCount = 14
-                val baseAngle = drift * 360f
+            val sunCoreColor = lerp(Color(0xFFFFFDF0), Color(0xFFFFE4A0), asharW)
+            val sunLimbColor = lerp(Color(0xFFFDE047), Color(0xFFFB923C), (asharW * 0.7f + maghribW).coerceIn(0f, 1f))
+
+            // Smooth atmospheric tapered crepuscular sunbeams (Dzuhur radiant rays + Ashar soft warm rays)
+            val rayStrength = (dzuhurW * 0.95f + asharW * 0.55f).coerceIn(0f, 1f)
+            if (rayStrength > 0.03f) {
+                val rayCount = 8
+                val baseAngle = drift * 180f
+                val innerR = w * 0.075f
+                val outerR = w * (0.34f + 0.03f * sin(twinkle))
                 for (i in 0 until rayCount) {
                     val deg = baseAngle + i * (360f / rayCount)
-                    val rad = deg * (PI / 180.0)
-                    val inner = w * 0.105f
-                    val outer = w * (0.26f + 0.04f * sin(twinkle + i).toFloat())
-                    drawLine(
-                        color = Color(0xFFFFFCE0).copy(alpha = 0.32f * dzuhurW),
-                        start = Offset(
-                            sunCenter.x + (cos(rad) * inner).toFloat(),
-                            sunCenter.y + (sin(rad) * inner).toFloat()
-                        ),
-                        end = Offset(
-                            sunCenter.x + (cos(rad) * outer).toFloat(),
-                            sunCenter.y + (sin(rad) * outer).toFloat()
-                        ),
-                        strokeWidth = 3.dp.toPx(),
-                        cap = StrokeCap.Round
+                    val halfSpread = if (i % 2 == 0) 9.5 else 6.0
+                    val radL = (deg - halfSpread) * (PI / 180.0)
+                    val radR = (deg + halfSpread) * (PI / 180.0)
+                    reusableRayPath.reset()
+                    reusableRayPath.moveTo(
+                        sunCenter.x + (cos(radL) * innerR).toFloat(),
+                        sunCenter.y + (sin(radL) * innerR).toFloat()
+                    )
+                    reusableRayPath.lineTo(
+                        sunCenter.x + (cos(radL) * outerR).toFloat(),
+                        sunCenter.y + (sin(radL) * outerR).toFloat()
+                    )
+                    reusableRayPath.lineTo(
+                        sunCenter.x + (cos(radR) * outerR).toFloat(),
+                        sunCenter.y + (sin(radR) * outerR).toFloat()
+                    )
+                    reusableRayPath.lineTo(
+                        sunCenter.x + (cos(radR) * innerR).toFloat(),
+                        sunCenter.y + (sin(radR) * innerR).toFloat()
+                    )
+                    reusableRayPath.close()
+                    drawPath(
+                        path = reusableRayPath,
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                sunCoreColor.copy(alpha = 0.24f * rayStrength),
+                                sunLimbColor.copy(alpha = 0.07f * rayStrength),
+                                Color.Transparent
+                            ),
+                            center = sunCenter,
+                            radius = outerR
+                        )
                     )
                 }
             }
 
-            // Concentric Sun Halos + Radiant Disc
-            val sunColor = lerp(Color(0xFFFFF8C4), Color(0xFFFFD18A), asharW)
-            drawCircle(sunColor.copy(alpha = 0.11f * sunPresence), w * 0.28f * pulse, sunCenter)
-            drawCircle(sunColor.copy(alpha = 0.18f * sunPresence), w * 0.20f * pulse, sunCenter)
-            drawCircle(sunColor.copy(alpha = 0.28f * sunPresence), w * 0.13f * pulse, sunCenter)
-            drawCircle(sunColor.copy(alpha = sunPresence), w * 0.082f, sunCenter)
+            // Smooth multi-stop volumetric solar corona (no harsh concentric steps!)
+            val coronaR = w * 0.34f * pulse
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to sunCoreColor.copy(alpha = 0.55f * sunPresence),
+                        0.32f to sunLimbColor.copy(alpha = 0.28f * sunPresence),
+                        0.65f to sunLimbColor.copy(alpha = 0.09f * sunPresence),
+                        1.0f to Color.Transparent
+                    ),
+                    center = sunCenter,
+                    radius = coronaR
+                ),
+                radius = coronaR,
+                center = sunCenter
+            )
+            // Luminous Solar Disc with soft gradient core-to-limb
+            val discR = w * 0.082f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = sunPresence), sunCoreColor.copy(alpha = sunPresence), sunLimbColor.copy(alpha = 0.92f * sunPresence)),
+                    center = Offset(sunCenter.x - discR * 0.2f, sunCenter.y - discR * 0.2f),
+                    radius = discR * 1.15f
+                ),
+                radius = discR,
+                center = sunCenter
+            )
         }
 
-        // 4. Connected Celestial Arc Trajectory for CRESCENT MOON (glides down after Subuh, rises smoothly at Maghrib -> Isya)
+        // 4. Connected Celestial Arc Trajectory for TRUE CRESCENT MOON (zero flat-circle smudge!)
         if (nightWeight > 0.02f) {
             val moonX: Float
             val moonY: Float
             if (p < 1.5f) {
-                // Subuh dawn moon setting gently toward west-horizon as day rises
                 val t = (p / 1.1f).coerceIn(0f, 1f)
-                moonX = w * (0.50f + t * 0.30f)
-                moonY = h * (0.60f + t * 0.36f)
+                moonX = w * (0.54f + t * 0.28f)
+                moonY = h * (0.52f + t * 0.40f)
             } else {
-                // Maghrib -> Isya moon rising gracefully from east-horizon to night zenith
                 val t = ((p - 2.35f) / 1.65f).coerceIn(0f, 1f)
                 val riseLift = sin(t * (PI / 2.0)).toFloat().coerceIn(0f, 1f)
-                moonX = w * (0.24f + t * 0.26f)
-                moonY = h * (0.94f - riseLift * 0.34f)
+                moonX = w * (0.24f + t * 0.30f)
+                moonY = h * (0.90f - riseLift * 0.38f)
             }
             val moonCenter = Offset(moonX, moonY)
-            val moonColor = atmo.celestialColor
-            drawCircle(moonColor.copy(alpha = 0.10f * nightWeight), w * 0.27f * pulse, moonCenter)
-            drawCircle(moonColor.copy(alpha = 0.16f * nightWeight), w * 0.19f * pulse, moonCenter)
-            drawCircle(moonColor.copy(alpha = 0.25f * nightWeight), w * 0.125f * pulse, moonCenter)
-            drawCircle(moonColor.copy(alpha = nightWeight), w * 0.068f, moonCenter)
+            val moonColor = lerp(Color(0xFFE0E7FF), Color(0xFFFEF3C7), isyaW * 0.65f + maghribW * 0.35f)
+            val moonR = w * 0.072f
+
+            // Soft Volumetric Moonlight Halo
+            val haloR = w * 0.30f * pulse
             drawCircle(
-                atmo.skyMid.copy(alpha = nightWeight),
-                w * 0.061f,
-                Offset(moonCenter.x - w * 0.024f, moonCenter.y - w * 0.015f)
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to moonColor.copy(alpha = 0.34f * nightWeight),
+                        0.42f to moonColor.copy(alpha = 0.12f * nightWeight),
+                        1.0f to Color.Transparent
+                    ),
+                    center = moonCenter,
+                    radius = haloR
+                ),
+                radius = haloR,
+                center = moonCenter
+            )
+            // Subtle earthshine glow on the shadow side of the moon
+            drawCircle(
+                color = moonColor.copy(alpha = 0.07f * nightWeight),
+                radius = moonR * 0.96f,
+                center = moonCenter
+            )
+            // True Geometric Crescent via PathOperation.Difference (clean transparent cutout!)
+            reusableMoonOuter.reset()
+            reusableMoonOuter.addOval(
+                androidx.compose.ui.geometry.Rect(
+                    moonCenter.x - moonR,
+                    moonCenter.y - moonR,
+                    moonCenter.x + moonR,
+                    moonCenter.y + moonR
+                )
+            )
+            val cutShiftX = moonR * (0.44f - isyaW * 0.08f)
+            val cutShiftY = -moonR * 0.24f
+            val cutR = moonR * 0.88f
+            reusableMoonCut.reset()
+            reusableMoonCut.addOval(
+                androidx.compose.ui.geometry.Rect(
+                    moonCenter.x - cutShiftX - cutR,
+                    moonCenter.y + cutShiftY - cutR,
+                    moonCenter.x - cutShiftX + cutR,
+                    moonCenter.y + cutShiftY + cutR
+                )
+            )
+            reusableMoonCrescent.reset()
+            reusableMoonCrescent.op(reusableMoonOuter, reusableMoonCut, androidx.compose.ui.graphics.PathOperation.Difference)
+            drawPath(
+                path = reusableMoonCrescent,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = nightWeight), moonColor.copy(alpha = 0.92f * nightWeight)),
+                    start = Offset(moonCenter.x, moonCenter.y - moonR),
+                    end = Offset(moonCenter.x, moonCenter.y + moonR)
+                )
+            )
+            // Nearby tiny companion diamond sparkle next to the crescent tip
+            drawDiamondStar(
+                center = Offset(moonCenter.x - moonR * 1.18f, moonCenter.y - moonR * 0.55f),
+                radius = 4.dp.toPx() * pulse,
+                color = Color.White.copy(alpha = 0.85f * nightWeight),
+                path = reusableStarPath
             )
         }
 
-        // 5. Drifting Midday & Dusk Clouds (smooth alpha cross-fade)
+        // 5. Painterly Volumetric Clouds Tailored to EVERY Prayer Time (zero overlapping-circle slop!)
+        if (subuhW > 0.03f) {
+            drawPainterlyCloud(
+                w = w, cy = h * 0.56f, phase = (drift + 0.12f) % 1f, scale = 1.05f,
+                topColor = Color(0xFFE9D5FF).copy(alpha = 0.26f * subuhW),
+                bottomColor = Color(0xFF6366F1).copy(alpha = 0.14f * subuhW),
+                cloudPath = reusableCloudPath
+            )
+            drawPainterlyCloud(
+                w = w, cy = h * 0.42f, phase = (drift + 0.62f) % 1f, scale = 0.78f,
+                topColor = Color(0xFFFDE68A).copy(alpha = 0.20f * subuhW),
+                bottomColor = Color(0xFF818CF8).copy(alpha = 0.12f * subuhW),
+                cloudPath = reusableCloudPath
+            )
+        }
         if (dzuhurW > 0.03f) {
-            drawDriftingCloud(w, h * 0.30f, drift, scale = 1.0f, Color.White.copy(alpha = 0.42f * dzuhurW))
-            drawDriftingCloud(w, h * 0.48f, (drift + 0.42f) % 1f, scale = 0.82f, Color.White.copy(alpha = 0.32f * dzuhurW))
-            drawDriftingCloud(w, h * 0.22f, (drift + 0.76f) % 1f, scale = 0.68f, Color.White.copy(alpha = 0.28f * dzuhurW))
+            drawPainterlyCloud(
+                w = w, cy = h * 0.28f, phase = drift, scale = 1.12f,
+                topColor = Color.White.copy(alpha = 0.72f * dzuhurW),
+                bottomColor = Color(0xFFBAE6FD).copy(alpha = 0.42f * dzuhurW),
+                cloudPath = reusableCloudPath
+            )
+            drawPainterlyCloud(
+                w = w, cy = h * 0.48f, phase = (drift + 0.44f) % 1f, scale = 0.88f,
+                topColor = Color.White.copy(alpha = 0.60f * dzuhurW),
+                bottomColor = Color(0xFF93C5FD).copy(alpha = 0.34f * dzuhurW),
+                cloudPath = reusableCloudPath
+            )
+            drawPainterlyCloud(
+                w = w, cy = h * 0.20f, phase = (drift + 0.78f) % 1f, scale = 0.68f,
+                topColor = Color.White.copy(alpha = 0.50f * dzuhurW),
+                bottomColor = Color(0xFFE0F2FE).copy(alpha = 0.28f * dzuhurW),
+                cloudPath = reusableCloudPath
+            )
+        }
+        if (asharW > 0.03f) {
+            drawPainterlyCloud(
+                w = w, cy = h * 0.34f, phase = (drift + 0.22f) % 1f, scale = 1.08f,
+                topColor = Color(0xFFFEF3C7).copy(alpha = 0.62f * asharW),
+                bottomColor = Color(0xFFFB923C).copy(alpha = 0.30f * asharW),
+                cloudPath = reusableCloudPath
+            )
+            drawPainterlyCloud(
+                w = w, cy = h * 0.52f, phase = (drift + 0.68f) % 1f, scale = 0.82f,
+                topColor = Color(0xFFFDE68A).copy(alpha = 0.50f * asharW),
+                bottomColor = Color(0xFFC084FC).copy(alpha = 0.22f * asharW),
+                cloudPath = reusableCloudPath
+            )
         }
         if (maghribW > 0.03f) {
-            drawDriftingCloud(w, h * 0.38f, drift, scale = 0.96f, Color(0xFFFBCFE8).copy(alpha = 0.28f * maghribW))
-            drawDriftingCloud(w, h * 0.54f, (drift + 0.52f) % 1f, scale = 0.74f, Color(0xFFE9D5FF).copy(alpha = 0.25f * maghribW))
+            drawPainterlyCloud(
+                w = w, cy = h * 0.38f, phase = drift, scale = 1.10f,
+                topColor = Color(0xFFFDBA74).copy(alpha = 0.48f * maghribW),
+                bottomColor = Color(0xFF6B21A8).copy(alpha = 0.32f * maghribW),
+                cloudPath = reusableCloudPath
+            )
+            drawPainterlyCloud(
+                w = w, cy = h * 0.56f, phase = (drift + 0.52f) % 1f, scale = 0.84f,
+                topColor = Color(0xFFF9A8D4).copy(alpha = 0.40f * maghribW),
+                bottomColor = Color(0xFF4C1D95).copy(alpha = 0.28f * maghribW),
+                cloudPath = reusableCloudPath
+            )
+        }
+        if (isyaW > 0.03f) {
+            drawPainterlyCloud(
+                w = w, cy = h * 0.54f, phase = (drift + 0.30f) % 1f, scale = 1.02f,
+                topColor = Color(0xFF94A3B8).copy(alpha = 0.16f * isyaW),
+                bottomColor = Color(0xFF1E1B4B).copy(alpha = 0.22f * isyaW),
+                cloudPath = reusableCloudPath
+            )
+            drawPainterlyCloud(
+                w = w, cy = h * 0.36f, phase = (drift + 0.78f) % 1f, scale = 0.74f,
+                topColor = Color(0xFFC7D2FE).copy(alpha = 0.14f * isyaW),
+                bottomColor = Color(0xFF0F172A).copy(alpha = 0.18f * isyaW),
+                cloudPath = reusableCloudPath
+            )
         }
 
         // 6. Ashar Golden Sun-Motes & Gliding Birds (smoothly fades in/out)
@@ -896,23 +1107,47 @@ private fun DrawScope.drawMosqueWindow(
     )
 }
 
+private fun DrawScope.drawDiamondStar(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    path: Path
+) {
+    val inner = radius * 0.26f
+    path.reset()
+    path.moveTo(center.x, center.y - radius)
+    path.quadraticTo(center.x + inner, center.y - inner, center.x + radius, center.y)
+    path.quadraticTo(center.x + inner, center.y + inner, center.x, center.y + radius)
+    path.quadraticTo(center.x - inner, center.y + inner, center.x - radius, center.y)
+    path.quadraticTo(center.x - inner, center.y - inner, center.x, center.y - radius)
+    path.close()
+    drawPath(path, color = color)
+}
+
 private fun DrawScope.drawTwinklingStars(
     w: Float,
     h: Float,
     twinklePhase: Float,
     count: Int,
-    maxAlpha: Float
+    maxAlpha: Float,
+    starPath: Path
 ) {
     val n = count.coerceAtMost(STAR_COORDS.size)
     for (i in 0 until n) {
         val (fx, fy) = STAR_COORDS[i]
         val wave = 0.35f + 0.65f * ((sin(twinklePhase + i * 0.95f) + 1f) * 0.5f)
-        val r = if (i % 3 == 0) 2.6.dp.toPx() else 1.7.dp.toPx()
-        drawCircle(
-            color = Color.White.copy(alpha = maxAlpha * wave),
-            radius = r * (0.85f + 0.25f * wave),
-            center = Offset(w * fx, h * fy)
-        )
+        val center = Offset(w * fx, h * fy)
+        if (i % 4 == 0) {
+            val r = 4.2.dp.toPx() * (0.82f + 0.28f * wave)
+            drawDiamondStar(center, r, Color.White.copy(alpha = maxAlpha * wave), starPath)
+        } else {
+            val r = if (i % 3 == 0) 2.0.dp.toPx() else 1.3.dp.toPx()
+            drawCircle(
+                color = Color.White.copy(alpha = maxAlpha * wave),
+                radius = r * (0.85f + 0.22f * wave),
+                center = center
+            )
+        }
     }
 }
 
@@ -945,23 +1180,60 @@ private fun DrawScope.drawShootingStar(
     drawCircle(Color.White.copy(alpha = alpha), 2.5.dp.toPx(), Offset(sx, sy))
 }
 
-private fun DrawScope.drawDriftingCloud(
+/**
+ * Single unified flat-bottom painterly cumulus cloud silhouette with vertical lighting gradient
+ * (zero overlapping-circle alpha seams, 0-alloc per frame!).
+ */
+private fun DrawScope.drawPainterlyCloud(
     w: Float,
     cy: Float,
     phase: Float,
     scale: Float,
-    color: Color
+    topColor: Color,
+    bottomColor: Color,
+    cloudPath: Path
 ) {
-    val span = w + 180.dp.toPx()
-    val cx = (phase % 1f) * span - 90.dp.toPx()
-    val r = 24.dp.toPx() * scale
-    drawCircle(color, r * 0.85f, Offset(cx - r * 0.9f, cy + r * 0.2f))
-    drawCircle(color, r * 1.15f, Offset(cx, cy))
-    drawCircle(color, r * 0.82f, Offset(cx + r * 0.95f, cy + r * 0.22f))
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(cx - r * 1.4f, cy + r * 0.1f),
-        size = Size(r * 2.8f, r * 0.92f),
-        cornerRadius = CornerRadius(r * 0.45f, r * 0.45f)
+    val span = w + 220.dp.toPx()
+    val cx = (phase % 1f) * span - 110.dp.toPx()
+    val unit = 32.dp.toPx() * scale
+    val baseY = cy + unit * 0.42f
+    val topY = cy - unit * 0.85f
+
+    cloudPath.reset()
+    // Start at bottom-left rounded base
+    cloudPath.moveTo(cx - unit * 1.65f, baseY)
+    // Left gentle billow
+    cloudPath.cubicTo(
+        cx - unit * 1.92f, baseY,
+        cx - unit * 1.90f, cy - unit * 0.10f,
+        cx - unit * 1.32f, cy - unit * 0.16f
+    )
+    // Mid-left tall billow
+    cloudPath.cubicTo(
+        cx - unit * 1.24f, cy - unit * 0.68f,
+        cx - unit * 0.56f, cy - unit * 0.86f,
+        cx - unit * 0.14f, cy - unit * 0.56f
+    )
+    // Center-right peak crown
+    cloudPath.cubicTo(
+        cx + unit * 0.18f, cy - unit * 0.94f,
+        cx + unit * 0.96f, cy - unit * 0.78f,
+        cx + unit * 1.06f, cy - unit * 0.22f
+    )
+    // Right trailing billow down to flat soft base
+    cloudPath.cubicTo(
+        cx + unit * 1.62f, cy - unit * 0.20f,
+        cx + unit * 1.84f, baseY,
+        cx + unit * 1.50f, baseY
+    )
+    cloudPath.close()
+
+    drawPath(
+        path = cloudPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(topColor, bottomColor),
+            startY = topY,
+            endY = baseY
+        )
     )
 }

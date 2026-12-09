@@ -112,10 +112,17 @@ data class RemoteClassRoom(
     val creatorUid: String,
     val memberUids: List<String>,
     val memberNames: Map<String, String>,
+    val adminUids: List<String> = emptyList(),
+    val memberPhotos: Map<String, String> = emptyMap(),
+    val memberBanners: Map<String, String> = emptyMap(),
     val assignmentIds: List<String>,
     val scheduleIds: List<String>,
     val noteIds: List<String>,
-    val pinnedNotice: String = ""
+    val pinnedNotice: String = "",
+    val activeFocusUids: Map<String, Long> = emptyMap(),
+    val activeFocusTopic: String = "",
+    val classCheersCount: Int = 0,
+    val cardThemeId: String = "class_blueprint"
 ) {
     fun toCourseItem(): CourseItem = CourseItem(
         id = localId,
@@ -127,7 +134,14 @@ data class RemoteClassRoom(
         creatorUid = creatorUid,
         memberUids = memberUids,
         memberNames = memberNames,
-        pinnedNotice = pinnedNotice
+        adminUids = adminUids,
+        memberPhotos = memberPhotos,
+        memberBanners = memberBanners,
+        pinnedNotice = pinnedNotice,
+        activeFocusUids = activeFocusUids,
+        activeFocusTopic = activeFocusTopic,
+        classCheersCount = classCheersCount,
+        cardThemeId = cardThemeId
     )
 }
 
@@ -995,6 +1009,61 @@ class ClassFirestoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun updateMemberAdminRole(
+        classId: String,
+        targetUid: String,
+        makeAdmin: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val path = "$CLASSES_COLLECTION/$classId"
+        try {
+            val op = if (makeAdmin) FieldValue.arrayUnion(targetUid) else FieldValue.arrayRemove(targetUid)
+            db.collection(CLASSES_COLLECTION)
+                .document(classId)
+                .update(
+                    mapOf(
+                        "adminUids" to op,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateMemberProfileCard(
+        classId: String,
+        uid: String,
+        displayName: String,
+        photoUrl: String?,
+        bannerId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val path = "$CLASSES_COLLECTION/$classId"
+        try {
+            val updates = mutableMapOf<String, Any>(
+                "memberNames.$uid" to displayName.trim().ifBlank { "Anggota" },
+                "memberBanners.$uid" to bannerId,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (!photoUrl.isNullOrBlank()) {
+                updates["memberPhotos.$uid"] = photoUrl
+            }
+            db.collection(CLASSES_COLLECTION)
+                .document(classId)
+                .update(updates)
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun updatePinnedNotice(classId: String, notice: String): Result<Unit> = withContext(Dispatchers.IO) {
         val path = "$CLASSES_COLLECTION/$classId"
         try {
@@ -1087,6 +1156,26 @@ class ClassFirestoreRepository(private val db: FirebaseFirestore) {
             ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { value -> key to value } } }
             ?.toMap()
             ?: emptyMap()
+        val adminUids = (get("adminUids") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        val rawPhotos = get("memberPhotos") as? Map<*, *>
+        val memberPhotos = rawPhotos?.entries
+            ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { value -> key to value } } }
+            ?.toMap()
+            ?: emptyMap()
+        val rawBanners = get("memberBanners") as? Map<*, *>
+        val memberBanners = rawBanners?.entries
+            ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { value -> key to value } } }
+            ?.toMap()
+            ?: emptyMap()
+        val rawFocus = get("activeFocusUids") as? Map<*, *>
+        val activeFocusUids = rawFocus?.entries
+            ?.mapNotNull { (k, v) ->
+                val key = k as? String ?: return@mapNotNull null
+                val ts = (v as? Number)?.toLong() ?: return@mapNotNull null
+                key to ts
+            }
+            ?.toMap()
+            ?: emptyMap()
         return RemoteClassRoom(
             classId = cId,
             localId = getLong("localId") ?: kotlin.math.abs(cId.hashCode().toLong()).coerceAtLeast(1L),
@@ -1097,11 +1186,75 @@ class ClassFirestoreRepository(private val db: FirebaseFirestore) {
             creatorUid = getString("creatorUid") ?: "",
             memberUids = memberUids,
             memberNames = memberNames,
+            adminUids = adminUids,
+            memberPhotos = memberPhotos,
+            memberBanners = memberBanners,
             assignmentIds = (get("assignmentIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
             scheduleIds = (get("scheduleIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
             noteIds = (get("noteIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
-            pinnedNotice = getString("pinnedNotice") ?: ""
+            pinnedNotice = getString("pinnedNotice") ?: "",
+            activeFocusUids = activeFocusUids,
+            activeFocusTopic = getString("activeFocusTopic") ?: "",
+            classCheersCount = (getLong("classCheersCount") ?: 0L).toInt(),
+            cardThemeId = getString("cardThemeId") ?: "class_blueprint"
         )
+    }
+
+    suspend fun updateClassCardTheme(classId: String, themeId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            db.collection(CLASSES_COLLECTION).document(classId).update(
+                mapOf(
+                    "cardThemeId" to themeId,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleClassFocusPresence(
+        classId: String,
+        uid: String,
+        isActive: Boolean,
+        topic: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val updates = mutableMapOf<String, Any>(
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (isActive) {
+                updates["activeFocusUids.$uid"] = System.currentTimeMillis()
+                if (topic.isNotBlank()) updates["activeFocusTopic"] = topic.take(80)
+            } else {
+                updates["activeFocusUids.$uid"] = FieldValue.delete()
+            }
+            db.collection(CLASSES_COLLECTION).document(classId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun incrementClassCheer(classId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            db.collection(CLASSES_COLLECTION).document(classId).update(
+                mapOf(
+                    "classCheersCount" to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     private fun DocumentSnapshot.toRemoteClassAssignment(): RemoteClassAssignment? {

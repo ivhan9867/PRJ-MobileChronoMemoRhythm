@@ -320,6 +320,17 @@ class CMRRepository(private val context: Context) {
             val tasksArray = root.optJSONArray("tasks") ?: JSONArray()
             val tasks = (0 until tasksArray.length()).map { i ->
                 val obj = tasksArray.getJSONObject(i)
+                val subArr = obj.optJSONArray("subtasks")
+                val subtasks = if (subArr != null) {
+                    (0 until subArr.length()).mapNotNull { sIdx ->
+                        val sObj = subArr.optJSONObject(sIdx) ?: return@mapNotNull null
+                        TaskSubtaskItem(
+                            id = sObj.optString("id", "sub_$sIdx"),
+                            title = sObj.optString("title", ""),
+                            done = sObj.optBoolean("done", false)
+                        )
+                    }
+                } else emptyList()
                 TaskItem(
                     id = obj.getLong("id"),
                     title = obj.getString("title"),
@@ -331,7 +342,11 @@ class CMRRepository(private val context: Context) {
                     date = obj.optString("date", CMRDefaults.toDateKey()),
                     createdFromNoteId = obj.optNullableLong("createdFromNoteId"),
                     imageUri = obj.optNullableString("imageUri"),
-                    reminderMinutesBefore = obj.optNullableInt("reminderMinutesBefore", defaultWhenAbsent = 0)
+                    reminderMinutesBefore = obj.optNullableInt("reminderMinutesBefore", defaultWhenAbsent = 0),
+                    subtasks = subtasks,
+                    estimatedMinutes = obj.optInt("estimatedMinutes", 25).coerceIn(5, 240),
+                    submissionUrl = obj.optNullableString("submissionUrl"),
+                    repeatRule = obj.optString("repeatRule", "NONE")
                 )
             }
 
@@ -372,6 +387,25 @@ class CMRRepository(private val context: Context) {
                 memberNamesObj?.keys()?.forEach { key ->
                     memberNames[key] = memberNamesObj.optString(key, "")
                 }
+                val adminUidsArr = obj.optJSONArray("adminUids")
+                val adminUids = if (adminUidsArr != null) {
+                    (0 until adminUidsArr.length()).map { adminUidsArr.getString(it) }
+                } else emptyList()
+                val memberPhotosObj = obj.optJSONObject("memberPhotos")
+                val memberPhotos = mutableMapOf<String, String>()
+                memberPhotosObj?.keys()?.forEach { key ->
+                    memberPhotos[key] = memberPhotosObj.optString(key, "")
+                }
+                val memberBannersObj = obj.optJSONObject("memberBanners")
+                val memberBanners = mutableMapOf<String, String>()
+                memberBannersObj?.keys()?.forEach { key ->
+                    memberBanners[key] = memberBannersObj.optString(key, "")
+                }
+                val activeFocusObj = obj.optJSONObject("activeFocusUids")
+                val activeFocusUids = mutableMapOf<String, Long>()
+                activeFocusObj?.keys()?.forEach { key ->
+                    activeFocusUids[key] = activeFocusObj.optLong(key, 0L)
+                }
                 CourseItem(
                     id = obj.getLong("id"),
                     name = obj.getString("name"),
@@ -382,7 +416,14 @@ class CMRRepository(private val context: Context) {
                     creatorUid = if (obj.has("creatorUid") && !obj.isNull("creatorUid")) obj.getString("creatorUid") else null,
                     memberUids = memberUids,
                     memberNames = memberNames,
-                    pinnedNotice = obj.optString("pinnedNotice", "")
+                    adminUids = adminUids,
+                    memberPhotos = memberPhotos,
+                    memberBanners = memberBanners,
+                    pinnedNotice = obj.optString("pinnedNotice", ""),
+                    activeFocusUids = activeFocusUids,
+                    activeFocusTopic = obj.optString("activeFocusTopic", ""),
+                    classCheersCount = obj.optInt("classCheersCount", 0),
+                    cardThemeId = obj.optString("cardThemeId", "class_aurora")
                 )
             }
 
@@ -492,6 +533,7 @@ class CMRRepository(private val context: Context) {
             val userName = root.optString("userName", "Pengguna")
             val userEmail = if (root.has("userEmail") && !root.isNull("userEmail")) root.getString("userEmail") else null
             val userPhotoUrl = if (root.has("userPhotoUrl") && !root.isNull("userPhotoUrl")) root.getString("userPhotoUrl") else null
+            val profileBannerId = root.optString("profileBannerId", "anim_aurora").ifBlank { "anim_aurora" }
             val isLoggedIn = root.optBoolean("isLoggedIn", false)
             val darkTheme = root.optBoolean("darkTheme", false)
             val notificationsEnabled = root.optBoolean("notificationsEnabled", true)
@@ -656,10 +698,60 @@ class CMRRepository(private val context: Context) {
                 0
             }
 
+            val classPollsArray = root.optJSONArray("classPolls")
+            val classPolls = if (classPollsArray != null) {
+                (0 until classPollsArray.length()).mapNotNull { idx ->
+                    val obj = classPollsArray.optJSONObject(idx) ?: return@mapNotNull null
+                    val optsArr = obj.optJSONArray("options")
+                    val options = if (optsArr != null) {
+                        (0 until optsArr.length()).mapNotNull { oIdx ->
+                            val oObj = optsArr.optJSONObject(oIdx) ?: return@mapNotNull null
+                            val votersArr = oObj.optJSONArray("voterUids")
+                            val voters = if (votersArr != null) {
+                                (0 until votersArr.length()).map { votersArr.getString(it) }
+                            } else emptyList()
+                            ClassPollOption(
+                                id = oObj.optString("id", "opt_$oIdx"),
+                                text = oObj.optString("text", ""),
+                                voterUids = voters
+                            )
+                        }
+                    } else emptyList()
+                    ClassPollItem(
+                        id = obj.optLong("id", System.currentTimeMillis() + idx),
+                        courseId = obj.optLong("courseId", 0L),
+                        question = obj.optString("question", ""),
+                        options = options,
+                        createdByName = obj.optString("createdByName", ""),
+                        createdByUid = if (obj.has("createdByUid") && !obj.isNull("createdByUid")) obj.optString("createdByUid") else null,
+                        isClosed = obj.optBoolean("isClosed", false),
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                    )
+                }
+            } else emptyList()
+
+            val classResourcesArray = root.optJSONArray("classResources")
+            val classResources = if (classResourcesArray != null) {
+                (0 until classResourcesArray.length()).mapNotNull { idx ->
+                    val obj = classResourcesArray.optJSONObject(idx) ?: return@mapNotNull null
+                    ClassResourceItem(
+                        id = obj.optLong("id", System.currentTimeMillis() + idx),
+                        courseId = obj.optLong("courseId", 0L),
+                        title = obj.optString("title", ""),
+                        url = obj.optString("url", ""),
+                        category = obj.optString("category", "Drive"),
+                        addedByName = obj.optString("addedByName", ""),
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                    )
+                }
+            } else emptyList()
+
             CMRState(
                 tasks = tasks,
                 events = events,
                 courses = if (courses.isNotEmpty()) courses else CMRDefaults.createInitialState().courses,
+                classPolls = classPolls,
+                classResources = classResources,
                 classAssignments = classAssignments,
                 classSchedules = classSchedules,
                 notes = notes,
@@ -667,6 +759,7 @@ class CMRRepository(private val context: Context) {
                 userName = userName,
                 userEmail = userEmail,
                 userPhotoUrl = userPhotoUrl,
+                profileBannerId = profileBannerId,
                 isLoggedIn = isLoggedIn,
                 authCompleted = authCompleted,
                 authProvider = authProvider,
@@ -726,6 +819,20 @@ class CMRRepository(private val context: Context) {
                 if (it.createdFromNoteId != null) obj.put("createdFromNoteId", it.createdFromNoteId)
                 if (it.imageUri != null) obj.put("imageUri", it.imageUri)
                 if (it.reminderMinutesBefore != null) obj.put("reminderMinutesBefore", it.reminderMinutesBefore) else obj.put("reminderMinutesBefore", JSONObject.NULL)
+                if (it.subtasks.isNotEmpty()) {
+                    val subArr = JSONArray()
+                    it.subtasks.forEach { st ->
+                        val sObj = JSONObject()
+                        sObj.put("id", st.id)
+                        sObj.put("title", st.title)
+                        sObj.put("done", st.done)
+                        subArr.put(sObj)
+                    }
+                    obj.put("subtasks", subArr)
+                }
+                obj.put("estimatedMinutes", it.estimatedMinutes)
+                if (!it.submissionUrl.isNullOrBlank()) obj.put("submissionUrl", it.submissionUrl)
+                if (it.repeatRule != "NONE") obj.put("repeatRule", it.repeatRule)
                 tasksArray.put(obj)
             }
             root.put("tasks", tasksArray)
@@ -775,7 +882,30 @@ class CMRRepository(private val context: Context) {
                     it.memberNames.forEach { (k, v) -> mObj.put(k, v) }
                     obj.put("memberNames", mObj)
                 }
+                if (it.adminUids.isNotEmpty()) {
+                    val aArr = JSONArray()
+                    it.adminUids.forEach { a -> aArr.put(a) }
+                    obj.put("adminUids", aArr)
+                }
+                if (it.memberPhotos.isNotEmpty()) {
+                    val pObj = JSONObject()
+                    it.memberPhotos.forEach { (k, v) -> pObj.put(k, v) }
+                    obj.put("memberPhotos", pObj)
+                }
+                if (it.memberBanners.isNotEmpty()) {
+                    val bObj = JSONObject()
+                    it.memberBanners.forEach { (k, v) -> bObj.put(k, v) }
+                    obj.put("memberBanners", bObj)
+                }
                 if (it.pinnedNotice.isNotBlank()) obj.put("pinnedNotice", it.pinnedNotice)
+                if (it.activeFocusUids.isNotEmpty()) {
+                    val fObj = JSONObject()
+                    it.activeFocusUids.forEach { (k, v) -> fObj.put(k, v) }
+                    obj.put("activeFocusUids", fObj)
+                }
+                if (it.activeFocusTopic.isNotBlank()) obj.put("activeFocusTopic", it.activeFocusTopic)
+                if (it.classCheersCount > 0) obj.put("classCheersCount", it.classCheersCount)
+                if (it.cardThemeId.isNotBlank()) obj.put("cardThemeId", it.cardThemeId)
                 coursesArray.put(obj)
             }
             root.put("courses", coursesArray)
@@ -835,6 +965,45 @@ class CMRRepository(private val context: Context) {
             }
             root.put("classSchedules", classSchedArray)
 
+            val classPollsArray = JSONArray()
+            state.classPolls.forEach { poll ->
+                val obj = JSONObject()
+                obj.put("id", poll.id)
+                obj.put("courseId", poll.courseId)
+                obj.put("question", poll.question)
+                obj.put("createdByName", poll.createdByName)
+                if (poll.createdByUid != null) obj.put("createdByUid", poll.createdByUid)
+                obj.put("isClosed", poll.isClosed)
+                obj.put("createdAt", poll.createdAt)
+                val optsArr = JSONArray()
+                poll.options.forEach { opt ->
+                    val oObj = JSONObject()
+                    oObj.put("id", opt.id)
+                    oObj.put("text", opt.text)
+                    val vArr = JSONArray()
+                    opt.voterUids.forEach { vArr.put(it) }
+                    oObj.put("voterUids", vArr)
+                    optsArr.put(oObj)
+                }
+                obj.put("options", optsArr)
+                classPollsArray.put(obj)
+            }
+            root.put("classPolls", classPollsArray)
+
+            val classResourcesArray = JSONArray()
+            state.classResources.forEach { res ->
+                val obj = JSONObject()
+                obj.put("id", res.id)
+                obj.put("courseId", res.courseId)
+                obj.put("title", res.title)
+                obj.put("url", res.url)
+                obj.put("category", res.category)
+                obj.put("addedByName", res.addedByName)
+                obj.put("createdAt", res.createdAt)
+                classResourcesArray.put(obj)
+            }
+            root.put("classResources", classResourcesArray)
+
             val notesArray = JSONArray()
             state.notes.forEach {
                 val obj = JSONObject()
@@ -878,6 +1047,7 @@ class CMRRepository(private val context: Context) {
             root.put("userName", state.userName)
             if (state.userEmail != null) root.put("userEmail", state.userEmail)
             if (state.userPhotoUrl != null) root.put("userPhotoUrl", state.userPhotoUrl)
+            root.put("profileBannerId", state.profileBannerId)
             root.put("isLoggedIn", state.isLoggedIn)
             root.put("authCompleted", state.authCompleted)
             root.put("authProvider", state.authProvider)

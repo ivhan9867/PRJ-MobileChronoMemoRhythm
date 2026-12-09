@@ -347,19 +347,22 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         _focusHubTab.value = tab
     }
 
-    fun startFocusForTask(taskTitle: String) {
+    fun startFocusForTask(taskTitle: String, durationMinutes: Int? = null) {
         val cleaned = taskTitle.trim().take(120)
         if (cleaned.isNotBlank()) {
+            val targetMins = durationMinutes?.coerceIn(5, 180)
             _state.update { s ->
                 s.copy(
                     studySchedule = s.studySchedule.copy(
-                        linkedTaskTitle = cleaned
+                        linkedTaskTitle = cleaned,
+                        focusMinutes = targetMins ?: s.studySchedule.focusMinutes
                     )
                 )
             }
             if (!_focusRunning.value) {
                 _pomodoroPhase.value = PomodoroPhase.FOCUS
-                _focusSecondsLeft.value = _state.value.studySchedule.focusMinutes.coerceAtLeast(1) * 60
+                val mins = targetMins ?: _state.value.studySchedule.focusMinutes.coerceAtLeast(1)
+                _focusSecondsLeft.value = mins * 60
             }
             persist()
         }
@@ -1474,8 +1477,16 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         priority: String,
         label: String,
         imageUri: String? = null,
-        reminderMinutesBefore: Int? = 0
+        reminderMinutesBefore: Int? = 0,
+        subtasks: List<TaskSubtaskItem> = emptyList(),
+        estimatedMinutes: Int = 25,
+        submissionUrl: String? = null,
+        repeatRule: String = "NONE"
     ) {
+        val cleanUrl = submissionUrl?.trim()?.takeIf { it.isNotBlank() }?.let { u ->
+            if (!u.startsWith("http://", true) && !u.startsWith("https://", true)) "https://$u" else u
+        }
+        val cleanMins = estimatedMinutes.coerceIn(5, 240)
         val id = _editingId.value
         val savedTask: TaskItem
         if (id != null) {
@@ -1491,7 +1502,11 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                             priority = priority,
                             label = label,
                             imageUri = imageUri,
-                            reminderMinutesBefore = reminderMinutesBefore
+                            reminderMinutesBefore = reminderMinutesBefore,
+                            subtasks = subtasks,
+                            estimatedMinutes = cleanMins,
+                            submissionUrl = cleanUrl,
+                            repeatRule = repeatRule
                         )
                         updatedItem = next
                         next
@@ -1508,7 +1523,11 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 priority = priority,
                 date = date,
                 imageUri = imageUri,
-                reminderMinutesBefore = reminderMinutesBefore
+                reminderMinutesBefore = reminderMinutesBefore,
+                subtasks = subtasks,
+                estimatedMinutes = cleanMins,
+                submissionUrl = cleanUrl,
+                repeatRule = repeatRule
             )
             showToast(
                 if (reminderMinutesBefore != null && _state.value.notificationsEnabled) "Tugas & pengingat diperbarui"
@@ -1525,7 +1544,11 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 label = label.ifBlank { "Pribadi" },
                 done = false,
                 imageUri = imageUri,
-                reminderMinutesBefore = reminderMinutesBefore
+                reminderMinutesBefore = reminderMinutesBefore,
+                subtasks = subtasks,
+                estimatedMinutes = cleanMins,
+                submissionUrl = cleanUrl,
+                repeatRule = repeatRule
             )
             savedTask = newTask
             _state.update { it.copy(tasks = it.tasks + newTask) }
@@ -3447,6 +3470,264 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         _welcomeTransition.value = null
     }
 
+    fun currentUserUid(): String? = currentFirebaseUser()?.uid
+
+    fun updateProfileBanner(bannerId: String) {
+        val uid = currentFirebaseUser()?.uid
+        val snap = _state.value
+        _state.update { s ->
+            val updatedCourses = if (uid != null) {
+                s.courses.map { c ->
+                    val nextBanners = c.memberBanners + (uid to bannerId)
+                    val nextPhotos = if (!s.userPhotoUrl.isNullOrBlank()) c.memberPhotos + (uid to s.userPhotoUrl) else c.memberPhotos
+                    c.copy(memberBanners = nextBanners, memberPhotos = nextPhotos)
+                }
+            } else s.courses
+            s.copy(profileBannerId = bannerId, courses = updatedCourses)
+        }
+        persist()
+        if (uid != null) {
+            val remoteClassIds = snap.courses.mapNotNull { it.remoteId }
+            viewModelScope.launch {
+                remoteClassIds.forEach { classId ->
+                    classRepository.updateMemberProfileCard(
+                        classId = classId,
+                        uid = uid,
+                        displayName = snap.userName,
+                        photoUrl = snap.userPhotoUrl,
+                        bannerId = bannerId
+                    )
+                }
+            }
+        }
+        showToast(if (snap.language == "en") "Profile card banner updated!" else "Banner kartu profil diperbarui!")
+    }
+
+    fun toggleClassMemberAdmin(courseId: Long, targetUid: String, makeAdmin: Boolean) {
+        val snap = _state.value
+        val course = snap.courses.find { it.id == courseId } ?: return
+        val myUid = currentFirebaseUser()?.uid
+        if (!course.isUserAdmin(myUid)) {
+            showToast(if (snap.language == "en") "Only class admins can manage roles" else "Hanya admin kelas yang dapat mengatur peran anggota")
+            return
+        }
+        if (targetUid == course.creatorUid) {
+            showToast(if (snap.language == "en") "Circle founder remains Admin Circle" else "Pembuat circle tetap menjadi Admin Circle")
+            return
+        }
+        val nextAdmins = if (makeAdmin) {
+            (course.adminUids + targetUid).distinct()
+        } else {
+            course.adminUids.filterNot { it == targetUid }
+        }
+        _state.update { s ->
+            s.copy(courses = s.courses.map { if (it.id == courseId) it.copy(adminUids = nextAdmins) else it })
+        }
+        persist()
+        val remoteId = course.remoteId
+        if (!remoteId.isNullOrBlank()) {
+            viewModelScope.launch {
+                classRepository.updateMemberAdminRole(remoteId, targetUid, makeAdmin)
+            }
+        }
+        val targetName = course.memberNames[targetUid] ?: "Member"
+        showToast(
+            if (makeAdmin) "$targetName diangkat menjadi Admin Circle"
+            else "$targetName diubah menjadi Member"
+        )
+    }
+
+    fun updateCourseCardTheme(courseId: Long, themeId: String) {
+        val snap = _state.value
+        val course = snap.courses.find { it.id == courseId } ?: return
+        if (!course.isUserAdmin(currentUserUid())) {
+            showToast(if (snap.language == "en") "Only Admin Circle can change class card theme" else "Hanya Admin Circle yang dapat mengganti tema kartu kelas")
+            return
+        }
+        _state.update { s ->
+            s.copy(courses = s.courses.map { if (it.id == courseId) it.copy(cardThemeId = themeId) else it })
+        }
+        persist()
+        val remoteId = course.remoteId
+        if (!remoteId.isNullOrBlank()) {
+            viewModelScope.launch {
+                classRepository.updateClassCardTheme(remoteId, themeId)
+            }
+        }
+        showToast(if (snap.language == "en") "Class card theme updated!" else "Desain kartu kelas diperbarui!")
+    }
+
+    // ─── Circle Kelas Power Features: Polling, Brankas Materi, Fokus Bareng & Class Pulse ───
+
+    fun addClassPoll(courseId: Long, question: String, optionTexts: List<String>) {
+        val cleanQuestion = question.trim()
+        val cleanOptions = optionTexts.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(4)
+        if (cleanQuestion.isBlank() || cleanOptions.size < 2) {
+            showToast("Isi pertanyaan & minimal 2 pilihan polling")
+            return
+        }
+        val snap = _state.value
+        val uid = currentUserUid()
+        val pollId = System.currentTimeMillis()
+        val newPoll = ClassPollItem(
+            id = pollId,
+            courseId = courseId,
+            question = cleanQuestion,
+            options = cleanOptions.mapIndexed { idx, txt ->
+                ClassPollOption(id = "opt_${pollId}_$idx", text = txt, voterUids = emptyList())
+            },
+            createdByName = snap.userName.ifBlank { "Anggota" },
+            createdByUid = uid,
+            isClosed = false,
+            createdAt = pollId
+        )
+        _state.update { s -> s.copy(classPolls = listOf(newPoll) + s.classPolls) }
+        persist()
+        showToast("Polling cepat kelas berhasil dibuat!")
+    }
+
+    fun voteClassPoll(pollId: Long, optionId: String) {
+        val uid = currentUserUid() ?: "local_self"
+        _state.update { s ->
+            s.copy(
+                classPolls = s.classPolls.map { poll ->
+                    if (poll.id != pollId || poll.isClosed) poll
+                    else {
+                        val updatedOptions = poll.options.map { opt ->
+                            val withoutMe = opt.voterUids.filterNot { it == uid }
+                            if (opt.id == optionId) {
+                                // Toggle off if already selected, else vote this option
+                                val alreadyVotedThis = uid in opt.voterUids
+                                opt.copy(voterUids = if (alreadyVotedThis) withoutMe else withoutMe + uid)
+                            } else {
+                                opt.copy(voterUids = withoutMe)
+                            }
+                        }
+                        poll.copy(options = updatedOptions)
+                    }
+                }
+            )
+        }
+        persist()
+    }
+
+    fun deleteClassPoll(pollId: Long) {
+        val snap = _state.value
+        val poll = snap.classPolls.find { it.id == pollId } ?: return
+        val course = snap.courses.find { it.id == poll.courseId }
+        if (course != null && !course.isUserAdmin(currentUserUid())) {
+            showToast("Hanya Admin kelas yang dapat menghapus polling")
+            return
+        }
+        _state.update { s -> s.copy(classPolls = s.classPolls.filterNot { it.id == pollId }) }
+        persist()
+        showToast("Polling kelas dihapus")
+    }
+
+    fun addClassResource(courseId: Long, title: String, rawUrl: String, category: String) {
+        val cleanTitle = title.trim()
+        val cleanUrl = rawUrl.trim().let { u ->
+            if (u.isNotBlank() && !u.startsWith("http://", ignoreCase = true) && !u.startsWith("https://", ignoreCase = true)) {
+                "https://$u"
+            } else u
+        }
+        if (cleanTitle.isBlank() || cleanUrl.isBlank()) {
+            showToast("Judul dan tautan materi wajib diisi")
+            return
+        }
+        val snap = _state.value
+        val newRes = ClassResourceItem(
+            id = System.currentTimeMillis(),
+            courseId = courseId,
+            title = cleanTitle,
+            url = cleanUrl,
+            category = category.ifBlank { "Drive" },
+            addedByName = snap.userName.ifBlank { "Anggota" },
+            createdAt = System.currentTimeMillis()
+        )
+        _state.update { s -> s.copy(classResources = listOf(newRes) + s.classResources) }
+        persist()
+        showToast("Materi tersimpan ke Brankas Kelas!")
+    }
+
+    fun deleteClassResource(resourceId: Long) {
+        val snap = _state.value
+        val res = snap.classResources.find { it.id == resourceId } ?: return
+        val course = snap.courses.find { it.id == res.courseId }
+        if (course != null && !course.isUserAdmin(currentUserUid())) {
+            showToast("Hanya Admin kelas yang dapat menghapus materi dari brankas")
+            return
+        }
+        _state.update { s -> s.copy(classResources = s.classResources.filterNot { it.id == resourceId }) }
+        persist()
+        showToast("Materi dihapus dari Brankas")
+    }
+
+    fun joinOrToggleClassFocus(courseId: Long, topic: String, openFocusHub: Boolean = true) {
+        val snap = _state.value
+        val course = snap.courses.find { it.id == courseId } ?: return
+        val uid = currentUserUid() ?: "local_self"
+        val isCurrentlyIn = course.activeFocusUids.containsKey(uid)
+        val cleanTopic = topic.trim().ifBlank { "Fokus Bareng · ${course.name}" }
+        val nextActive = !isCurrentlyIn || openFocusHub
+
+        _state.update { s ->
+            s.copy(
+                courses = s.courses.map { c ->
+                    if (c.id != courseId) c
+                    else {
+                        val nextMap = if (nextActive) {
+                            c.activeFocusUids + (uid to System.currentTimeMillis())
+                        } else {
+                            c.activeFocusUids - uid
+                        }
+                        c.copy(
+                            activeFocusUids = nextMap,
+                            activeFocusTopic = if (nextActive) cleanTopic else c.activeFocusTopic
+                        )
+                    }
+                },
+                studySchedule = if (nextActive) {
+                    s.studySchedule.copy(subject = cleanTopic.take(48))
+                } else s.studySchedule
+            )
+        }
+        persist()
+        val remoteId = course.remoteId
+        if (!remoteId.isNullOrBlank() && uid != "local_self") {
+            viewModelScope.launch {
+                classRepository.toggleClassFocusPresence(remoteId, uid, nextActive, cleanTopic)
+            }
+        }
+        if (nextActive && openFocusHub) {
+            showToast("Bergabung di Sesi Fokus Bareng ${course.name}!")
+            _focusHubTab.value = FocusHubTab.POMODORO
+            navigateToTab(MainTab.Fokus)
+        } else if (!nextActive) {
+            showToast("Keluar dari sesi fokus bareng kelas")
+        }
+    }
+
+    fun sendClassCheer(courseId: Long) {
+        val snap = _state.value
+        val course = snap.courses.find { it.id == courseId } ?: return
+        _state.update { s ->
+            s.copy(
+                courses = s.courses.map { c ->
+                    if (c.id == courseId) c.copy(classCheersCount = c.classCheersCount + 1) else c
+                }
+            )
+        }
+        persist()
+        val remoteId = course.remoteId
+        if (!remoteId.isNullOrBlank()) {
+            viewModelScope.launch {
+                classRepository.incrementClassCheer(remoteId)
+            }
+        }
+        showToast("Semangat terkirim untuk seluruh anggota ${course.name}! ✨")
+    }
+
     fun openLoginFromGuest() {
         _state.update { it.copy(authCompleted = false) }
         persist()
@@ -4076,7 +4357,10 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
                 val stableId = existing?.id?.takeIf { it !in usedIds }
                     ?: generateUniqueId(room.localId, room.classId, usedIds)
                 usedIds.add(stableId)
-                room.toCourseItem().copy(id = stableId)
+                val mapped = room.toCourseItem().copy(id = stableId)
+                if (existing != null && mapped.cardThemeId == "class_blueprint" && existing.cardThemeId.isNotBlank() && existing.cardThemeId != "class_blueprint") {
+                    mapped.copy(cardThemeId = existing.cardThemeId)
+                } else mapped
             }
             val localOnlyCourses = s.courses.filter { c ->
                 c.remoteId == null && rooms.none { r -> r.code.equals(c.code, ignoreCase = true) }

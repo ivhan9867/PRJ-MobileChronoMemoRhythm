@@ -39,6 +39,10 @@ import com.example.auth.AuthManager
 import com.example.model.CMRState
 import com.example.ui.components.CMRAppLogo
 import com.example.ui.components.CMRBentoCard
+import com.example.ui.components.GoogleLogoIcon
+import com.example.ui.components.ProfileBannerBackground
+import com.example.ui.components.ProfileBannerCatalog
+import com.example.ui.components.ProfileMemberBannerCard
 import com.example.ui.components.cmrActivePillContainerColor
 import com.example.ui.components.cmrAmberAccent
 import com.example.ui.components.cmrMintAccent
@@ -139,18 +143,25 @@ fun ProfileScreen(
                             }
                         }
 
-                        if (state.isLoggedIn) {
+                        if (state.isLoggedIn && state.authProvider == "google") {
                             Surface(
                                 shape = CircleShape,
-                                color = CMRSuccess.copy(alpha = 0.14f)
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
-                                Text(
-                                    text = "Google ✓",
-                                    color = CMRSuccess,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    GoogleLogoIcon(size = 13.dp)
+                                    Text(
+                                        text = tr("Masuk", "Signed"),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
@@ -222,6 +233,205 @@ fun ProfileScreen(
                                 Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(tr("Masuk dengan Akun Google", "Sign In with Google"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Profile Card Banner Customization Studio (Static & Animated Banners for Circle Kelas!)
+        item {
+            var showAnimatedTab by remember { mutableStateOf(true) }
+            val filteredBanners = remember(showAnimatedTab) {
+                ProfileBannerCatalog.ALL_BANNERS.filter { it.isAnimated == showAnimatedTab }
+            }
+            val activePillBg = cmrActivePillContainerColor()
+
+            CMRBentoCard(
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tr("Hias Kartu Profil", "Profile Card Studio"),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = tr(
+                                    "Tampil otomatis saat anggota Circle Kelas melihat profilmu.",
+                                    "Displayed automatically when Class Circle members view your profile."
+                                ),
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = CMRPrimary.copy(alpha = 0.12f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(13.dp))
+                                Text(
+                                    text = "${ProfileBannerCatalog.ALL_BANNERS.size} ${tr("Tema", "Themes")}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CMRPrimary
+                                )
+                            }
+                        }
+                    }
+
+                    // Live Interactive Preview of User's Profile Card!
+                    ProfileMemberBannerCard(
+                        displayName = state.userName,
+                        subtitle = state.userEmail ?: tr("Anggota Capydence", "Capydence Member"),
+                        photoUrl = state.userPhotoUrl,
+                        bannerId = state.profileBannerId,
+                        roleLabel = tr("Pratinjau", "Preview"),
+                        isAdmin = true
+                    )
+
+                    // Category Switcher: Animated (6) vs Klasik (6)
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(modifier = Modifier.padding(4.dp)) {
+                            Surface(
+                                onClick = { showAnimatedTab = true },
+                                shape = CircleShape,
+                                color = if (showAnimatedTab) activePillBg else Color.Transparent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = if (showAnimatedTab) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    val animCount = remember { ProfileBannerCatalog.ALL_BANNERS.count { it.isAnimated } }
+                                    Text(
+                                        text = "${tr("Animasi", "Animated")} ($animCount)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (showAnimatedTab) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { showAnimatedTab = false },
+                                shape = CircleShape,
+                                color = if (!showAnimatedTab) activePillBg else Color.Transparent,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Palette,
+                                        contentDescription = null,
+                                        tint = if (!showAnimatedTab) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = tr("Klasik (6)", "Classic (6)"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (!showAnimatedTab) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 2-Column Banner Gallery Picker
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        filteredBanners.chunked(2).forEach { rowBanners ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowBanners.forEach { banner ->
+                                    val selected = state.profileBannerId == banner.id
+                                    Surface(
+                                        onClick = { viewModel.updateProfileBanner(banner.id) },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = Color.Transparent,
+                                        border = BorderStroke(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) activePillBg else Color.White.copy(alpha = 0.25f)
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(64.dp)
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            ProfileBannerBackground(
+                                                bannerId = banner.id,
+                                                modifier = Modifier.matchParentSize()
+                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.Bottom,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = if (state.language == "en") banner.nameEn else banner.nameId,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (selected) {
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = Color.White,
+                                                        modifier = Modifier.size(20.dp)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Icon(
+                                                                Icons.Default.Check,
+                                                                contentDescription = null,
+                                                                tint = CMRPrimary,
+                                                                modifier = Modifier.size(13.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -459,7 +669,7 @@ fun ProfileScreen(
                     ) {
                         Text(
                             text = if (state.prayerLatitude != null && state.prayerLongitude != null) {
-                                String.format(java.util.Locale.US, "GPS · %.2f°, %.2f°", state.prayerLatitude, state.prayerLongitude)
+                                String.format(java.util.Locale.US, "GPS Â· %.2fÂ°, %.2fÂ°", state.prayerLatitude, state.prayerLongitude)
                             } else tr("Sinkronisasi lokasi perangkat", "Synced to device GPS"),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -550,7 +760,7 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = tr("Versi 2.0 · Student Rhythm & Focus", "Version 2.0 · Student Rhythm & Focus"),
+                        text = tr("Versi 2.0 Â· Student Rhythm & Focus", "Version 2.0 Â· Student Rhythm & Focus"),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

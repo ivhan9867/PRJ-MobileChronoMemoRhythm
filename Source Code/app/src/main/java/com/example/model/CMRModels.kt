@@ -54,6 +54,13 @@ enum class SheetType {
 }
 
 @Immutable
+data class TaskSubtaskItem(
+    val id: String,
+    val title: String,
+    val done: Boolean = false
+)
+
+@Immutable
 data class TaskItem(
     val id: Long,
     val title: String,
@@ -65,7 +72,11 @@ data class TaskItem(
     val date: String,
     val createdFromNoteId: Long? = null,
     val imageUri: String? = null,
-    val reminderMinutesBefore: Int? = 0
+    val reminderMinutesBefore: Int? = 0,
+    val subtasks: List<TaskSubtaskItem> = emptyList(),
+    val estimatedMinutes: Int = 25,
+    val submissionUrl: String? = null,
+    val repeatRule: String = "NONE" // NONE, DAILY, WEEKLY
 )
 
 enum class RecurrenceUnit(val label: String) {
@@ -115,8 +126,21 @@ data class CourseItem(
     val creatorUid: String? = null,
     val memberUids: List<String> = emptyList(),
     val memberNames: Map<String, String> = emptyMap(),
-    val pinnedNotice: String = ""
-)
+    val adminUids: List<String> = emptyList(),
+    val memberPhotos: Map<String, String> = emptyMap(),
+    val memberBanners: Map<String, String> = emptyMap(),
+    val pinnedNotice: String = "",
+    val activeFocusUids: Map<String, Long> = emptyMap(),
+    val activeFocusTopic: String = "",
+    val classCheersCount: Int = 0,
+    val cardThemeId: String = "class_aurora"
+) {
+    fun isUserAdmin(uid: String?): Boolean {
+        if (remoteId.isNullOrBlank() || creatorUid.isNullOrBlank()) return true
+        if (uid.isNullOrBlank()) return false
+        return uid == creatorUid || uid in adminUids
+    }
+}
 
 @Immutable
 data class ClassAssignmentItem(
@@ -285,18 +309,51 @@ data class NotificationItem(
 )
 
 @Immutable
+data class ClassPollOption(
+    val id: String,
+    val text: String,
+    val voterUids: List<String> = emptyList()
+)
+
+@Immutable
+data class ClassPollItem(
+    val id: Long,
+    val courseId: Long,
+    val question: String,
+    val options: List<ClassPollOption> = emptyList(),
+    val createdByName: String = "",
+    val createdByUid: String? = null,
+    val isClosed: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Immutable
+data class ClassResourceItem(
+    val id: Long,
+    val courseId: Long,
+    val title: String,
+    val url: String,
+    val category: String = "Drive", // Slide, Drive, LMS, Video, Lainnya
+    val addedByName: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Immutable
 data class CMRState(
     val tasks: List<TaskItem> = emptyList(),
     val events: List<CalendarEventItem> = emptyList(),
     val courses: List<CourseItem> = emptyList(),
     val classAssignments: List<ClassAssignmentItem> = emptyList(),
     val classSchedules: List<ClassScheduleItem> = emptyList(),
+    val classPolls: List<ClassPollItem> = emptyList(),
+    val classResources: List<ClassResourceItem> = emptyList(),
     val notes: List<NoteItem> = emptyList(),
     val tracks: List<TrackItem> = emptyList(),
     val role: String = "Siswa",
     val userName: String = "Pengguna",
     val userEmail: String? = null,
     val userPhotoUrl: String? = null,
+    val profileBannerId: String = "anim_aurora",
     val isLoggedIn: Boolean = false,
     val authCompleted: Boolean = false,
     val authProvider: String = "guest", // "guest", "manual", "google"

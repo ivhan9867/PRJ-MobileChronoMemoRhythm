@@ -102,7 +102,8 @@ fun CMRAuroraBackground(
 }
 
 /**
- * Reusable high-craft Bento surface card with clean rounded corners and balanced border/elevation.
+ * Ultra-lightweight high-craft Bento surface card with cached 1dp top specular sheen
+ * and minimal shadow overdraw for locked 60fps scrolling across all screens.
  */
 @Composable
 fun CMRBentoCard(
@@ -110,11 +111,36 @@ fun CMRBentoCard(
     shape: Shape = RoundedCornerShape(22.dp),
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-    shadowElevation: Dp = 2.dp,
+    shadowElevation: Dp = 1.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.background == DarkBg
+    val effectiveElevation = if (isDark) 0.dp else shadowElevation
     val cardContentColor = MaterialTheme.colorScheme.onSurface
+    val ornamentContent: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier.drawWithCache {
+                val topSheen = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = if (isDark) 0.13f else 0.72f),
+                        Color.Transparent
+                    )
+                )
+                onDrawBehind {
+                    drawLine(
+                        brush = topSheen,
+                        start = Offset(size.width * 0.14f, 0.8.dp.toPx()),
+                        end = Offset(size.width * 0.86f, 0.8.dp.toPx()),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
+        ) {
+            content()
+        }
+    }
     if (onClick != null) {
         Surface(
             onClick = onClick,
@@ -122,9 +148,9 @@ fun CMRBentoCard(
             color = containerColor,
             contentColor = cardContentColor,
             border = BorderStroke(1.dp, borderColor),
-            shadowElevation = shadowElevation,
+            shadowElevation = effectiveElevation,
             modifier = modifier,
-            content = content
+            content = ornamentContent
         )
     } else {
         Surface(
@@ -132,9 +158,9 @@ fun CMRBentoCard(
             color = containerColor,
             contentColor = cardContentColor,
             border = BorderStroke(1.dp, borderColor),
-            shadowElevation = shadowElevation,
+            shadowElevation = effectiveElevation,
             modifier = modifier,
-            content = content
+            content = ornamentContent
         )
     }
 }

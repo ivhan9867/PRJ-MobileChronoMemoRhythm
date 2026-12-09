@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.model.CMRState
@@ -54,6 +55,7 @@ fun MoreScreen(
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkBg
     val activePillBg = cmrActivePillContainerColor()
+    val primaryAccent = cmrPrimaryAccent()
 
     val initials = state.userName.trim().split("\\s+".toRegex())
         .mapNotNull { it.firstOrNull()?.uppercase() }
@@ -69,36 +71,135 @@ fun MoreScreen(
 
     if (showEditNameDialog) {
         var nameDraft by remember(state.userName) { mutableStateOf(state.userName) }
-        AlertDialog(
-            onDismissRequest = { showEditNameDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            title = { Text(tr("Ubah Nama Pengguna", "Edit Display Name"), fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = nameDraft,
-                    onValueChange = { nameDraft = it.take(40) },
-                    label = { Text(tr("Nama panggilan", "Display name")) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.updateUserName(nameDraft.trim().ifBlank { "Pengguna" })
-                        showEditNameDialog = false
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White)
+        val previewName = nameDraft.trim().ifBlank { state.userName.ifBlank { "Pengguna" } }
+        Dialog(onDismissRequest = { showEditNameDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.2.dp, primaryAccent.copy(alpha = if (isDark) 0.30f else 0.18f)),
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(tr("Simpan", "Save"), fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            CMRIconBadge(
+                                icon = Icons.Default.Badge,
+                                tint = primaryAccent,
+                                size = 38.dp,
+                                iconSize = 19.dp
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = tr("Ubah Nama Pengguna", "Edit Display Name"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = tr("Tampil di Beranda & Circle Kelas", "Shown on Home & Class Circles"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { showEditNameDialog = false },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = tr("Tutup", "Close"), modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    // Live Interactive Preview using user's actual Profile Card Banner!
+                    ProfileMemberBannerCard(
+                        displayName = previewName,
+                        subtitle = state.userEmail ?: tr("Halo, $previewName!", "Hello, $previewName!"),
+                        photoUrl = state.userPhotoUrl,
+                        bannerId = state.profileBannerId,
+                        roleLabel = tr("Pratinjau", "Preview"),
+                        isAdmin = true
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedTextField(
+                            value = nameDraft,
+                            onValueChange = { nameDraft = it.take(40) },
+                            label = { Text(tr("Nama panggilan", "Display name")) },
+                            placeholder = { Text(tr("Masukkan namamu...", "Enter your name...")) },
+                            singleLine = true,
+                            leadingIcon = {
+                                Icon(Icons.Default.PersonOutline, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(19.dp))
+                            },
+                            trailingIcon = if (nameDraft.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { nameDraft = "" }) {
+                                        Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    }
+                                }
+                            } else null,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = primaryAccent,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${nameDraft.length}/40 ${tr("karakter", "characters")}",
+                            fontSize = 10.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.End)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showEditNameDialog = false },
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Text(tr("Batal", "Cancel"), fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.updateUserName(nameDraft.trim().ifBlank { "Pengguna" })
+                                showEditNameDialog = false
+                            },
+                            enabled = nameDraft.trim().isNotEmpty(),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = activePillBg, contentColor = Color.White),
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .height(46.dp)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(tr("Simpan Nama", "Save Name"), fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditNameDialog = false }) { Text(tr("Batal", "Cancel")) }
             }
-        )
+        }
     }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(

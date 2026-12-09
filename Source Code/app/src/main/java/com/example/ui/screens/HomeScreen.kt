@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -301,104 +302,215 @@ fun HomeScreen(
             }
         }
 
-        // 2. Uniform-Size Auto-Sliding Looping 3-Card Hero Carousel (Rhythm / Hydration Capi / Energy Capi)
+        // 2. Unified Connected Living Hero Stage (100% Zero-Recomposition Draw-Phase Morphing + Parallax)
         item(key = "home_hero_carousel", contentType = "carousel") {
+            val heroStageBorder = if (isDark) DarkPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.96f)
+            val heroSilkPath = remember { Path() }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                HorizontalPager(
-                    state = heroPagerState,
-                    pageSpacing = 12.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_hero_carousel")
-                ) { page ->
-                    val pageOffset = abs((heroPagerState.currentPage - page) + heroPagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-                    val cardMotionMod = Modifier.graphicsLayer {
-                        val s = 1f - pageOffset * 0.04f
-                        scaleX = s
-                        scaleY = s
-                        alpha = 1f - pageOffset * 0.16f
-                    }
-                    Box(modifier = cardMotionMod) {
-                        when (page) {
-                            0 -> HomeRhythmHeroSlide(
-                                rhythm = rhythm,
-                                todayEventsCount = todayEvents.size,
-                                totalActiveTasks = totalActiveTasks,
-                                dailyGoalMinutes = dailyGoalMinutes,
-                                isDark = isDark,
-                                ambientPhaseState = heroAmbientPhaseState,
-                                onAskCapi = { viewModel.navigateToSub(SubRoute.AsistenAI) },
-                                onStartFocus = {
-                                    viewModel.setFocusHubTab(FocusHubTab.POMODORO)
-                                    viewModel.navigateToTab(MainTab.Fokus)
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.2.dp, heroStageBorder),
+                    shadowElevation = if (isDark) 2.dp else 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        // Draw-phase ONLY continuous morphing backdrop (ZERO recompositions while swiping!)
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val w = size.width
+                            val h = size.height
+                            val continuousPage = (heroPagerState.currentPage + heroPagerState.currentPageOffsetFraction).coerceIn(0f, 2f)
+                            val t01 = continuousPage.coerceIn(0f, 1f)
+                            val t12 = (continuousPage - 1f).coerceIn(0f, 1f)
+                            val phase = heroAmbientPhaseState.value
+
+                            val c1 = if (isDark) {
+                                androidx.compose.ui.graphics.lerp(
+                                    androidx.compose.ui.graphics.lerp(Color(0xFF232B56), Color(0xFF153152), t01),
+                                    Color(0xFF34223B),
+                                    t12
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.lerp(
+                                    androidx.compose.ui.graphics.lerp(Color(0xFFEBEFFF), Color(0xFFE2F4FF), t01),
+                                    Color(0xFFFFF2E2),
+                                    t12
+                                )
+                            }
+                            val c2 = if (isDark) {
+                                androidx.compose.ui.graphics.lerp(
+                                    androidx.compose.ui.graphics.lerp(Color(0xFF32265E), Color(0xFF1A4366), t01),
+                                    Color(0xFF2C2142),
+                                    t12
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.lerp(
+                                    androidx.compose.ui.graphics.lerp(Color(0xFFFFF1E6), Color(0xFFF0F9FF), t01),
+                                    Color(0xFFFFF9EB),
+                                    t12
+                                )
+                            }
+                            val c3 = if (isDark) {
+                                androidx.compose.ui.graphics.lerp(
+                                    androidx.compose.ui.graphics.lerp(Color(0xFF1F3557), Color(0xFF122844), t01),
+                                    Color(0xFF23263E),
+                                    t12
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.lerp(
+                                    androidx.compose.ui.graphics.lerp(Color(0xFFF3ECFF), Color(0xFFD8F0FF), t01),
+                                    Color(0xFFFDEEF4),
+                                    t12
+                                )
+                            }
+                            val accentOrb = androidx.compose.ui.graphics.lerp(
+                                androidx.compose.ui.graphics.lerp(CMRPrimary, CMRSky, t01),
+                                CMRAmber,
+                                t12
+                            )
+
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(c1, c2, c3),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(w, h)
+                                )
+                            )
+
+                            // Connected traveling aurora orb + orbital hairline
+                            val orb1X = w * (0.88f - continuousPage * 0.24f) + cos(phase) * 9.dp.toPx()
+                            val orb1Y = h * (0.16f + sin(continuousPage * PI.toFloat()) * 0.12f) + sin(phase) * 6.dp.toPx()
+                            val orb1R = w * (0.32f + 0.025f * sin(phase))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        (if (isDark) accentOrb else Color.White).copy(alpha = if (isDark) 0.26f else 0.70f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(orb1X, orb1Y),
+                                    radius = orb1R
+                                ),
+                                radius = orb1R,
+                                center = Offset(orb1X, orb1Y)
+                            )
+                            drawCircle(
+                                color = accentOrb.copy(alpha = if (isDark) 0.18f else 0.13f),
+                                radius = orb1R * 0.76f,
+                                center = Offset(orb1X, orb1Y),
+                                style = Stroke(width = 1.1.dp.toPx())
+                            )
+
+                            // Flowing connected silk ribbon wave
+                            val waveShift = continuousPage * 1.15f + phase * 0.42f
+                            val baseY = h * 0.76f
+                            heroSilkPath.reset()
+                            heroSilkPath.moveTo(0f, baseY + sin(waveShift) * 11.dp.toPx())
+                            heroSilkPath.cubicTo(
+                                w * 0.32f, baseY - 16.dp.toPx() * cos(waveShift),
+                                w * 0.68f, baseY + 16.dp.toPx() * sin(waveShift),
+                                w, baseY - 9.dp.toPx() * cos(waveShift)
+                            )
+                            heroSilkPath.lineTo(w, h)
+                            heroSilkPath.lineTo(0f, h)
+                            heroSilkPath.close()
+                            drawPath(heroSilkPath, accentOrb.copy(alpha = if (isDark) 0.12f else 0.09f))
+                        }
+
+                        HorizontalPager(
+                            state = heroPagerState,
+                            pageSpacing = 0.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_hero_carousel")
+                        ) { page ->
+                            // Read pager offset strictly inside graphicsLayer (ZERO recomposition per frame!)
+                            val cardMotionMod = Modifier.graphicsLayer {
+                                val signedOffset = (heroPagerState.currentPage - page) + heroPagerState.currentPageOffsetFraction
+                                val absOffset = abs(signedOffset).coerceIn(0f, 1f)
+                                val s = 1f - absOffset * 0.04f
+                                scaleX = s
+                                scaleY = s
+                                translationX = -signedOffset * 22.dp.toPx()
+                                alpha = (1f - absOffset * 0.30f).coerceIn(0.42f, 1f)
+                            }
+                            Box(modifier = cardMotionMod) {
+                                when (page) {
+                                    0 -> HomeRhythmHeroSlide(
+                                        rhythm = rhythm,
+                                        todayEventsCount = todayEvents.size,
+                                        totalActiveTasks = totalActiveTasks,
+                                        dailyGoalMinutes = dailyGoalMinutes,
+                                        isDark = isDark,
+                                        ambientPhaseState = heroAmbientPhaseState,
+                                        onAskCapi = { viewModel.navigateToSub(SubRoute.AsistenAI) },
+                                        onStartFocus = {
+                                            viewModel.setFocusHubTab(FocusHubTab.POMODORO)
+                                            viewModel.navigateToTab(MainTab.Fokus)
+                                        }
+                                    )
+                                    1 -> HomeHydrationCapiSlide(
+                                        waterMlToday = waterMlToday,
+                                        waterGoalMl = waterGoalMl,
+                                        isDark = isDark,
+                                        ambientPhaseState = heroAmbientPhaseState,
+                                        onAddWater = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            viewModel.addWaterMl(250)
+                                        },
+                                        onOpenHydration = { viewModel.navigateToSub(SubRoute.Hidrasi) }
+                                    )
+                                    else -> HomeEnergyCapiSlide(
+                                        selectedMood = effectiveMood,
+                                        currentFocusMinutes = state.studySchedule.focusMinutes,
+                                        isDark = isDark,
+                                        ambientPhaseState = heroAmbientPhaseState,
+                                        onSelectMood = { mood ->
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.setDailyMood(mood)
+                                        },
+                                        onApplyLightPreset = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            viewModel.applyAdaptivePomodoroPreset(15, 5)
+                                        }
+                                    )
                                 }
-                            )
-                            1 -> HomeHydrationCapiSlide(
-                                waterMlToday = waterMlToday,
-                                waterGoalMl = waterGoalMl,
-                                isDark = isDark,
-                                ambientPhaseState = heroAmbientPhaseState,
-                                onAddWater = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.addWaterMl(250)
-                                },
-                                onOpenHydration = { viewModel.navigateToSub(SubRoute.Hidrasi) }
-                            )
-                            else -> HomeEnergyCapiSlide(
-                                selectedMood = effectiveMood,
-                                currentFocusMinutes = state.studySchedule.focusMinutes,
-                                isDark = isDark,
-                                ambientPhaseState = heroAmbientPhaseState,
-                                onSelectMood = { mood ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.setDailyMood(mood)
-                                },
-                                onApplyLightPreset = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.applyAdaptivePomodoroPreset(15, 5)
-                                }
-                            )
+                            }
                         }
                     }
                 }
 
-                // Crisp clickable carousel pill indicators
+                // Clean minimalist dot indicators below the Hero Card
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val slideLabels = listOf(
-                        tr("Ritme", "Rhythm"),
-                        tr("Air", "Drink"),
-                        tr("Energi", "Energy")
-                    )
-                    slideLabels.forEachIndexed { idx, label ->
+                    repeat(3) { idx ->
                         val active = heroPagerState.currentPage == idx
                         val pillWidth by animateDpAsState(
-                            targetValue = if (active) 24.dp else 7.dp,
-                            animationSpec = tween(250),
+                            targetValue = if (active) 22.dp else 7.dp,
+                            animationSpec = tween(220),
                             label = "hero_dot_w_$idx"
                         )
                         val pillColor by animateColorAsState(
                             targetValue = if (active) CMRPrimary else MaterialTheme.colorScheme.outlineVariant,
-                            animationSpec = tween(250),
+                            animationSpec = tween(220),
                             label = "hero_dot_c_$idx"
                         )
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 4.dp)
-                                .height(7.dp)
+                                .height(6.dp)
                                 .width(pillWidth)
                                 .clip(CircleShape)
                                 .background(pillColor)
                                 .clickable {
                                     carouselScope.launch { heroPagerState.animateScrollToPage(idx) }
                                 }
-                                .testTag("home_carousel_dot_$label")
                         )
                     }
                 }
@@ -1069,8 +1181,32 @@ fun HomeScreen(
             }
         }
 
-        // 5. Redesigned Priority Tasks Card (Vibrant Pastel Framing + Priority Badges + Kawaii Empty State)
+        // 5. Editorial Priority Tasks Card (Indigo-Lavender Bento + Priority Breakdown + Clean Task Rows)
         item {
+            val primaryAccent = cmrPrimaryAccent()
+            val mintAccent = cmrMintAccent()
+            val amberAccent = cmrAmberAccent()
+            val activePillBg = cmrActivePillContainerColor()
+            val highCount = remember(unifiedTodayAndPriorityTasks) {
+                unifiedTodayAndPriorityTasks.count { !it.done && it.priority.equals("Tinggi", true) }
+            }
+            val medCount = remember(unifiedTodayAndPriorityTasks) {
+                unifiedTodayAndPriorityTasks.count { !it.done && it.priority.equals("Sedang", true) }
+            }
+            val progress = if (unifiedTodayAndPriorityTasks.isNotEmpty()) {
+                todayCompletedCount.toFloat() / unifiedTodayAndPriorityTasks.size
+            } else 1f
+            val animatedProg by animateFloatAsState(
+                targetValue = progress,
+                animationSpec = tween(420),
+                label = "home_prio_prog"
+            )
+            val cardBrush = if (isDark) {
+                Brush.linearGradient(listOf(DarkSurface, Color(0xFF1D1C34)))
+            } else {
+                Brush.linearGradient(listOf(Color.White, Color(0xFFF5F3FF)))
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1080,7 +1216,7 @@ fun HomeScreen(
                     Text(
                         text = tr("Prioritas tugas", "Priority tasks"),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                     TextButton(
                         onClick = {
@@ -1088,72 +1224,139 @@ fun HomeScreen(
                             viewModel.navigateToTab(MainTab.Fokus)
                         }
                     ) {
-                        Text(tr("Lihat semua", "See all"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(tr("Lihat semua", "See all"), color = primaryAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
 
-                CMRBentoCard(
-                    shape = RoundedCornerShape(24.dp),
-                    containerColor = cmrTintedCardColor(CMRCardTone.MINT),
-                    borderColor = if (isDark) CMRMint.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.92f),
-                    shadowElevation = 3.dp,
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.2.dp, primaryAccent.copy(alpha = if (isDark) 0.28f else 0.16f)),
+                    shadowElevation = if (isDark) 2.dp else 4.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(cardBrush)
+                    ) {
+                        // Subtle editorial orbital ornament in top-right corner
                         Canvas(modifier = Modifier.matchParentSize()) {
+                            val corner = Offset(size.width - 14.dp.toPx(), 14.dp.toPx())
                             drawCircle(
-                                color = if (isDark) CMRMint.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f),
-                                radius = size.width * 0.22f,
-                                center = Offset(size.width * 0.92f, size.height * 0.12f)
+                                brush = Brush.radialGradient(
+                                    colors = listOf(primaryAccent.copy(alpha = if (isDark) 0.14f else 0.08f), Color.Transparent),
+                                    center = corner,
+                                    radius = size.width * 0.36f
+                                ),
+                                radius = size.width * 0.36f,
+                                center = corner
+                            )
+                            drawCircle(
+                                color = primaryAccent.copy(alpha = if (isDark) 0.14f else 0.09f),
+                                radius = 36.dp.toPx(),
+                                center = corner,
+                                style = Stroke(width = 1.dp.toPx())
                             )
                         }
-                        val mintAccent = cmrMintAccent()
-                        val primaryAccent = cmrPrimaryAccent()
-                        val activePillBg = cmrActivePillContainerColor()
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val progress = if (unifiedTodayAndPriorityTasks.isNotEmpty()) {
-                                todayCompletedCount.toFloat() / unifiedTodayAndPriorityTasks.size
-                            } else 0f
 
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Header Modeling: Completion summary + Priority breakdown pills + Quick Add (+)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isDark) mintAccent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.88f)
-                                ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         text = if (unifiedTodayAndPriorityTasks.isEmpty()) {
-                                            tr("Semua beres", "All clear")
+                                            tr("Semua tugas terkendali", "All tasks clear")
                                         } else {
-                                            "$todayCompletedCount / ${unifiedTodayAndPriorityTasks.size} ${tr("selesai", "done")}"
+                                            "$todayCompletedCount/${unifiedTodayAndPriorityTasks.size} ${tr("tugas tuntas", "tasks done")}"
                                         },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = mintAccent,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (highCount > 0) {
+                                            Surface(shape = CircleShape, color = CMRDanger.copy(alpha = 0.13f)) {
+                                                Text(
+                                                    text = "$highCount ${tr("Tinggi", "High")}",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = CMRDanger,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        if (medCount > 0) {
+                                            Surface(shape = CircleShape, color = amberAccent.copy(alpha = 0.14f)) {
+                                                Text(
+                                                    text = "$medCount ${tr("Sedang", "Med")}",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = amberAccent,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        if (highCount == 0 && medCount == 0) {
+                                            Surface(shape = CircleShape, color = primaryAccent.copy(alpha = 0.12f)) {
+                                                Text(
+                                                    text = tr("Ritme tenang", "Calm pace"),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = primaryAccent,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                                LinearProgressIndicator(
-                                    progress = { progress },
+
+                                Surface(
+                                    onClick = { viewModel.openSheet(SheetType.Task) },
+                                    shape = CircleShape,
+                                    color = activePillBg,
+                                    modifier = Modifier.height(34.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                        Text(tr("Tugas", "Task"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    }
+                                }
+                            }
+
+                            // Smooth Gradient Progress Bar
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryAccent.copy(alpha = 0.12f))
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .width(104.dp)
-                                        .height(6.dp)
-                                        .clip(CircleShape),
-                                    color = mintAccent,
-                                    trackColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f)
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(animatedProg.coerceIn(0f, 1f))
+                                        .clip(CircleShape)
+                                        .background(Brush.horizontalGradient(listOf(primaryAccent, CMRPrimaryPurple)))
                                 )
                             }
 
                             if (unifiedTodayAndPriorityTasks.isEmpty()) {
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
-                                    color = if (isDark) DarkSurface.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.84f),
+                                    color = if (isDark) DarkSoft.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -1163,26 +1366,14 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 46.dp, animated = false)
+                                        CapybaraMascot(mood = CapybaraMood.PEEK_HI, size = 44.dp, animated = false)
                                         Text(
-                                            text = tr("Belum ada tugas hari ini. Tambah satu yuk!", "No tasks for today yet. Add one!"),
+                                            text = tr("Belum ada tugas hari ini. Tambah satu untuk mulai ritmemu!", "No tasks for today yet. Add one to start your rhythm!"),
                                             fontSize = 12.sp,
+                                            lineHeight = 16.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Surface(
-                                            onClick = { viewModel.openSheet(SheetType.Task) },
-                                            shape = CircleShape,
-                                            color = activePillBg
-                                        ) {
-                                            Text(
-                                                text = tr("Tambah", "Add"),
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                            )
-                                        }
                                     }
                                 }
                             } else {
@@ -1199,17 +1390,27 @@ fun HomeScreen(
                                                 }
                                             },
                                             shape = RoundedCornerShape(16.dp),
-                                            color = if (isDark) DarkSurface.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f),
+                                            color = if (isDark) DarkSurface.copy(alpha = 0.92f) else Color.White,
+                                            border = BorderStroke(1.dp, if (item.done) mintAccent.copy(alpha = 0.35f) else prioFg.copy(alpha = 0.22f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                    .padding(horizontal = 11.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                IconButton(
+                                                // Left priority accent bar
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(4.dp)
+                                                        .height(34.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (item.done) mintAccent else prioFg)
+                                                )
+                                                // Custom tactile check circle
+                                                Surface(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         if (item.isClassAssignment) {
@@ -1218,19 +1419,25 @@ fun HomeScreen(
                                                             viewModel.toggleTask(item.id)
                                                         }
                                                     },
-                                                    modifier = Modifier.size(32.dp)
+                                                    shape = CircleShape,
+                                                    color = if (item.done) mintAccent else Color.Transparent,
+                                                    border = BorderStroke(
+                                                        width = if (item.done) 0.dp else 1.8.dp,
+                                                        color = if (item.done) mintAccent else prioFg
+                                                    ),
+                                                    modifier = Modifier.size(22.dp)
                                                 ) {
-                                                    Icon(
-                                                        imageVector = if (item.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                                                        contentDescription = if (item.done) tr("Selesai", "Done") else tr("Belum selesai", "Pending"),
-                                                        tint = if (item.done) mintAccent else primaryAccent
-                                                    )
+                                                    if (item.done) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                                        }
+                                                    }
                                                 }
-                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                     Text(
                                                         text = item.title,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 13.5.sp,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
@@ -1240,14 +1447,11 @@ fun HomeScreen(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                     ) {
-                                                        Surface(
-                                                            shape = CircleShape,
-                                                            color = prioBg
-                                                        ) {
+                                                        Surface(shape = CircleShape, color = prioBg) {
                                                             Text(
                                                                 text = CMRLang.priorityLabel(item.priority, lang),
                                                                 fontSize = 9.5.sp,
-                                                                fontWeight = FontWeight.Bold,
+                                                                fontWeight = FontWeight.ExtraBold,
                                                                 color = prioFg,
                                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                                                             )
@@ -1265,15 +1469,15 @@ fun HomeScreen(
                                                     Surface(
                                                         onClick = { viewModel.startFocusForTask(item.title) },
                                                         shape = CircleShape,
-                                                        color = primaryAccent.copy(alpha = 0.16f),
+                                                        color = primaryAccent.copy(alpha = 0.14f),
                                                         modifier = Modifier.size(32.dp)
                                                     ) {
                                                         Box(contentAlignment = Alignment.Center) {
                                                             Icon(
-                                                                imageVector = Icons.Default.Timer,
+                                                                imageVector = Icons.Default.PlayArrow,
                                                                 contentDescription = tr("Mulai Fokus", "Start Focus"),
                                                                 tint = primaryAccent,
-                                                                modifier = Modifier.size(16.dp)
+                                                                modifier = Modifier.size(17.dp)
                                                             )
                                                         }
                                                     }
@@ -1511,84 +1715,16 @@ private fun HomeRhythmHeroSlide(
     onAskCapi: () -> Unit,
     onStartFocus: () -> Unit
 ) {
-    val heroBrush = if (isDark) {
-        Brush.linearGradient(listOf(Color(0xFF232B56), Color(0xFF32265E), Color(0xFF1F3557)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFEBEFFF), Color(0xFFFFF1E6), Color(0xFFF3ECFF)))
-    }
     val heroTextPrimary = if (isDark) Color.White else CMRObsidian
     val heroTextMuted = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.62f)
-    val heroBorder = if (isDark) DarkPrimary.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.94f)
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(HOME_HERO_CARD_HEIGHT)
-            .shadow(
-                elevation = if (isDark) 8.dp else 10.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = CMRPrimary.copy(alpha = 0.14f),
-                spotColor = CMRPrimary.copy(alpha = 0.16f)
-            ),
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.2.dp, heroBorder)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(heroBrush)
-        ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                val ambientPhase = ambientPhaseState.value
-                val driftX = cos(ambientPhase) * 10.dp.toPx()
-                val driftY = sin(ambientPhase) * 7.dp.toPx()
-                val pulse = 0.94f + 0.08f * sin(ambientPhase)
-
-                drawCircle(
-                    color = if (isDark) CMRPrimaryLight.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.68f),
-                    radius = w * 0.27f * pulse,
-                    center = Offset(w * 0.90f + driftX, h * 0.12f + driftY)
-                )
-                drawCircle(
-                    color = if (isDark) Color.White.copy(alpha = 0.10f) else CMRPrimary.copy(alpha = 0.10f),
-                    radius = w * 0.35f * pulse,
-                    center = Offset(w * 0.90f + driftX, h * 0.12f + driftY),
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
-                drawCircle(
-                    color = if (isDark) DarkAmber.copy(alpha = 0.14f) else Color(0xFFFFD6B8).copy(alpha = 0.48f),
-                    radius = w * 0.23f,
-                    center = Offset(w * 0.09f - driftX * 0.7f, h * 0.86f - driftY * 0.6f)
-                )
-                val ribbon = Path().apply {
-                    moveTo(0f, h * 0.78f + driftY * 0.5f)
-                    quadraticTo(w * 0.38f, h * 0.64f - driftY * 0.8f, w * 0.72f, h * 0.80f + driftY * 0.6f)
-                    quadraticTo(w * 0.88f, h * 0.87f, w, h * 0.75f - driftY * 0.5f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(
-                    path = ribbon,
-                    color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.44f)
-                )
-                // Twinkling sparkle star accents
-                val sparkleAlpha = (0.45f + 0.50f * ((sin(ambientPhase * 1.5f) + 1f) * 0.5f))
-                val sCenter = Offset(w * 0.76f, h * 0.20f + driftY * 0.4f)
-                val sr = 5.5.dp.toPx()
-                val star = Path().apply {
-                    moveTo(sCenter.x, sCenter.y - sr)
-                    quadraticTo(sCenter.x + sr * 0.22f, sCenter.y - sr * 0.22f, sCenter.x + sr, sCenter.y)
-                    quadraticTo(sCenter.x + sr * 0.22f, sCenter.y + sr * 0.22f, sCenter.x, sCenter.y + sr)
-                    quadraticTo(sCenter.x - sr * 0.22f, sCenter.y + sr * 0.22f, sCenter.x - sr, sCenter.y)
-                    quadraticTo(sCenter.x - sr * 0.22f, sCenter.y - sr * 0.22f, sCenter.x, sCenter.y - sr)
-                    close()
-                }
-                drawPath(star, color = (if (isDark) DarkAmber else CMRPrimary).copy(alpha = sparkleAlpha * 0.55f))
-            }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Backdrop handled by unified Hero Stage Canvas (zero double overdraw & zero per-frame Path alloc!)
 
             Column(
                 modifier = Modifier
@@ -1784,33 +1920,16 @@ private fun HomeHydrationCapiSlide(
         )
     }
 
-    val slideBrush = if (isDark) {
-        Brush.linearGradient(listOf(Color(0xFF163052), Color(0xFF1A3F63), Color(0xFF142744)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFE3F4FF), Color(0xFFF0F9FF), Color(0xFFDAF0FF)))
-    }
     val inkPrimary = if (isDark) Color.White else CMRObsidian
     val inkMuted = if (isDark) Color.White.copy(alpha = 0.78f) else CMRObsidian.copy(alpha = 0.65f)
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(HOME_HERO_CARD_HEIGHT)
-            .shadow(
-                elevation = if (isDark) 8.dp else 10.dp,
-                shape = RoundedCornerShape(28.dp),
-                spotColor = skyAccent.copy(alpha = 0.22f)
-            )
-            .testTag("home_living_capi_card"),
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.2.dp, if (isDark) skyAccent.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.94f))
+            .testTag("home_living_capi_card")
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(slideBrush)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             val heroWaterWave = remember { Path() }
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
@@ -1980,11 +2099,6 @@ private fun HomeEnergyCapiSlide(
         )
     }
 
-    val slideBrush = if (isDark) {
-        Brush.linearGradient(listOf(Color(0xFF31243B), Color(0xFF282040), Color(0xFF1F273D)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFFFF3E4), Color(0xFFFFF9EB), Color(0xFFFDEEF4)))
-    }
     val inkPrimary = if (isDark) Color.White else CMRObsidian
     val inkMuted = if (isDark) Color.White.copy(alpha = 0.74f) else CMRObsidian.copy(alpha = 0.65f)
 
@@ -1994,42 +2108,14 @@ private fun HomeEnergyCapiSlide(
         Triple("Lelah", CMRLang.moodLabel("Lelah", lang), Icons.Outlined.Bedtime)
     )
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(HOME_HERO_CARD_HEIGHT)
-            .shadow(
-                elevation = if (isDark) 8.dp else 10.dp,
-                shape = RoundedCornerShape(28.dp),
-                spotColor = CMRAmber.copy(alpha = 0.18f)
-            )
-            .testTag("energy_checkin_bar"),
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.2.dp, if (isDark) CMRAmber.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.94f))
+            .testTag("energy_checkin_bar")
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(slideBrush)
-        ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                val ambientPhase = ambientPhaseState.value
-                val pulse = 0.93f + 0.09f * sin(ambientPhase)
-                val drift = cos(ambientPhase) * 8.dp.toPx()
-                drawCircle(
-                    color = if (isDark) DarkAmber.copy(alpha = 0.15f) else Color(0xFFFFDFBA).copy(alpha = 0.58f),
-                    radius = w * 0.25f * pulse,
-                    center = Offset(w * 0.91f + drift, h * 0.15f)
-                )
-                drawCircle(
-                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.68f),
-                    radius = w * 0.18f,
-                    center = Offset(w * 0.10f - drift * 0.6f, h * 0.85f)
-                )
-            }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Backdrop handled by unified Hero Stage Canvas (zero double overdraw!)
 
             Column(
                 modifier = Modifier

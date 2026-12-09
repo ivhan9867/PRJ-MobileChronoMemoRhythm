@@ -66,6 +66,7 @@ import com.example.ui.i18n.tr
 import com.example.ui.theme.*
 import com.example.viewmodel.CMRViewModel
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -242,7 +243,16 @@ fun CapydenceLoginScreen(
 
     val canvasBg = if (isDark) DarkBg else Color(0xFFF0EDF9)
     val cardBg = if (isDark) DarkSurface else Color.White
-    val cardBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE3DCF8)
+    val cardBorder = if (isDark) primaryAccent.copy(alpha = 0.28f) else Color(0xFFE0D7F8)
+
+    // Single consolidated 60fps draw-phase infinite transition shared by wave backdrop & card ornaments
+    val sharedAmbientTransition = rememberInfiniteTransition(label = "login_shared_ambient")
+    val ambientPhaseState = sharedAmbientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(7200, easing = LinearEasing), RepeatMode.Restart),
+        label = "login_ambient_phase"
+    )
 
     Box(
         modifier = modifier
@@ -254,7 +264,8 @@ fun CapydenceLoginScreen(
         LoginPanoramicWaveCanvas(
             startColor = waveStart,
             midColor = waveMid,
-            endColor = waveEnd
+            endColor = waveEnd,
+            phaseState = ambientPhaseState
         )
 
         Column(
@@ -384,234 +395,340 @@ fun CapydenceLoginScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Elevated High-Contrast Auth Bento Card
+            // Elevated High-Contrast Auth Bento Card with Lightweight Animated Ornaments
             Surface(
                 shape = RoundedCornerShape(30.dp),
                 color = cardBg,
                 border = BorderStroke(1.2.dp, cardBorder),
-                shadowElevation = if (isDark) 6.dp else 12.dp,
+                shadowElevation = if (isDark) 3.dp else 5.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Segmented Masuk | Daftar Pill Switcher
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isDark) DarkSoft else Color(0xFFF1EEFC),
-                        border = BorderStroke(1.dp, cardBorder),
-                        modifier = Modifier.fillMaxWidth()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Draw-phase animated subtle geometric ornaments (driven by shared ambientPhaseState, zero extra transitions!)
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val phase = ambientPhaseState.value
+                        val accentAlpha = if (isDark) 0.13f else 0.08f
+                        val orbX = size.width * (0.90f + 0.03f * cos(phase))
+                        val orbY = size.height * (0.10f + 0.03f * sin(phase))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(primaryAccent.copy(alpha = accentAlpha), Color.Transparent),
+                                center = Offset(orbX, orbY),
+                                radius = size.width * 0.34f
+                            ),
+                            radius = size.width * 0.34f,
+                            center = Offset(orbX, orbY)
+                        )
+                        val orb2X = size.width * (0.08f + 0.03f * sin(phase * 0.8f))
+                        val orb2Y = size.height * (0.92f + 0.02f * cos(phase * 0.8f))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(waveEnd.copy(alpha = accentAlpha * 0.85f), Color.Transparent),
+                                center = Offset(orb2X, orb2Y),
+                                radius = size.width * 0.28f
+                            ),
+                            radius = size.width * 0.28f,
+                            center = Offset(orb2X, orb2Y)
+                        )
+                        // Subtle orbital ring accent at top-right corner
+                        drawCircle(
+                            color = primaryAccent.copy(alpha = if (isDark) 0.14f else 0.09f),
+                            radius = 34.dp.toPx(),
+                            center = Offset(size.width - 14.dp.toPx(), 18.dp.toPx()),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                        // Twinkling micro-sparkles
+                        val sAlpha1 = (0.20f + 0.24f * (0.5f + 0.5f * sin(phase * 1.5f))).coerceIn(0.10f, 0.45f)
+                        val sAlpha2 = (0.20f + 0.24f * (0.5f + 0.5f * cos(phase * 1.5f))).coerceIn(0.10f, 0.45f)
+                        drawCircle(
+                            color = primaryAccent.copy(alpha = sAlpha1),
+                            radius = 2.6.dp.toPx(),
+                            center = Offset(size.width - 28.dp.toPx(), 32.dp.toPx())
+                        )
+                        drawCircle(
+                            color = waveEnd.copy(alpha = sAlpha2),
+                            radius = 2.0.dp.toPx(),
+                            center = Offset(22.dp.toPx(), 26.dp.toPx())
+                        )
+                    }
+
+                    // Crisp top gradient accent ribbon
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .align(Alignment.TopCenter)
+                            .background(Brush.horizontalGradient(listOf(waveStart, waveMid, waveEnd)))
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Row(modifier = Modifier.padding(4.dp)) {
-                            Surface(
-                                onClick = {
-                                    if (isSignUp) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        errorMsg = null
-                                        focusedField = "none"
-                                        isSignUp = false
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = if (!isSignUp) primaryAccent else Color.Transparent,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("login_gateway_login")
-                            ) {
-                                Text(
-                                    text = tr("Masuk", "Log In"),
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (!isSignUp) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 10.dp)
-                                )
-                            }
-                            Surface(
-                                onClick = {
-                                    if (!isSignUp) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        errorMsg = null
-                                        focusedField = "none"
-                                        isSignUp = true
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = if (isSignUp) primaryAccent else Color.Transparent,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("login_gateway_signup")
-                            ) {
-                                Text(
-                                    text = tr("Daftar Akun", "Sign Up"),
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isSignUp) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 10.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Smooth headline + form fields transition between Log In & Sign Up
-                    AnimatedContent(
-                        targetState = isSignUp,
-                        transitionSpec = {
-                            (fadeIn(tween(240)) + slideInHorizontally(tween(260)) { if (targetState) it / 8 else -it / 8 })
-                                .togetherWith(fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { if (targetState) -it / 10 else it / 10 })
-                        },
-                        label = "auth_form_mode",
-                        modifier = Modifier.fillMaxWidth()
-                    ) { signUpMode ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(11.dp)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = if (signUpMode) {
-                                        tr("Buat Akun Capydence", "Create Your Account")
-                                    } else {
-                                        tr("Selamat Datang Kembali!", "Welcome Back!")
-                                    },
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = if (signUpMode) {
-                                        tr("Daftar singkat untuk buka Capi AI & Circle Kelas.", "Quick sign-up to unlock Capi AI & Class Circles.")
-                                    } else {
-                                        tr("Masuk untuk lanjutkan jadwal & ritme harianmu.", "Sign in to continue your schedule & daily rhythm.")
-                                    },
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-
-                            if (signUpMode) {
-                                HighContrastAuthField(
-                                    value = nameInput,
-                                    onValueChange = { nameInput = it; errorMsg = null },
-                                    placeholder = tr("Nama panggilanmu", "Your name"),
-                                    icon = Icons.Default.Person,
-                                    isDark = isDark,
-                                    accentColor = primaryAccent,
-                                    imeAction = ImeAction.Next,
-                                    onFocusChange = { if (it) focusedField = "name" },
-                                    modifier = Modifier.testTag("login_input_name")
-                                )
-                            }
-
-                            HighContrastAuthField(
-                                value = emailInput,
-                                onValueChange = { emailInput = it; errorMsg = null },
-                                placeholder = "capy@email.com",
-                                icon = Icons.Default.Email,
-                                isDark = isDark,
-                                accentColor = primaryAccent,
-                                keyboardType = KeyboardType.Email,
-                                imeAction = ImeAction.Next,
-                                onFocusChange = { if (it) focusedField = "email" },
-                                modifier = Modifier.testTag("login_input_email")
-                            )
-
-                            HighContrastAuthField(
-                                value = passwordInput,
-                                onValueChange = { passwordInput = it; errorMsg = null },
-                                placeholder = tr("Kata sandi (min. 6 karakter)", "Password (min. 6 chars)"),
-                                icon = Icons.Default.Key,
-                                isDark = isDark,
-                                accentColor = primaryAccent,
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                                isPassword = true,
-                                passwordVisible = passwordVisible,
-                                onTogglePassword = { passwordVisible = !passwordVisible },
-                                onFocusChange = { if (it) focusedField = "password" },
-                                onDone = triggerManualSubmit,
-                                modifier = Modifier.testTag("login_input_password")
-                            )
-                        }
-                    }
-
-                    if (errorMsg != null) {
+                        // Segmented Masuk | Daftar Pill Switcher
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = CMRDanger.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, CMRDanger.copy(alpha = 0.36f)),
+                            shape = CircleShape,
+                            color = if (isDark) DarkSoft else Color(0xFFF1EEFC),
+                            border = BorderStroke(1.dp, cardBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = errorMsg ?: "",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (isDark) DarkDanger else CMRDanger,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                            Row(modifier = Modifier.padding(4.dp)) {
+                                Surface(
+                                    onClick = {
+                                        if (isSignUp) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            errorMsg = null
+                                            focusedField = "none"
+                                            isSignUp = false
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    color = if (!isSignUp) primaryAccent else Color.Transparent,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("login_gateway_login")
+                                ) {
+                                    Text(
+                                        text = tr("Masuk", "Log In"),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (!isSignUp) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    )
+                                }
+                                Surface(
+                                    onClick = {
+                                        if (!isSignUp) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            errorMsg = null
+                                            focusedField = "none"
+                                            isSignUp = true
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    color = if (isSignUp) primaryAccent else Color.Transparent,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("login_gateway_signup")
+                                ) {
+                                    Text(
+                                        text = tr("Daftar Baru", "Sign Up"),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isSignUp) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    )
+                                }
+                            }
                         }
-                    }
 
-                    // Primary Kinetic Shimmer CTA Button
-                    KineticPrimaryPillButton(
-                        text = if (isSignUp) tr("DAFTAR & MULAI", "CREATE ACCOUNT") else tr("MASUK DENGAN EMAIL", "LOGIN WITH EMAIL"),
-                        icon = if (isSignUp) Icons.Default.AutoAwesome else Icons.AutoMirrored.Filled.ArrowForward,
-                        isLoading = isBusy,
-                        enabled = !isBusy,
-                        gradientColors = if (isSignUp) listOf(CMRTeal, Color(0xFF2563EB)) else listOf(CMRPrimary, CMRPrimaryPurple),
-                        onClick = triggerManualSubmit,
-                        modifier = Modifier.testTag("login_submit_btn")
-                    )
+                        // Smooth headline + form fields transition between Log In & Sign Up
+                        AnimatedContent(
+                            targetState = isSignUp,
+                            transitionSpec = {
+                                (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { if (targetState) it / 10 else -it / 10 })
+                                    .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(tween(150)) { if (targetState) -it / 12 else it / 12 })
+                            },
+                            label = "auth_form_mode",
+                            modifier = Modifier.fillMaxWidth()
+                        ) { signUpMode ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = primaryAccent.copy(alpha = 0.11f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (signUpMode) Icons.Default.AutoAwesome else Icons.Default.WbSunny,
+                                                contentDescription = null,
+                                                tint = primaryAccent,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = if (signUpMode) {
+                                                    tr("Akun Baru · Gratis Selamanya", "New Account · Free Forever")
+                                                } else {
+                                                    tr("Ruang Fokus & Ritme Harian", "Your Daily Focus & Rhythm")
+                                                },
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryAccent
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (signUpMode) {
+                                            tr("Mulai Perjalananmu", "Start Your Rhythm")
+                                        } else {
+                                            tr("Selamat Datang Kembali", "Welcome Back")
+                                        },
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = if (signUpMode) {
+                                            tr(
+                                                "Satu akun untuk sinkronisasi Circle Kelas & asisten Capi AI.",
+                                                "One account to sync Class Circles & unlock Capi AI."
+                                            )
+                                        } else {
+                                            tr(
+                                                "Jadwal kuliah, tugas kelas, dan Capi AI sudah menunggumu.",
+                                                "Your class schedules, tasks, and Capi AI are ready for you."
+                                            )
+                                        },
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
+                                    )
+                                }
 
-                    // Divider
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            text = tr("atau lanjut cepat", "or continue with"),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                if (signUpMode) {
+                                    HighContrastAuthField(
+                                        value = nameInput,
+                                        onValueChange = { nameInput = it; errorMsg = null },
+                                        placeholder = tr("Nama panggilanmu", "Your name"),
+                                        icon = Icons.Default.Person,
+                                        isDark = isDark,
+                                        accentColor = primaryAccent,
+                                        imeAction = ImeAction.Next,
+                                        onFocusChange = { if (it) focusedField = "name" },
+                                        modifier = Modifier.testTag("login_input_name")
+                                    )
+                                }
+
+                                HighContrastAuthField(
+                                    value = emailInput,
+                                    onValueChange = { emailInput = it; errorMsg = null },
+                                    placeholder = "capy@email.com",
+                                    icon = Icons.Default.Email,
+                                    isDark = isDark,
+                                    accentColor = primaryAccent,
+                                    keyboardType = KeyboardType.Email,
+                                    imeAction = ImeAction.Next,
+                                    onFocusChange = { if (it) focusedField = "email" },
+                                    modifier = Modifier.testTag("login_input_email")
+                                )
+
+                                HighContrastAuthField(
+                                    value = passwordInput,
+                                    onValueChange = { passwordInput = it; errorMsg = null },
+                                    placeholder = tr("Kata sandi (min. 6 karakter)", "Password (min. 6 chars)"),
+                                    icon = Icons.Default.Key,
+                                    isDark = isDark,
+                                    accentColor = primaryAccent,
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = ImeAction.Done,
+                                    isPassword = true,
+                                    passwordVisible = passwordVisible,
+                                    onTogglePassword = { passwordVisible = !passwordVisible },
+                                    onFocusChange = { if (it) focusedField = "password" },
+                                    onDone = triggerManualSubmit,
+                                    modifier = Modifier.testTag("login_input_password")
+                                )
+                            }
+                        }
+
+                        if (errorMsg != null) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = CMRDanger.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, CMRDanger.copy(alpha = 0.36f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = errorMsg ?: "",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDark) DarkDanger else CMRDanger,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+
+                        // Primary Tactile CTA Button (Optimized: zero idle infinite transition)
+                        KineticPrimaryPillButton(
+                            text = if (isSignUp) tr("DAFTAR & MULAI", "CREATE ACCOUNT") else tr("MASUK SEKARANG", "SIGN IN NOW"),
+                            icon = if (isSignUp) Icons.Default.AutoAwesome else Icons.AutoMirrored.Filled.ArrowForward,
+                            isLoading = isBusy,
+                            enabled = !isBusy,
+                            gradientColors = if (isSignUp) listOf(CMRTeal, Color(0xFF2563EB)) else listOf(CMRPrimary, CMRPrimaryPurple),
+                            onClick = triggerManualSubmit,
+                            modifier = Modifier.testTag("login_submit_btn")
                         )
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Divider
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                            Text(
+                                text = tr("atau lanjut cepat", "or continue with"),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                        }
+
+                        // High-Contrast Kinetic Google Pill Button
+                        KineticGooglePillButton(
+                            text = tr("Lanjutkan dengan Google", "Continue with Google"),
+                            enabled = !isBusy,
+                            isDark = isDark,
+                            onClick = triggerGoogle,
+                            modifier = Modifier.testTag("login_google_btn")
+                        )
+
+                        // High-Contrast Kinetic Guest Pill Button
+                        KineticGuestPillButton(
+                            title = tr("Coba sebagai Tamu", "Try as Guest"),
+                            subtitle = tr("Tersimpan lokal · Capi AI & Circle Kelas terkunci", "Saved locally · Capi AI & Class Circles locked"),
+                            enabled = !isBusy,
+                            isDark = isDark,
+                            onClick = triggerGuest,
+                            modifier = Modifier.testTag("login_gateway_guest")
+                        )
                     }
-
-                    // High-Contrast Kinetic Google Pill Button
-                    KineticGooglePillButton(
-                        text = tr("Lanjutkan dengan Google", "Continue with Google"),
-                        enabled = !isBusy,
-                        isDark = isDark,
-                        onClick = triggerGoogle,
-                        modifier = Modifier.testTag("login_google_btn")
-                    )
-
-                    // High-Contrast Kinetic Guest Pill Button
-                    KineticGuestPillButton(
-                        title = tr("Masuk sebagai Tamu", "Continue as Guest"),
-                        subtitle = tr("Capi AI & Kelas terkunci di mode tamu", "Capi AI & Classes locked in guest mode"),
-                        enabled = !isBusy,
-                        isDark = isDark,
-                        onClick = triggerGuest,
-                        modifier = Modifier.testTag("login_gateway_guest")
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = tr(
+                    "Data tersinkron aman · Kamu bisa ganti akun kapan saja di Pengaturan",
+                    "Securely synced · Switch accounts anytime in Settings"
+                ),
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(18.dp))
         }
     }
 }
@@ -620,22 +737,16 @@ fun CapydenceLoginScreen(
 private fun LoginPanoramicWaveCanvas(
     startColor: Color,
     midColor: Color,
-    endColor: Color
+    endColor: Color,
+    phaseState: State<Float>
 ) {
-    val inf = rememberInfiniteTransition(label = "login_wave_canvas")
-    val driftState = inf.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(6200, easing = LinearEasing), RepeatMode.Restart),
-        label = "login_wave_drift"
-    )
     val wavePath = remember { Path() }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val baseY = h * 0.36f
-        val driftY = sin(driftState.value) * h * 0.015f
+        val driftY = sin(phaseState.value) * h * 0.015f
 
         wavePath.reset()
         wavePath.moveTo(0f, 0f)
@@ -673,22 +784,20 @@ private fun KineticPrimaryPillButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.955f else 1f,
+        targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "primary_btn_scale"
     )
-    val inf = rememberInfiniteTransition(label = "primary_btn_shimmer")
-    val shimmerState = inf.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Restart),
-        label = "shimmer_sweep"
+    val iconSlideState = animateFloatAsState(
+        targetValue = if (isPressed) 6f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "primary_btn_icon_slide"
     )
 
     Surface(
         shape = CircleShape,
         color = Color.Transparent,
-        shadowElevation = if (isPressed) 2.dp else 6.dp,
+        shadowElevation = if (isPressed) 1.dp else 4.dp,
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
@@ -712,17 +821,6 @@ private fun KineticPrimaryPillButton(
                 .background(Brush.horizontalGradient(gradientColors)),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val x = size.width * shimmerState.value
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent),
-                        startX = x - size.width * 0.22f,
-                        endX = x + size.width * 0.22f
-                    ),
-                    size = size
-                )
-            }
             if (isLoading) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.4.dp, color = Color.White)
             } else {
@@ -730,7 +828,14 @@ private fun KineticPrimaryPillButton(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { translationX = iconSlideState.value }
+                    )
                     Text(
                         text = text,
                         fontSize = 13.5.sp,

@@ -1449,6 +1449,20 @@ private fun TaskEditorContent(
     var showPhotoPreview by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
+    var estimatedMinutes by remember(editingId, isClassMode) { mutableStateOf(task?.estimatedMinutes ?: 25) }
+    var submissionUrl by remember(editingId, isClassMode) { mutableStateOf(task?.submissionUrl ?: "") }
+    var repeatRule by remember(editingId, isClassMode) { mutableStateOf(task?.repeatRule ?: "NONE") }
+    var subtasks by remember(editingId, isClassMode) { mutableStateOf(task?.subtasks ?: emptyList()) }
+    var newSubtaskDraft by remember { mutableStateOf("") }
+    var showAdvancedOptions by remember(editingId, isClassMode) {
+        mutableStateOf(
+            (task?.description?.isNotBlank() == true) ||
+                (classAssignment?.description?.isNotBlank() == true) ||
+                (task?.submissionUrl?.isNotBlank() == true) ||
+                (task?.imageUri != null) ||
+                (classAssignment?.imageUri != null)
+        )
+    }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -1528,11 +1542,14 @@ private fun TaskEditorContent(
             }
         }
 
+        // ─── 1. Judul Tugas (Fokus Utama) ───
         OutlinedTextField(
             value = title,
             onValueChange = { title = it; errorMessage = "" },
-            label = { Text("Judul Tugas *") },
+            label = { Text(tr("Judul Tugas *", "Task Title *")) },
+            placeholder = { Text(tr("Contoh: Laporan Praktikum Bab 3", "e.g. Lab Report Chapter 3")) },
             isError = errorMessage.isNotBlank(),
+            singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -1545,196 +1562,424 @@ private fun TaskEditorContent(
             shape = RoundedCornerShape(18.dp)
         )
 
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = { Text("Deskripsi") },
-            minLines = 2,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = CMRPrimary
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp)
-        )
-
-        // Optional Image Attachment with full-screen preview
-        Text("Foto / Gambar Terkait (Opsional)", style = MaterialTheme.typography.labelLarge)
-        if (imageUri != null) {
-            Box(
+        // ─── 2. Quick Deadline Chips + Tanggal & Jam ───
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val todayKey = remember { CMRDefaults.toDateKey() }
+            val tomorrowKey = remember {
+                val cal = java.util.Calendar.getInstance()
+                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(cal.time)
+            }
+            val threeDaysKey = remember {
+                val cal = java.util.Calendar.getInstance()
+                cal.add(java.util.Calendar.DAY_OF_YEAR, 3)
+                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(cal.time)
+            }
+            val activePill = cmrActivePillContainerColor()
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(170.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                    .clickable { showPhotoPreview = true }
-                    .testTag("task_image_preview_box")
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                AsyncImage(
-                    model = imageUri,
-                    contentDescription = "Gambar Tugas",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilledTonalButton(
-                        onClick = { showPhotoPreview = true },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .height(32.dp)
-                            .testTag("task_view_photo_button")
+                listOf(
+                    tr("Hari ini", "Today") to todayKey,
+                    tr("Besok", "Tomorrow") to tomorrowKey,
+                    tr("+3 Hari", "+3 Days") to threeDaysKey
+                ).forEach { (chipLabel, targetDate) ->
+                    val active = date == targetDate
+                    Surface(
+                        onClick = { date = targetDate },
+                        shape = CircleShape,
+                        color = if (active) activePill else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                     ) {
-                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Lihat", fontSize = 11.sp)
+                        Text(
+                            text = chipLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
-                    FilledTonalButton(
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DatePickerField(
+                    label = tr("Tanggal", "Date"),
+                    dateKey = date,
+                    onDateSelected = { date = it },
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .testTag("task_date_picker_field")
+                )
+                TimePickerField(
+                    label = tr("Jam", "Time"),
+                    time = time,
+                    onTimeSelected = { time = it },
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .testTag("task_time_picker_field")
+                )
+            }
+        }
+
+        // ─── 3. Visual 3-Card Priority Selector ───
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("Tingkat Kepentingan", "Priority Level"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            val lang = LocalAppLanguage.current
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple("Rendah", tr("Santai", "Calm"), Icons.Default.LowPriority),
+                    Triple("Sedang", tr("Terjadwal", "Steady"), Icons.Default.Flag),
+                    Triple("Tinggi", tr("Mendesak", "Urgent"), Icons.Default.PriorityHigh)
+                ).forEach { (item, sub, prioIcon) ->
+                    val isSelected = priority == item
+                    val (prioBg, prioFg) = cmrPriorityColors(item)
+                    Surface(
+                        onClick = { priority = item },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) prioBg else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.6.dp else 1.dp,
+                            color = if (isSelected) prioFg else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = prioIcon,
+                                contentDescription = null,
+                                tint = if (isSelected) prioFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = CMRLang.priorityLabel(item, lang),
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (isSelected) prioFg else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = sub,
+                                fontSize = 9.5.sp,
+                                color = if (isSelected) prioFg.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ─── 4. Estimasi Durasi Fokus (Auto-Pomodoro) & Sub-tugas (Mode Pribadi) ───
+        if (!isClassMode) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Estimasi Fokus (Pomodoro)", "Focus Estimate (Pomodoro)"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                val activePill = cmrActivePillContainerColor()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(15, 25, 50, 90).forEach { mins ->
+                        val active = estimatedMinutes == mins
+                        Surface(
+                            onClick = { estimatedMinutes = mins },
+                            shape = CircleShape,
+                            color = if (active) activePill else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (mins >= 60) "${mins / 60}j ${mins % 60}m".replace(" 0m", "") else "${mins}m",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Mini Subtasks Builder
+            CMRBentoCard(
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${tr("Langkah Kecil (Sub-tugas)", "Mini Subtasks")} (${subtasks.size})",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    subtasks.forEach { st ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    subtasks = subtasks.map { if (it.id == st.id) it.copy(done = !it.done) else it }
+                                },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (st.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                                    contentDescription = null,
+                                    tint = if (st.done) CMRMint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = st.title,
+                                fontSize = 12.5.sp,
+                                modifier = Modifier.weight(1f),
+                                color = if (st.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                            )
+                            IconButton(
+                                onClick = { subtasks = subtasks.filterNot { it.id == st.id } },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = newSubtaskDraft,
+                            onValueChange = { newSubtaskDraft = it.take(80) },
+                            placeholder = { Text(tr("Tambah langkah kecil...", "Add a step..."), fontSize = 12.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilledTonalIconButton(
+                            onClick = {
+                                val clean = newSubtaskDraft.trim()
+                                if (clean.isNotBlank() && subtasks.size < 8) {
+                                    subtasks = subtasks + TaskSubtaskItem(
+                                        id = "st_${System.currentTimeMillis()}_${subtasks.size}",
+                                        title = clean,
+                                        done = false
+                                    )
+                                    newSubtaskDraft = ""
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = tr("Tambah langkah", "Add step"))
+                        }
+                    }
+                }
+            }
+        }
+
+        // ─── 5. Detail Tambahan (Progressive Disclosure Toggle) ───
+        Surface(
+            onClick = { showAdvancedOptions = !showAdvancedOptions },
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Tune, contentDescription = null, tint = CMRPrimary, modifier = Modifier.size(17.dp))
+                    Text(
+                        text = tr("Detail Tambahan (Deskripsi, Link, Foto, Pengingat)", "More Options (Notes, Link, Photo, Reminder)"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Icon(
+                    imageVector = if (showAdvancedOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+
+        if (showAdvancedOptions) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text(tr("Deskripsi / Catatan", "Description / Notes")) },
+                    minLines = 2,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedBorderColor = CMRPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                )
+
+                if (!isClassMode) {
+                    OutlinedTextField(
+                        value = submissionUrl,
+                        onValueChange = { submissionUrl = it.take(300) },
+                        label = { Text(tr("Link Pengumpulan (GCR / LMS / Drive)", "Submission Link (GCR / LMS / Drive)")) },
+                        placeholder = { Text("https://classroom.google.com/...") },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val activePill = cmrActivePillContainerColor()
+                        listOf(
+                            "NONE" to tr("Sekali", "Once"),
+                            "DAILY" to tr("Harian", "Daily"),
+                            "WEEKLY" to tr("Mingguan", "Weekly")
+                        ).forEach { (ruleKey, ruleLabel) ->
+                            val active = repeatRule == ruleKey
+                            Surface(
+                                onClick = { repeatRule = ruleKey },
+                                shape = CircleShape,
+                                color = if (active) activePill else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = ruleLabel,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text(tr("Label / Kategori", "Label / Category")) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedBorderColor = CMRPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                )
+
+                // Optional Image Attachment
+                if (imageUri != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                            .clickable { showPhotoPreview = true }
+                            .testTag("task_image_preview_box")
+                    ) {
+                        AsyncImage(
+                            model = imageUri,
+                            contentDescription = "Gambar Tugas",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilledTonalButton(
+                                onClick = { showPhotoPreview = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .height(30.dp)
+                                    .testTag("task_view_photo_button")
+                            ) {
+                                Text("Lihat", fontSize = 11.sp)
+                            }
+                            IconButton(
+                                onClick = { imageUri = null },
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Hapus Gambar", tint = Color.White, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedButton(
                         onClick = {
                             taskPhotoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text("Ganti", fontSize = 11.sp)
-                    }
-                    IconButton(
-                        onClick = { imageUri = null },
                         modifier = Modifier
-                            .size(32.dp)
-                            .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Hapus Gambar", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text(tr("Lampirkan Foto Soal / Catatan", "Attach Photo"), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                Surface(
-                    color = Color.Black.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = "Ketuk foto untuk lihat penuh",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-        } else {
-            OutlinedButton(
-                onClick = {
-                    taskPhotoPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Tambah Foto Terkait Tugas (Opsional)", fontWeight = FontWeight.Medium)
-            }
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            DatePickerField(
-                label = "Tanggal",
-                dateKey = date,
-                onDateSelected = { date = it },
-                modifier = Modifier
-                    .weight(1.15f)
-                    .testTag("task_date_picker_field")
-            )
-            TimePickerField(
-                label = "Jam",
-                time = time,
-                onTimeSelected = { time = it },
-                modifier = Modifier
-                    .weight(0.85f)
-                    .testTag("task_time_picker_field")
-            )
-        }
-
-        Text(tr("Prioritas", "Priority"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        val lang = LocalAppLanguage.current
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("Rendah", "Sedang", "Tinggi").forEach { item ->
-                val isSelected = priority == item
-                val (prioBg, prioFg) = cmrPriorityColors(item)
-                Surface(
-                    onClick = { priority = item },
-                    shape = CircleShape,
-                    color = if (isSelected) prioBg else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) prioFg else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = CMRLang.priorityLabel(item, lang),
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) prioFg else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                ReminderLeadTimeSelector(
+                    selectedMinutes = reminderMinutesBefore,
+                    onSelect = { minutes ->
+                        reminderMinutesBefore = minutes
+                        if (minutes != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!granted) {
+                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
                     }
-                }
+                )
             }
         }
-
-        OutlinedTextField(
-            value = label,
-            onValueChange = { label = it },
-            label = { Text("Label / Kategori") },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = CMRPrimary
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp)
-        )
-
-        ReminderLeadTimeSelector(
-            selectedMinutes = reminderMinutesBefore,
-            onSelect = { minutes ->
-                reminderMinutesBefore = minutes
-                if (minutes != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val granted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (!granted) {
-                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }
-            }
-        )
 
         if (errorMessage.isNotBlank()) {
             Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -1780,7 +2025,11 @@ private fun TaskEditorContent(
                             priority = priority,
                             label = label.trim(),
                             imageUri = imageUri,
-                            reminderMinutesBefore = reminderMinutesBefore
+                            reminderMinutesBefore = reminderMinutesBefore,
+                            subtasks = subtasks,
+                            estimatedMinutes = estimatedMinutes,
+                            submissionUrl = submissionUrl.trim().ifBlank { null },
+                            repeatRule = repeatRule
                         )
                     }
                 }

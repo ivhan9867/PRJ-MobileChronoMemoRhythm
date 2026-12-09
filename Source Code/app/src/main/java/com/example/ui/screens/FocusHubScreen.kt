@@ -62,7 +62,12 @@ private data class UnifiedTaskEntry(
     val done: Boolean,
     val isClassAssignment: Boolean,
     val courseId: Long? = null,
-    val imageUri: String? = null
+    val imageUri: String? = null,
+    val subtasksDone: Int = 0,
+    val subtasksTotal: Int = 0,
+    val estimatedMinutes: Int = 25,
+    val submissionUrl: String? = null,
+    val repeatRule: String = "NONE"
 )
 
 @Composable
@@ -172,7 +177,12 @@ private fun UnifiedTasksSegment(
                 priority = t.priority,
                 done = t.done,
                 isClassAssignment = false,
-                imageUri = t.imageUri
+                imageUri = t.imageUri,
+                subtasksDone = t.subtasks.count { it.done },
+                subtasksTotal = t.subtasks.size,
+                estimatedMinutes = t.estimatedMinutes,
+                submissionUrl = t.submissionUrl,
+                repeatRule = t.repeatRule
             )
         }
         val classTasks = state.classAssignments.map { a ->
@@ -221,6 +231,20 @@ private fun UnifiedTasksSegment(
     }
 
     val lang = LocalAppLanguage.current
+    val todayKey = remember { CMRDefaults.toDateKey() }
+    val hasPriorityActive = remember(displayedTasks) {
+        displayedTasks.any { !it.done && (it.priority.equals("Tinggi", true) || it.priority.equals("Sedang", true)) }
+    }
+    // Single shared draw-phase transition for all active High/Medium task cards (60fps!)
+    val sharedPriorityPulse = if (hasPriorityActive) {
+        val inf = rememberInfiniteTransition(label = "tasks_shared_prio_pulse")
+        inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Reverse),
+            label = "tasks_prio_beacon"
+        )
+    } else null
 
     LazyColumn(
         modifier = modifier
@@ -324,8 +348,28 @@ private fun UnifiedTasksSegment(
                         false
                     }
                 )
+                val (prioBg, prioFg) = cmrPriorityColors(task.priority)
+                val isHigh = !task.done && task.priority.equals("Tinggi", ignoreCase = true)
+                val isMed = !task.done && task.priority.equals("Sedang", ignoreCase = true)
+                val urgencyTag = remember(task.date, task.done, todayKey, lang) {
+                    when {
+                        task.done || task.date.isBlank() -> null
+                        task.date < todayKey -> CMRLang.tr(lang, "Terlewat", "Overdue")
+                        task.date == todayKey -> CMRLang.tr(lang, "Hari ini", "Today")
+                        else -> null
+                    }
+                }
+                val cardBorderColor = when {
+                    task.done -> CMRMint.copy(alpha = 0.45f)
+                    isHigh -> prioFg.copy(alpha = 0.55f)
+                    isMed -> prioFg.copy(alpha = 0.30f)
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
+                }
+
                 CMRBentoCard(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    borderColor = cardBorderColor,
+                    shadowElevation = if (isHigh) 3.dp else 1.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SwipeToDismissBox(
@@ -359,10 +403,44 @@ private fun UnifiedTasksSegment(
                             }
                         }
                     ) {
-                        Row(
+                        val isDarkCard = MaterialTheme.colorScheme.background == DarkBg
+                        val cardGradient = when {
+                            task.done -> Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.surface,
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                                )
+                            )
+                            isHigh -> if (isDarkCard) {
+                                Brush.linearGradient(listOf(DarkSurface, Color(0xFF2E1724)))
+                            } else {
+                                Brush.linearGradient(listOf(Color.White, Color(0xFFFFF3F6)))
+                            }
+                            isMed -> if (isDarkCard) {
+                                Brush.linearGradient(listOf(DarkSurface, Color(0xFF282017)))
+                            } else {
+                                Brush.linearGradient(listOf(Color.White, Color(0xFFFFFBF0)))
+                            }
+                            else -> if (isDarkCard) {
+                                Brush.linearGradient(listOf(DarkSurface, Color(0xFF152524)))
+                            } else {
+                                Brush.linearGradient(listOf(Color.White, Color(0xFFF3FAF7)))
+                            }
+                        }
+                        val prettyDateText = remember(task.date, task.time, task.done, todayKey, lang) {
+                            val shortDate = CMRDefaults.formatIndonesianDate(task.date, "EEE, d MMM").ifBlank { task.date }
+                            when {
+                                task.date == todayKey -> "${CMRLang.tr(lang, "Hari ini", "Today")}, ${task.time}"
+                                !task.done && task.date.isNotBlank() && task.date < todayKey -> "${CMRLang.tr(lang, "Terlewat", "Overdue")} · $shortDate"
+                                else -> "$shortDate · ${task.time}"
+                            }
+                        }
+                        val isOverdue = !task.done && task.date.isNotBlank() && task.date < todayKey
+
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(cardGradient)
                                 .clickable {
                                     if (task.isClassAssignment && task.courseId != null) {
                                         viewModel.setSelectedCourse(task.courseId)
@@ -371,105 +449,329 @@ private fun UnifiedTasksSegment(
                                         viewModel.openSheet(SheetType.Task, task.id)
                                     }
                                 }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (task.isClassAssignment) {
-                                        viewModel.toggleClassAssignment(task.id)
-                                    } else {
-                                        viewModel.toggleTask(task.id)
-                                    }
-                                },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (task.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                                    contentDescription = if (task.done) "Selesai" else "Belum selesai",
-                                    tint = if (task.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            // Crafted Draw-Phase Ornaments: curved left priority ribbon + corner orbital arc + micro-sparkles
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val p = sharedPriorityPulse?.value ?: 0f
+                                val stripeCol = if (task.done) CMRMint else prioFg
+                                drawRoundRect(
+                                    brush = Brush.verticalGradient(
+                                        listOf(stripeCol.copy(alpha = 0.92f), stripeCol.copy(alpha = 0.45f))
+                                    ),
+                                    topLeft = Offset(0f, 14.dp.toPx()),
+                                    size = androidx.compose.ui.geometry.Size(4.5.dp.toPx(), (size.height - 28.dp.toPx()).coerceAtLeast(18.dp.toPx())),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx())
                                 )
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = task.title,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.5.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
-                                        color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f, fill = false)
+                                // Subtle corner geometric orbital ornament
+                                val cornerCenter = Offset(size.width - 10.dp.toPx(), 10.dp.toPx())
+                                drawCircle(
+                                    color = stripeCol.copy(alpha = if (task.done) 0.05f else 0.09f),
+                                    radius = 32.dp.toPx(),
+                                    center = cornerCenter,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                                )
+                                drawCircle(
+                                    color = stripeCol.copy(alpha = if (task.done) 0.04f else 0.06f),
+                                    radius = 52.dp.toPx(),
+                                    center = cornerCenter,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8.dp.toPx())
+                                )
+                                if (!task.done) {
+                                    drawCircle(
+                                        color = stripeCol.copy(alpha = if (isHigh) 0.25f + 0.35f * p else 0.22f),
+                                        radius = 2.4.dp.toPx(),
+                                        center = Offset(size.width - 28.dp.toPx(), 18.dp.toPx())
                                     )
-                                    if (task.isClassAssignment) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                        ) {
+                                }
+                                if (isHigh) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(prioFg.copy(alpha = 0.08f + 0.07f * p), Color.Transparent),
+                                            center = Offset(size.width * 0.90f, size.height * 0.18f),
+                                            radius = size.width * 0.36f
+                                        ),
+                                        radius = size.width * 0.36f,
+                                        center = Offset(size.width * 0.90f, size.height * 0.18f)
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 18.dp, end = 16.dp, top = 15.dp, bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                // Tier 1: Check Circle + Bold Readable Title + Priority Badge
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (task.isClassAssignment) {
+                                                viewModel.toggleClassAssignment(task.id)
+                                            } else {
+                                                viewModel.toggleTask(task.id)
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = if (task.done) CMRMint else Color.Transparent,
+                                        border = BorderStroke(
+                                            width = if (task.done) 0.dp else 1.8.dp,
+                                            color = if (task.done) CMRMint else if (isHigh) prioFg else MaterialTheme.colorScheme.outline
+                                        ),
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(24.dp)
+                                    ) {
+                                        if (task.done) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Selesai",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = task.title,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 15.5.sp,
+                                            lineHeight = 20.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                                            color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (task.description.isNotBlank()) {
                                             Text(
-                                                text = tr("Kelas", "Class"),
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                text = task.description,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = prioBg,
+                                        border = BorderStroke(0.8.dp, prioFg.copy(alpha = 0.24f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            if (isHigh || isMed) {
+                                                Canvas(modifier = Modifier.size(7.dp)) {
+                                                    val p = sharedPriorityPulse?.value ?: 0.5f
+                                                    if (isHigh) {
+                                                        drawCircle(
+                                                            color = prioFg.copy(alpha = (0.45f * (1f - p)).coerceIn(0f, 0.45f)),
+                                                            radius = size.minDimension * (0.45f + 0.55f * p)
+                                                        )
+                                                    }
+                                                    drawCircle(
+                                                        color = prioFg.copy(alpha = 0.72f + 0.28f * p),
+                                                        radius = size.minDimension * 0.36f
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = CMRLang.priorityLabel(task.priority, lang),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = prioFg
                                             )
                                         }
                                     }
                                 }
-                                Text(
-                                    text = "${task.date} · ${task.time} · ${task.label}",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
 
-                            if (!task.done) {
-                                IconButton(
-                                    onClick = { viewModel.startFocusForTask(task.title) },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayCircleOutline,
-                                        contentDescription = tr("Fokus pada tugas ini", "Focus on this task"),
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                // Tier 2: Optional Subtasks Progress Strip & Thumbnail
+                                if (task.subtasksTotal > 0 || task.imageUri != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 34.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (task.subtasksTotal > 0) {
+                                            val subRatio = (task.subtasksDone.toFloat() / task.subtasksTotal.toFloat()).coerceIn(0f, 1f)
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = tr("Progres langkah", "Steps progress"),
+                                                        fontSize = 10.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Text(
+                                                        text = "${task.subtasksDone}/${task.subtasksTotal}",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = if (task.subtasksDone == task.subtasksTotal) CMRMint else prioFg
+                                                    )
+                                                }
+                                                LinearProgressIndicator(
+                                                    progress = { subRatio },
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(5.dp)
+                                                        .clip(CircleShape),
+                                                    color = if (task.subtasksDone == task.subtasksTotal) CMRMint else prioFg,
+                                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (task.imageUri != null) {
+                                            AsyncImage(
+                                                model = task.imageUri,
+                                                contentDescription = tr("Lihat Foto Tugas", "View Task Photo"),
+                                                modifier = Modifier
+                                                    .size(44.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { previewImageUri = task.imageUri }
+                                                    .testTag("tasks_thumbnail_${task.id}"),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                    }
                                 }
-                            }
 
-                            if (task.imageUri != null) {
-                                AsyncImage(
-                                    model = task.imageUri,
-                                    contentDescription = tr("Lihat Foto Tugas", "View Task Photo"),
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { previewImageUri = task.imageUri }
-                                        .testTag("tasks_thumbnail_${task.id}"),
-                                    contentScale = ContentScale.Crop
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                 )
-                            }
 
-                            val (prioBg, prioFg) = cmrPriorityColors(task.priority)
-                            Surface(
-                                shape = CircleShape,
-                                color = prioBg
-                            ) {
-                                Text(
-                                    text = CMRLang.priorityLabel(task.priority, lang),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = prioFg,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
+                                // Tier 3: Natural Schedule Copy + Category Pill + Crisp Focus CTA
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = null,
+                                                tint = if (isOverdue) CMRDanger else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = prettyDateText,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (isOverdue || task.date == todayKey) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isOverdue) CMRDanger else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (task.isClassAssignment) {
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = if (task.isClassAssignment) "${tr("Kelas", "Class")} · ${task.label}" else task.label,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (task.isClassAssignment) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            if (!task.isClassAssignment && task.estimatedMinutes > 0) {
+                                                Text(
+                                                    text = "${task.estimatedMinutes} ${tr("mnt", "min")}",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (!task.submissionUrl.isNullOrBlank()) {
+                                            val ctx = LocalContext.current
+                                            Surface(
+                                                onClick = { openExternalUrl(ctx, task.submissionUrl) { viewModel.showToast(it) } },
+                                                shape = CircleShape,
+                                                color = cmrSkyAccent().copy(alpha = 0.14f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Link, contentDescription = null, tint = cmrSkyAccent(), modifier = Modifier.size(13.dp))
+                                                    Text(tr("Kumpul", "Submit"), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = cmrSkyAccent())
+                                                }
+                                            }
+                                        }
+                                        if (!task.done) {
+                                            Surface(
+                                                onClick = { viewModel.startFocusForTask(task.title, task.estimatedMinutes) },
+                                                shape = CircleShape,
+                                                color = cmrActivePillContainerColor()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.PlayArrow,
+                                                        contentDescription = tr("Fokus pada tugas ini", "Focus on this task"),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                    Text(
+                                                        text = tr("Fokus", "Focus"),
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
