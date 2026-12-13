@@ -3938,7 +3938,10 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
         return (listOf(updatedSession) + filtered).take(25)
     }
 
+    private var userModifiedAgentSessionsLocally = false
+
     fun startNewAgentSession() {
+        userModifiedAgentSessionsLocally = true
         val snap = _state.value
         val updatedSessions = if (snap.agentMessages.isNotEmpty()) {
             val sid = snap.activeAgentSessionId ?: java.util.UUID.randomUUID().toString()
@@ -3955,6 +3958,9 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         persist()
+        currentFirebaseUser()?.let { user ->
+            viewModelScope.launch { userRepository.clearAgentMessages(user.uid) }
+        }
     }
 
     fun selectAgentSession(sessionId: String) {
@@ -3977,16 +3983,24 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteAgentSession(sessionId: String) {
+        userModifiedAgentSessionsLocally = true
+        var deletedWasActive = false
         _state.update { snap ->
             val remaining = snap.agentSessions.filterNot { it.id == sessionId }
             val wasActive = snap.activeAgentSessionId == sessionId
+            deletedWasActive = wasActive
             snap.copy(
                 agentSessions = remaining,
                 agentMessages = if (wasActive) emptyList() else snap.agentMessages,
-                activeAgentSessionId = if (wasActive) null else snap.activeAgentSessionId
+                activeAgentSessionId = if (wasActive) java.util.UUID.randomUUID().toString() else snap.activeAgentSessionId
             )
         }
         persist()
+        if (deletedWasActive) {
+            currentFirebaseUser()?.let { user ->
+                viewModelScope.launch { userRepository.clearAgentMessages(user.uid) }
+            }
+        }
     }
 
     private suspend fun compressImageUriToJpegBytes(uriString: String): ByteArray? = withContext(Dispatchers.IO) {
@@ -4236,7 +4250,15 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearAgentHistory() {
-        _state.update { it.copy(agentMessages = emptyList()) }
+        userModifiedAgentSessionsLocally = true
+        val freshSessionId = java.util.UUID.randomUUID().toString()
+        _state.update {
+            it.copy(
+                agentMessages = emptyList(),
+                agentSessions = emptyList(),
+                activeAgentSessionId = freshSessionId
+            )
+        }
         persist()
         currentFirebaseUser()?.let { user ->
             viewModelScope.launch {
@@ -4653,9 +4675,23 @@ class CMRViewModel(application: Application) : AndroidViewModel(application) {
             userRepository.observeAgentMessages(uid)
                 .catch { /* Keep local state when offline or rules unavailable */ }
                 .collect { remoteMessages ->
-                    if (remoteMessages.isNotEmpty() || hasSeenRemoteMessages) {
-                        if (remoteMessages.isNotEmpty()) hasSeenRemoteMessages = true
-                        _state.update { it.copy(agentMessages = remoteMessages) }
+                    val current = _state.value
+                    // Only hydrate from flat remote collection on clean fresh install when no local sessions exist
+                    if (!userModifiedAgentSessionsLocally &&
+                        !hasSeenRemoteMessages &&
+                        current.agentMessages.isEmpty() &&
+                        current.agentSessions.isEmpty() &&
+                        remoteMessages.isNotEmpty()
+                    ) {
+                        hasSeenRemoteMessages = true
+                        val hydratedId = current.activeAgentSessionId ?: java.util.UUID.randomUUID().toString()
+                        _state.update {
+                            it.copy(
+                                agentMessages = remoteMessages,
+                                activeAgentSessionId = hydratedId,
+                                agentSessions = syncActiveSessionList(it.agentSessions, hydratedId, remoteMessages)
+                            )
+                        }
                         persist()
                     }
                 }

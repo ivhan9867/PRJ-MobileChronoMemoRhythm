@@ -476,23 +476,35 @@ fun CalendarDistinctCard(
 
     val borderStroke = when {
         hasConflict -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = conflictBorderAlpha))
-        ongoingProgress != null -> BorderStroke(1.4.dp, cmrMintAccent().copy(alpha = 0.7f))
+        ongoingProgress != null -> BorderStroke(1.5.dp, cmrMintAccent().copy(alpha = 0.72f))
         isCompletedTask -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-        item.isClassAssignment && !item.isDone -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        item.isTask -> BorderStroke(1.2.dp, accentColor.copy(alpha = if (isDark) 0.40f else 0.30f))
+        else -> BorderStroke(1.dp, accentColor.copy(alpha = if (isDark) 0.28f else 0.20f))
     }
 
     val durationLabel = remember(item.time, item.end, item.isTask) {
         DayTimelineHelper.computeEventDurationLabel(item)
     }
 
+    val surfaceBrush = if (isCompletedTask) {
+        Brush.linearGradient(
+            if (isDark) listOf(Color(0xFF1A1E30), Color(0xFF1F2438))
+            else listOf(Color(0xFFFFFFFF), Color(0xFFF4F6FA))
+        )
+    } else {
+        Brush.linearGradient(
+            if (isDark) listOf(DarkSurface, accentColor.copy(alpha = 0.16f))
+            else listOf(Color.White, cardContainerColor)
+        )
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = cardContainerColor,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = borderStroke,
-        shadowElevation = if (isCompletedTask) 0.dp else 2.dp,
+        shadowElevation = if (isCompletedTask || isDark) 0.dp else 3.dp,
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
@@ -500,26 +512,38 @@ fun CalendarDistinctCard(
             )
             .testTag(if (item.isTask) "calendar_task_card_${item.id}" else "calendar_event_card_${item.id}")
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle decorative pastel corner halo & curved accent ornament (cleanly omitted on muted completed cards)
-            if (!isCompletedTask) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val w = size.width
-                    val h = size.height
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(surfaceBrush)
+        ) {
+            // Crafted draw-phase ornaments: left gradient ribbon + subtle orbital corner arc
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val barCol = if (isCompletedTask) CMRMint else accentColor
+                drawRoundRect(
+                    brush = Brush.verticalGradient(listOf(barCol.copy(alpha = 0.92f), barCol.copy(alpha = 0.45f))),
+                    topLeft = Offset(0f, 12.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(4.5.dp.toPx(), (h - 24.dp.toPx()).coerceAtLeast(16.dp.toPx())),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                )
+                if (!isCompletedTask) {
+                    val corner = Offset(w - 10.dp.toPx(), 10.dp.toPx())
                     drawCircle(
-                        color = accentColor.copy(alpha = 0.08f),
-                        radius = h * 0.68f,
-                        center = Offset(w * 0.96f, h * 0.14f)
+                        brush = Brush.radialGradient(
+                            colors = listOf(accentColor.copy(alpha = if (isDark) 0.14f else 0.09f), Color.Transparent),
+                            center = corner,
+                            radius = h * 0.85f
+                        ),
+                        radius = h * 0.85f,
+                        center = corner
                     )
                     drawCircle(
-                        color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.35f),
-                        radius = h * 0.34f,
-                        center = Offset(w * 0.90f, h * 0.84f)
-                    )
-                    drawCircle(
-                        color = accentColor.copy(alpha = 0.14f),
-                        radius = 4.dp.toPx(),
-                        center = Offset(w * 0.84f, h * 0.22f)
+                        color = accentColor.copy(alpha = if (isDark) 0.16f else 0.12f),
+                        radius = 28.dp.toPx(),
+                        center = corner,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
                     )
                 }
             }
@@ -528,41 +552,64 @@ fun CalendarDistinctCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                    .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Distinct Leading Visual Anchor:
-                // - Tasks -> Interactive Animated Checkbox
-                // - Events -> Solid Colored Vertical Accent Bar (+ optional Time Column when outside timeline)
+                // - Tasks -> Tactile Filled/Bordered Check Circle
+                // - Events -> Clean Category Icon Badge
                 if (item.isTask) {
-                    IconButton(
+                    Surface(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleTask?.invoke()
+                            if (onToggleTask != null) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onToggleTask()
+                            }
                         },
-                        enabled = onToggleTask != null,
+                        shape = CircleShape,
+                        color = if (item.isDone) CMRMint else Color.Transparent,
+                        border = BorderStroke(
+                            width = if (item.isDone) 0.dp else 1.8.dp,
+                            color = if (item.isDone) CMRMint else accentColor
+                        ),
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(24.dp)
                             .scale(checkScale)
                             .testTag("calendar_task_toggle_${item.id}")
                     ) {
-                        Icon(
-                            imageVector = if (item.isDone) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                            contentDescription = if (item.isDone) "Tugas selesai" else "Tandai tugas selesai",
-                            tint = if (item.isDone) CMRMint else accentColor,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        if (item.isDone) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Tugas selesai",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
                     }
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .fillMaxHeight()
-                            .defaultMinSize(minHeight = 40.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(accentColor)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = accentColor.copy(alpha = if (isDark) 0.20f else 0.13f),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = when {
+                                    item.isOnline -> Icons.Default.Videocam
+                                    item.type.equals("Kelas", true) -> Icons.Default.School
+                                    item.type.equals("Belajar", true) -> Icons.Default.MenuBook
+                                    item.type.equals("Tidur", true) -> Icons.Default.Bedtime
+                                    else -> Icons.Default.Event
+                                },
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
 
                 // Optional Time Block (shown in Minggu & Agenda views where there's no left timeline gutter)

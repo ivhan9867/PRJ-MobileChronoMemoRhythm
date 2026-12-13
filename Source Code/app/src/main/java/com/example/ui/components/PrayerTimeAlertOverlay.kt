@@ -27,11 +27,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,6 +55,7 @@ import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.tr
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -149,17 +155,30 @@ fun PrayerTimeAlertOverlay(
     val ripplePhase = inf.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
         label = "alert_ripple"
     )
     val shimmerPhase = inf.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart),
         label = "alert_shimmer"
+    )
+    val driftPhase = inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(18_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "alert_drift"
     )
 
     val mosquePath = remember { Path() }
+    val cloudPath = remember { Path() }
+    val rayPath = remember { Path() }
+    val moonOuter = remember { Path() }
+    val moonCut = remember { Path() }
+    val moonCrescent = remember { Path() }
+    val starPath = remember { Path() }
+    val birdPath = remember { Path() }
 
     val handleDismissSuccess: () -> Unit = {
         if (!dismissed) {
@@ -180,59 +199,239 @@ fun PrayerTimeAlertOverlay(
             .background(Brush.verticalGradient(listOf(palette.skyTop, palette.skyMid, palette.skyBot)))
             .testTag("prayer_time_alert_overlay")
     ) {
-        // Living Celestial Ripple + Mosque Horizon Canvas (0-alloc)
+        // 5-Time Unique Artistic Celestial Atmosphere + Painterly Clouds + Mosque Horizon (0-alloc)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val cx = w * 0.5f
-            val cy = h * 0.34f
+            val cy = when (prayerName) {
+                "Dzuhur" -> h * 0.28f
+                "Ashar" -> h * 0.34f
+                "Maghrib" -> h * 0.38f
+                else -> h * 0.31f
+            }
             val pulse = 0.94f + 0.08f * sin(shimmerPhase.value)
+            val drift = driftPhase.value
+            val twinkle = shimmerPhase.value
 
-            // Gentle twinkling stars for Subuh / Maghrib / Isya
+            // 1. Unique Horizon Glows for Subuh, Ashar, Maghrib
+            when (prayerName) {
+                "Subuh" -> drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFFFDE68A).copy(alpha = 0.25f * pulse), Color(0xFFC4B5FD).copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(cx, h * 0.88f),
+                        radius = w * 0.85f
+                    ),
+                    radius = w * 0.85f,
+                    center = Offset(cx, h * 0.88f)
+                )
+                "Ashar" -> drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFFFDE68A).copy(alpha = 0.30f * pulse), Color(0xFFFB923C).copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(w * 0.72f, h * 0.82f),
+                        radius = w * 0.80f
+                    ),
+                    radius = w * 0.80f,
+                    center = Offset(w * 0.72f, h * 0.82f)
+                )
+                "Maghrib" -> drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFFFDBA74).copy(alpha = 0.44f * pulse), Color(0xFFF472B6).copy(alpha = 0.24f), Color.Transparent),
+                        center = Offset(cx, h * 0.86f),
+                        radius = w * 0.84f
+                    ),
+                    radius = w * 0.84f,
+                    center = Offset(cx, h * 0.86f)
+                )
+            }
+
+            // 2. Diamond 4-Point Stars, Constellations (Isya) & Shooting Star (Subuh/Isya)
             if (palette.isNight) {
+                if (prayerName == "Isya") {
+                    val cPts = listOf(
+                        Offset(w * 0.14f, h * 0.16f),
+                        Offset(w * 0.28f, h * 0.11f),
+                        Offset(w * 0.40f, h * 0.19f),
+                        Offset(w * 0.74f, h * 0.13f),
+                        Offset(w * 0.88f, h * 0.22f)
+                    )
+                    drawLine(Color.White.copy(alpha = 0.16f), cPts[0], cPts[1], strokeWidth = 1.dp.toPx())
+                    drawLine(Color.White.copy(alpha = 0.16f), cPts[1], cPts[2], strokeWidth = 1.dp.toPx())
+                    drawLine(Color.White.copy(alpha = 0.14f), cPts[3], cPts[4], strokeWidth = 1.dp.toPx())
+                }
                 val starPts = arrayOf(
-                    0.12f to 0.12f, 0.28f to 0.19f, 0.72f to 0.14f, 0.86f to 0.22f,
-                    0.18f to 0.32f, 0.82f to 0.36f, 0.42f to 0.10f, 0.62f to 0.24f
+                    0.12f to 0.11f, 0.28f to 0.18f, 0.72f to 0.13f, 0.86f to 0.20f,
+                    0.18f to 0.29f, 0.82f to 0.33f, 0.42f to 0.09f, 0.62f to 0.22f,
+                    0.10f to 0.39f, 0.90f to 0.39f
                 )
                 for (i in starPts.indices) {
                     val (fx, fy) = starPts[i]
-                    val a = 0.30f + 0.60f * ((sin(shimmerPhase.value + i * 1.1f) + 1f) * 0.5f)
-                    drawCircle(Color.White.copy(alpha = a), 2.2.dp.toPx(), Offset(w * fx, h * fy))
+                    val wave = 0.32f + 0.65f * ((sin(twinkle + i * 1.1f) + 1f) * 0.5f)
+                    val pt = Offset(w * fx, h * fy)
+                    if (i % 3 == 0) {
+                        drawAlertDiamondStar(pt, 4.2.dp.toPx() * (0.85f + 0.25f * wave), Color.White.copy(alpha = wave), starPath)
+                    } else {
+                        drawCircle(Color.White.copy(alpha = wave), 1.8.dp.toPx(), pt)
+                    }
+                }
+                if (prayerName == "Subuh") {
+                    // Bright Morning Star (Venus)
+                    val venus = Offset(w * 0.20f, h * 0.23f)
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(Color(0xFFE0F2FE).copy(alpha = 0.44f), Color.Transparent), venus, 16.dp.toPx()),
+                        radius = 16.dp.toPx(),
+                        center = venus
+                    )
+                    drawAlertDiamondStar(venus, 5.5.dp.toPx(), Color.White.copy(alpha = 0.95f), starPath)
+                }
+                if (prayerName == "Subuh" || prayerName == "Isya") {
+                    val mPhase = ripplePhase.value
+                    if (mPhase < 0.28f) {
+                        val mt = mPhase / 0.28f
+                        val ma = sin(mt * PI).toFloat().coerceIn(0f, 1f)
+                        val sx = w * 0.84f - mt * w * 0.34f
+                        val sy = h * 0.12f + mt * h * 0.14f
+                        drawLine(
+                            brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.9f * ma), Color.Transparent), Offset(sx, sy), Offset(sx + w * 0.14f, sy - h * 0.06f)),
+                            start = Offset(sx, sy),
+                            end = Offset(sx + w * 0.14f, sy - h * 0.06f),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
             }
 
-            // 3 expanding peaceful concentric ripple waves
+            // 3. Three peaceful expanding concentric celestial ripple waves
             for (i in 0 until 3) {
                 val p = (ripplePhase.value + i * 0.333f) % 1f
-                val r = w * (0.14f + p * 0.34f)
-                val alpha = (1f - p) * 0.34f
+                val r = w * (0.14f + p * 0.32f)
+                val alpha = (1f - p) * 0.30f
                 drawCircle(
                     color = palette.accent.copy(alpha = alpha),
                     radius = r,
                     center = Offset(cx, cy),
-                    style = Stroke(width = 2.dp.toPx())
+                    style = Stroke(width = 1.6.dp.toPx())
                 )
             }
 
-            // Soft celestial glow + Sun or Crescent Moon
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.accent.copy(alpha = 0.42f * pulse), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = w * 0.28f * pulse
-                ),
-                radius = w * 0.28f * pulse,
-                center = Offset(cx, cy)
-            )
+            // 4. Artistic Celestial Body: Radiant Sun (Dzuhur/Ashar) OR True Geometric Crescent Moon (Subuh/Maghrib/Isya)
             if (palette.isNight) {
                 val moonR = w * 0.105f
-                drawCircle(palette.accent, moonR, Offset(cx, cy))
-                drawCircle(palette.skyMid, moonR * 0.88f, Offset(cx - moonR * 0.36f, cy - moonR * 0.20f))
+                val moonCenter = Offset(cx, cy)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to palette.accent.copy(alpha = 0.38f * pulse),
+                            0.45f to palette.accent.copy(alpha = 0.12f * pulse),
+                            1.0f to Color.Transparent
+                        ),
+                        center = moonCenter,
+                        radius = w * 0.32f * pulse
+                    ),
+                    radius = w * 0.32f * pulse,
+                    center = moonCenter
+                )
+                drawCircle(palette.accent.copy(alpha = 0.08f), moonR * 0.96f, moonCenter)
+                moonOuter.reset()
+                moonOuter.addOval(Rect(moonCenter.x - moonR, moonCenter.y - moonR, moonCenter.x + moonR, moonCenter.y + moonR))
+                val shiftX = moonR * (if (prayerName == "Isya") 0.38f else 0.46f)
+                val shiftY = -moonR * 0.22f
+                val cutR = moonR * 0.88f
+                moonCut.reset()
+                moonCut.addOval(Rect(moonCenter.x - shiftX - cutR, moonCenter.y + shiftY - cutR, moonCenter.x - shiftX + cutR, moonCenter.y + shiftY + cutR))
+                moonCrescent.reset()
+                moonCrescent.op(moonOuter, moonCut, PathOperation.Difference)
+                drawPath(
+                    path = moonCrescent,
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.White, palette.accent),
+                        start = Offset(moonCenter.x, moonCenter.y - moonR),
+                        end = Offset(moonCenter.x, moonCenter.y + moonR)
+                    )
+                )
+                drawAlertDiamondStar(Offset(moonCenter.x - moonR * 1.15f, moonCenter.y - moonR * 0.50f), 4.5.dp.toPx() * pulse, Color.White.copy(alpha = 0.88f), starPath)
             } else {
-                drawCircle(palette.accent, w * 0.115f, Offset(cx, cy))
+                val sunCenter = Offset(cx, cy)
+                val isDzuhur = prayerName == "Dzuhur"
+                val sunCore = if (isDzuhur) Color(0xFFFFFDF0) else Color(0xFFFFE4A0)
+                val sunLimb = if (isDzuhur) Color(0xFFFDE047) else Color(0xFFFB923C)
+                // Tapered crepuscular sunbeams
+                val rayCount = 8
+                val baseAngle = drift * 180f
+                val innerR = w * 0.10f
+                val outerR = w * (0.36f + 0.03f * sin(twinkle))
+                for (i in 0 until rayCount) {
+                    val deg = baseAngle + i * (360f / rayCount)
+                    val spread = if (i % 2 == 0) 9.5 else 6.0
+                    val radL = (deg - spread) * (PI / 180.0)
+                    val radR = (deg + spread) * (PI / 180.0)
+                    rayPath.reset()
+                    rayPath.moveTo(sunCenter.x + (cos(radL) * innerR).toFloat(), sunCenter.y + (sin(radL) * innerR).toFloat())
+                    rayPath.lineTo(sunCenter.x + (cos(radL) * outerR).toFloat(), sunCenter.y + (sin(radL) * outerR).toFloat())
+                    rayPath.lineTo(sunCenter.x + (cos(radR) * outerR).toFloat(), sunCenter.y + (sin(radR) * outerR).toFloat())
+                    rayPath.lineTo(sunCenter.x + (cos(radR) * innerR).toFloat(), sunCenter.y + (sin(radR) * innerR).toFloat())
+                    rayPath.close()
+                    drawPath(
+                        path = rayPath,
+                        brush = Brush.radialGradient(
+                            colors = listOf(sunCore.copy(alpha = if (isDzuhur) 0.26f else 0.18f), Color.Transparent),
+                            center = sunCenter,
+                            radius = outerR
+                        )
+                    )
+                }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to sunCore.copy(alpha = 0.56f),
+                            0.35f to sunLimb.copy(alpha = 0.26f),
+                            1.0f to Color.Transparent
+                        ),
+                        center = sunCenter,
+                        radius = w * 0.34f * pulse
+                    ),
+                    radius = w * 0.34f * pulse,
+                    center = sunCenter
+                )
+                val discR = w * 0.11f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, sunCore, sunLimb),
+                        center = Offset(sunCenter.x - discR * 0.2f, sunCenter.y - discR * 0.2f),
+                        radius = discR * 1.15f
+                    ),
+                    radius = discR,
+                    center = sunCenter
+                )
             }
 
-            // Mosque silhouette framing the bottom horizon
+            // 5. Painterly Volumetric Clouds tailored to each of the 5 Prayer Times
+            val (cTop, cBot) = when (prayerName) {
+                "Subuh" -> Color(0xFFE9D5FF).copy(alpha = 0.26f) to Color(0xFF6366F1).copy(alpha = 0.14f)
+                "Dzuhur" -> Color.White.copy(alpha = 0.72f) to Color(0xFFBAE6FD).copy(alpha = 0.42f)
+                "Ashar" -> Color(0xFFFEF3C7).copy(alpha = 0.62f) to Color(0xFFFB923C).copy(alpha = 0.28f)
+                "Maghrib" -> Color(0xFFFDBA74).copy(alpha = 0.48f) to Color(0xFF6B21A8).copy(alpha = 0.32f)
+                else -> Color(0xFFC7D2FE).copy(alpha = 0.16f) to Color(0xFF1E1B4B).copy(alpha = 0.22f)
+            }
+            drawAlertPainterlyCloud(w, h * 0.22f, drift, 1.05f, cTop, cBot, cloudPath)
+            drawAlertPainterlyCloud(w, h * 0.44f, (drift + 0.52f) % 1f, 0.86f, cTop, cBot, cloudPath)
+
+            // Gliding birds & warm golden motes unique to Ashar
+            if (prayerName == "Ashar") {
+                for (b in 0 until 4) {
+                    val bx = ((drift * 1.4f + b * 0.11f) % 1.24f - 0.12f) * w
+                    val by = h * (0.24f + b * 0.045f) + sin(twinkle * 2f + b).toFloat() * 5.dp.toPx()
+                    val flap = sin(twinkle * 3.2f + b * 1.4f).toFloat() * 4.dp.toPx()
+                    birdPath.reset()
+                    birdPath.moveTo(bx - 10.dp.toPx(), by + flap)
+                    birdPath.quadraticTo(bx - 4.dp.toPx(), by - 5.dp.toPx(), bx, by)
+                    birdPath.quadraticTo(bx + 4.dp.toPx(), by - 5.dp.toPx(), bx + 10.dp.toPx(), by + flap)
+                    drawPath(birdPath, Color(0xFF5A2E36).copy(alpha = 0.62f), style = Stroke(1.7.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+
+            // 6. Mosque silhouette framing the bottom horizon + glowing night windows
             val base = h
             val rim = h - h * 0.13f
             mosquePath.reset()
@@ -253,7 +452,14 @@ fun PrayerTimeAlertOverlay(
             mosquePath.lineTo(w, rim)
             mosquePath.lineTo(w, base)
             mosquePath.close()
-            drawPath(mosquePath, palette.silhouette.copy(alpha = 0.86f))
+            drawPath(mosquePath, palette.silhouette.copy(alpha = 0.90f))
+
+            if (palette.isNight) {
+                val winCol = Color(0xFFFDE68A).copy(alpha = 0.72f * pulse)
+                listOf(w * 0.19f to rim - h * 0.07f, w * 0.46f to rim - h * 0.03f, w * 0.54f to rim - h * 0.03f, w * 0.81f to rim - h * 0.07f).forEach { (wx, wy) ->
+                    drawRoundRect(winCol, Offset(wx - 3.dp.toPx(), wy - 5.dp.toPx()), Size(6.dp.toPx(), 10.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()))
+                }
+            }
         }
 
         // Foreground Content + Slide-to-Dismiss Pill
@@ -519,4 +725,50 @@ private fun triggerSinglePrayerVibration(context: Context) {
     } catch (_: Exception) {
         // Ignore if vibrator hardware or permission is unavailable
     }
+}
+
+private fun DrawScope.drawAlertDiamondStar(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    path: Path
+) {
+    val inner = radius * 0.26f
+    path.reset()
+    path.moveTo(center.x, center.y - radius)
+    path.quadraticTo(center.x + inner, center.y - inner, center.x + radius, center.y)
+    path.quadraticTo(center.x + inner, center.y + inner, center.x, center.y + radius)
+    path.quadraticTo(center.x - inner, center.y + inner, center.x - radius, center.y)
+    path.quadraticTo(center.x - inner, center.y - inner, center.x, center.y - radius)
+    path.close()
+    drawPath(path, color = color)
+}
+
+private fun DrawScope.drawAlertPainterlyCloud(
+    w: Float,
+    cy: Float,
+    phase: Float,
+    scale: Float,
+    topColor: Color,
+    bottomColor: Color,
+    cloudPath: Path
+) {
+    val span = w + 220.dp.toPx()
+    val cx = (phase % 1f) * span - 110.dp.toPx()
+    val unit = 32.dp.toPx() * scale
+    val baseY = cy + unit * 0.42f
+    val topY = cy - unit * 0.85f
+
+    cloudPath.reset()
+    cloudPath.moveTo(cx - unit * 1.65f, baseY)
+    cloudPath.cubicTo(cx - unit * 1.92f, baseY, cx - unit * 1.90f, cy - unit * 0.10f, cx - unit * 1.32f, cy - unit * 0.16f)
+    cloudPath.cubicTo(cx - unit * 1.24f, cy - unit * 0.68f, cx - unit * 0.56f, cy - unit * 0.86f, cx - unit * 0.14f, cy - unit * 0.56f)
+    cloudPath.cubicTo(cx + unit * 0.18f, cy - unit * 0.94f, cx + unit * 0.96f, cy - unit * 0.78f, cx + unit * 1.06f, cy - unit * 0.22f)
+    cloudPath.cubicTo(cx + unit * 1.62f, cy - unit * 0.20f, cx + unit * 1.84f, baseY, cx + unit * 1.50f, baseY)
+    cloudPath.close()
+
+    drawPath(
+        path = cloudPath,
+        brush = Brush.verticalGradient(colors = listOf(topColor, bottomColor), startY = topY, endY = baseY)
+    )
 }

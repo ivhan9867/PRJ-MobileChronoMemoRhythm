@@ -2271,68 +2271,52 @@ fun CourseCard(
                     )
             )
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Row 1: Class Code Pill (left, ellipsized cleanly) + Crisp 32dp Icon Actions (right, never wraps!)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = if (onCopyLinkClick != null) {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.22f))
-                                    .clickable { onCopyLinkClick() }
-                                    .padding(vertical = 5.dp, horizontal = 11.dp)
-                                    .testTag("copy_class_link_${course.id}")
-                            } else {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.22f))
-                                    .padding(vertical = 5.dp, horizontal = 11.dp)
-                            }
-                        ) {
-                            Text(
-                                text = "KODE ${course.code}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                letterSpacing = 0.9.sp
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.20f))
+                            .then(
+                                if (onCopyLinkClick != null) {
+                                    Modifier
+                                        .clickable { onCopyLinkClick() }
+                                        .testTag("copy_class_link_${course.id}")
+                                } else Modifier
                             )
-                            if (onCopyLinkClick != null) {
-                                Icon(
-                                    imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = "Salin link undangan kelas ${course.name}",
-                                    tint = Color.White.copy(alpha = 0.92f),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-
-                        if (isUserAdmin != null) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.Black.copy(alpha = 0.28f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.32f))
-                            ) {
-                                Text(
-                                    text = if (isUserAdmin) "Admin Circle" else "Member",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                            .padding(vertical = 5.dp, horizontal = 11.dp)
+                    ) {
+                        Text(
+                            text = "KODE ${course.code}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            letterSpacing = 0.8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (onCopyLinkClick != null) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Salin link undangan kelas ${course.name}",
+                                tint = Color.White.copy(alpha = 0.92f),
+                                modifier = Modifier.size(12.dp)
+                            )
                         }
                     }
+
+                    Spacer(modifier = Modifier.weight(0.01f))
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2344,24 +2328,14 @@ fun CourseCard(
                                 shape = CircleShape,
                                 color = Color.White.copy(alpha = 0.24f),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.36f)),
-                                modifier = Modifier.height(32.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Palette,
                                         contentDescription = tr("Ubah tema kartu kelas", "Change class card theme"),
                                         tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = tr("Tema", "Theme"),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -2371,7 +2345,7 @@ fun CourseCard(
                             Surface(
                                 onClick = onShareClick,
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.24f),
+                                color = Color.White.copy(alpha = 0.22f),
                                 modifier = Modifier
                                     .size(32.dp)
                                     .testTag("share_class_card_button_${course.id}")
@@ -2381,7 +2355,7 @@ fun CourseCard(
                                         imageVector = Icons.Default.Share,
                                         contentDescription = "Bagikan link kelas ${course.name}",
                                         tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -2391,7 +2365,7 @@ fun CourseCard(
                             Surface(
                                 onClick = onLeaveClick,
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.20f),
+                                color = Color.White.copy(alpha = 0.18f),
                                 modifier = Modifier
                                     .size(32.dp)
                                     .testTag("leave_class_card_button_${course.id}")
@@ -2401,22 +2375,43 @@ fun CourseCard(
                                         imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                                         contentDescription = "Keluar kelas ${course.name}",
                                         tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
                         }
                     }
                 }
-                Text(
-                    text = course.name,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 26.sp
-                )
+
+                // Row 2: Class Name + Clean Role Badge
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = course.name,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 26.sp
+                    )
+                    if (isUserAdmin != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.26f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.32f))
+                        ) {
+                            Text(
+                                text = if (isUserAdmin) "Admin Circle" else "Member",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Row 3: Teacher Name + Clickable Members Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2426,11 +2421,12 @@ fun CourseCard(
                         text = course.teacher.ifBlank { tr("Circle Kelas", "Class Circle") },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = Color.White.copy(alpha = 0.90f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    Spacer(Modifier.width(8.dp))
                     Surface(
                         onClick = { onMembersClick?.invoke() ?: onClick() },
                         shape = CircleShape,

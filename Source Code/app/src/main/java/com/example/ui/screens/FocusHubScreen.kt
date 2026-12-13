@@ -376,55 +376,56 @@ private fun UnifiedTasksSegment(
                         state = dismissState,
                         enableDismissFromEndToStart = false,
                         backgroundContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(cmrMintAccent().copy(alpha = 0.16f))
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd || dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(cmrMintAccent().copy(alpha = 0.18f))
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterStart
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = cmrMintAccent(),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = if (task.done) tr("Buka kembali", "Reopen") else tr("Tandai selesai", "Mark done"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cmrMintAccent()
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = cmrMintAccent(),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = if (task.done) tr("Buka kembali", "Reopen") else tr("Tandai selesai", "Mark done"),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cmrMintAccent()
+                                        )
+                                    }
                                 }
                             }
                         }
                     ) {
                         val isDarkCard = MaterialTheme.colorScheme.background == DarkBg
                         val cardGradient = when {
-                            task.done -> Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.surface,
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
-                                )
-                            )
-                            isHigh -> if (isDarkCard) {
-                                Brush.linearGradient(listOf(DarkSurface, Color(0xFF2E1724)))
+                            task.done -> if (isDarkCard) {
+                                Brush.linearGradient(listOf(Color(0xFF1A1E30), Color(0xFF1F2438)))
                             } else {
-                                Brush.linearGradient(listOf(Color.White, Color(0xFFFFF3F6)))
+                                Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6F7FB)))
+                            }
+                            isHigh -> if (isDarkCard) {
+                                Brush.linearGradient(listOf(Color(0xFF1F1A2C), Color(0xFF331826)))
+                            } else {
+                                Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF1F4)))
                             }
                             isMed -> if (isDarkCard) {
-                                Brush.linearGradient(listOf(DarkSurface, Color(0xFF282017)))
+                                Brush.linearGradient(listOf(Color(0xFF1E1D2E), Color(0xFF2E2418)))
                             } else {
-                                Brush.linearGradient(listOf(Color.White, Color(0xFFFFFBF0)))
+                                Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF8EA)))
                             }
                             else -> if (isDarkCard) {
-                                Brush.linearGradient(listOf(DarkSurface, Color(0xFF152524)))
+                                Brush.linearGradient(listOf(Color(0xFF1A1F2E), Color(0xFF172826)))
                             } else {
-                                Brush.linearGradient(listOf(Color.White, Color(0xFFF3FAF7)))
+                                Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1F9F6)))
                             }
                         }
                         val prettyDateText = remember(task.date, task.time, task.done, todayKey, lang) {
@@ -440,6 +441,7 @@ private fun UnifiedTasksSegment(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface)
                                 .background(cardGradient)
                                 .clickable {
                                     if (task.isClassAssignment && task.courseId != null) {

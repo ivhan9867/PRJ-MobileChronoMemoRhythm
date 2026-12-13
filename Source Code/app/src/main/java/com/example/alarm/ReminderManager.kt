@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.PrayerAlertActivity
 import com.example.R
 import com.example.data.CMRDefaults
 import com.example.data.CMRRepository
@@ -595,13 +596,23 @@ object ReminderScheduler {
             if (!granted) return
         }
 
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            if (openSheet != null) putExtra(EXTRA_OPEN_SHEET, openSheet)
-            if (openRoute != null) putExtra(EXTRA_OPEN_ROUTE, openRoute)
-            if (prayerName != null) putExtra(EXTRA_PRAYER_NAME, prayerName)
-            if (prayerTime != null) putExtra(EXTRA_PRAYER_TIME, prayerTime)
-            if (prayerCity != null) putExtra(EXTRA_PRAYER_CITY, prayerCity)
+        val isPrayerFullScreen = openRoute == ROUTE_PRAYER_ALERT && !prayerName.isNullOrBlank()
+        val launchIntent = if (isPrayerFullScreen) {
+            Intent(context, PrayerAlertActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_PRAYER_NAME, prayerName)
+                if (prayerTime != null) putExtra(EXTRA_PRAYER_TIME, prayerTime)
+                if (prayerCity != null) putExtra(EXTRA_PRAYER_CITY, prayerCity)
+            }
+        } else {
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (openSheet != null) putExtra(EXTRA_OPEN_SHEET, openSheet)
+                if (openRoute != null) putExtra(EXTRA_OPEN_ROUTE, openRoute)
+                if (prayerName != null) putExtra(EXTRA_PRAYER_NAME, prayerName)
+                if (prayerTime != null) putExtra(EXTRA_PRAYER_TIME, prayerTime)
+                if (prayerCity != null) putExtra(EXTRA_PRAYER_CITY, prayerCity)
+            }
         }
         val contentPendingIntent = PendingIntent.getActivity(
             context,
@@ -616,9 +627,14 @@ object ReminderScheduler {
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(if (isPrayerFullScreen) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)
+
+        if (isPrayerFullScreen) {
+            builder.setFullScreenIntent(contentPendingIntent, true)
+        }
 
         if (singleVibrationOnly) {
             builder.setVibrate(longArrayOf(0L, 350L))

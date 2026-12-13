@@ -57,9 +57,10 @@ class AgendaAgentService(
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(14, TimeUnit.SECONDS)
-            .writeTimeout(8, TimeUnit.SECONDS)
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(11, TimeUnit.SECONDS)
+            .writeTimeout(6, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
     }
 
@@ -188,6 +189,18 @@ class AgendaAgentService(
             "$userPrompt"
         """.trimIndent()
 
+        // 0. Ultra-Fast Context-Aware Path (<30ms) for pure short greetings / thanks (no image)
+        if (attachedImageBytes == null) {
+            tryFastSmalltalkReply(
+                userPrompt = userPrompt,
+                todayStr = todayStr,
+                currentEvents = currentEvents,
+                currentTasks = currentTasks,
+                language = language
+            )?.let { return it }
+        }
+
+        val trimmedHistory = conversationHistory.takeLast(6)
         var lastErrorReason: String? = null
         val modelsToTry = modelChain.map { it.trim() }.filter { it.isNotBlank() }.distinct()
             .ifEmpty { DEFAULT_MODEL_CHAIN }
@@ -201,11 +214,11 @@ class AgendaAgentService(
             } ?: baseRestModels
             for (modelName in restModelsToTry) {
                 try {
-                    val jsonText = withTimeout(if (attachedImageBytes != null) 18_000L else 13_500L) {
+                    val jsonText = withTimeout(if (attachedImageBytes != null) 15_000L else 10_000L) {
                         callGeminiRestApi(
                             apiKey = apiKey,
                             modelName = modelName,
-                            history = conversationHistory,
+                            history = trimmedHistory,
                             currentTurnText = currentTurnText,
                             attachedImageBytes = attachedImageBytes,
                             attachedImageMimeType = attachedImageMimeType
@@ -237,14 +250,14 @@ class AgendaAgentService(
         }
 
         // 2. Dual-Mode Priority 2: Firebase AI Logic cloud model chain
-        val contents = buildMultiTurnContents(conversationHistory, currentTurnText, attachedImageBytes)
+        val contents = buildMultiTurnContents(trimmedHistory, currentTurnText, attachedImageBytes)
         val fbModelsToTry = preferredFirebaseModel?.let { pref ->
             (listOf(pref) + modelsToTry).distinct()
         } ?: modelsToTry
         for (modelName in fbModelsToTry) {
             try {
                 val generativeModel = getOrCreateModel(modelName)
-                val response = withTimeout(if (attachedImageBytes != null) 18_000L else 14_000L) {
+                val response = withTimeout(if (attachedImageBytes != null) 15_500L else 10_500L) {
                     generativeModel.generateContent(contents)
                 }
                 val jsonText = response.text
@@ -281,6 +294,44 @@ class AgendaAgentService(
             fallbackReason = lastErrorReason ?: if (language == "en") "Unable to reach AI server" else "Tidak terhubung ke server AI",
             language = language
         )
+    }
+
+    private fun tryFastSmalltalkReply(
+        userPrompt: String,
+        todayStr: String,
+        currentEvents: List<CalendarEventItem>,
+        currentTasks: List<TaskItem>,
+        language: String
+    ): AgentAgendaResult? {
+        val norm = userPrompt.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9\\s]"), "").trim()
+        if (norm.isBlank() || norm.length > 26) return null
+        val isGreeting = norm in setOf(
+            "halo", "hai", "hi", "hello", "hey", "helo", "hallo", "p", "tes", "test",
+            "selamat pagi", "selamat siang", "selamat sore", "selamat malam",
+            "pagi", "siang", "sore", "malam", "halo capi", "hai capi", "hi capi"
+        )
+        val isThanks = norm in setOf(
+            "makasih", "terima kasih", "terimakasih", "thanks", "thank you", "thx", "oke", "ok", "siap", "mantap"
+        )
+        if (!isGreeting && !isThanks) return null
+
+        val todayEventsCount = currentEvents.count { it.date == todayStr }
+        val activeTasksCount = currentTasks.count { !it.done }
+        val isEn = language.equals("en", ignoreCase = true)
+
+        val msg = when {
+            isThanks -> if (isEn) {
+                "You're welcome! Whenever you want to organize schedules, tasks, or scan a timetable photo, Capi is right here."
+            } else {
+                "Sama-sama! Kapan pun kamu butuh merapikan jadwal, menyusun tugas, atau membaca foto jadwal kuliah, Capi siap bantu."
+            }
+            else -> if (isEn) {
+                "Hi! I'm Capi. Today you have $todayEventsCount scheduled event(s) and $activeTasksCount active task(s). Want me to plan your study blocks or scan a schedule image?"
+            } else {
+                "Halo! Aku Capi. Hari ini kamu punya $todayEventsCount agenda dan $activeTasksCount tugas aktif. Mau Capi bantu susun jadwal belajar atau baca foto jadwalmu?"
+            }
+        }
+        return AgentAgendaResult(replyMessage = msg, modelUsed = "Capi Fast")
     }
 
     private suspend fun callGeminiRestApi(
