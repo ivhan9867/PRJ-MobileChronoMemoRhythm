@@ -9,7 +9,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -647,6 +649,68 @@ object ReminderScheduler {
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
         } catch (_: SecurityException) {}
+    }
+
+    fun canShowFullScreenPrayerAlert(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return true
+        return nm.canUseFullScreenIntent()
+    }
+
+    fun openFullScreenIntentSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                // Fallback ignored
+            }
+        }
+    }
+
+    /**
+     * Schedules a real 5-second test prayer alarm so the user can lock the screen or go to Home
+     * and verify that PrayerAlertActivity pops up full-screen outside the app.
+     */
+    fun scheduleTestPrayerAlert(
+        context: Context,
+        prayerName: String,
+        prayerTime: String,
+        cityName: String,
+        delaySeconds: Int = 5
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val triggerAt = System.currentTimeMillis() + delaySeconds.coerceIn(2, 30) * 1000L
+        val intent = Intent(context, ReminderBroadcastReceiver::class.java).apply {
+            putExtra(EXTRA_ITEM_ID, 999_999L)
+            putExtra(EXTRA_ITEM_TYPE, TYPE_PRAYER_TIME)
+            putExtra(EXTRA_TITLE, "Waktu Sholat $prayerName Telah Tiba")
+            putExtra(EXTRA_MESSAGE, "Saatnya menunaikan sholat $prayerName ($prayerTime) · $cityName")
+            putExtra(EXTRA_DATE_KEY, CMRDefaults.toDateKey())
+            putExtra(EXTRA_PRAYER_NAME, prayerName)
+            putExtra(EXTRA_PRAYER_TIME, prayerTime)
+            putExtra(EXTRA_PRAYER_CITY, cityName)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            NOTIF_ID_PRAYER_BASE + 99,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        } catch (_: SecurityException) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        }
     }
 }
 

@@ -594,6 +594,52 @@ fun PrayerScreen(
                         Text(tr("Atur Jadwal", "Plan Day"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+
+                // Live 5-second Full-Screen Push Prayer Alert Test Button (works outside app & on lockscreen)
+                OutlinedButton(
+                    onClick = {
+                        if (!com.example.alarm.ReminderScheduler.canShowFullScreenPrayerAlert(context)) {
+                            viewModel.showToast(
+                                CMRLang.tr(
+                                    lang,
+                                    "Aktifkan izin Layar Penuh agar pengingat sholat muncul langsung di layar utama HP",
+                                    "Enable Full-Screen Intent permission so Prayer Alerts appear over your screen"
+                                )
+                            )
+                            com.example.alarm.ReminderScheduler.openFullScreenIntentSettings(context)
+                        } else {
+                            val activeSlot = schedule.allSlots.find { it.name == activeAtmosphereName } ?: nextPrayer
+                            com.example.alarm.ReminderScheduler.scheduleTestPrayerAlert(
+                                context = context,
+                                prayerName = activeSlot.name,
+                                prayerTime = activeSlot.timeHHmm,
+                                cityName = state.prayerCity.ifBlank { "Indonesia" },
+                                delaySeconds = 5
+                            )
+                            viewModel.showToast(
+                                CMRLang.tr(
+                                    lang,
+                                    "Pengingat layar penuh ${activeSlot.name} muncul dalam 5 detik! Coba ke Home atau kunci layar HP.",
+                                    "${activeSlot.name} full-screen alert fires in 5s! Try locking screen or going Home."
+                                )
+                            )
+                        }
+                    },
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, CMRLimeMint.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                ) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = CMRLimeMint, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = tr("Uji Notifikasi Layar Penuh (5 dtk)", "Test Full-Screen Alert (5s)"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -876,30 +922,21 @@ private fun PrayerSkyAtmosphereCanvas(
                 radius = moonR * 0.96f,
                 center = moonCenter
             )
-            // True Geometric Crescent via PathOperation.Difference (clean transparent cutout!)
-            reusableMoonOuter.reset()
-            reusableMoonOuter.addOval(
-                androidx.compose.ui.geometry.Rect(
-                    moonCenter.x - moonR,
-                    moonCenter.y - moonR,
-                    moonCenter.x + moonR,
-                    moonCenter.y + moonR
-                )
-            )
-            val cutShiftX = moonR * (0.44f - isyaW * 0.08f)
-            val cutShiftY = -moonR * 0.24f
-            val cutR = moonR * 0.88f
-            reusableMoonCut.reset()
-            reusableMoonCut.addOval(
-                androidx.compose.ui.geometry.Rect(
-                    moonCenter.x - cutShiftX - cutR,
-                    moonCenter.y + cutShiftY - cutR,
-                    moonCenter.x - cutShiftX + cutR,
-                    moonCenter.y + cutShiftY + cutR
-                )
-            )
+            // Fast 2-curve Bezier Crescent Moon (zero per-frame PathOperation.Difference overhead!)
+            val innerBowlX = moonCenter.x + moonR * (0.42f - isyaW * 0.14f)
             reusableMoonCrescent.reset()
-            reusableMoonCrescent.op(reusableMoonOuter, reusableMoonCut, androidx.compose.ui.graphics.PathOperation.Difference)
+            reusableMoonCrescent.moveTo(moonCenter.x + moonR * 0.24f, moonCenter.y - moonR * 0.96f)
+            reusableMoonCrescent.cubicTo(
+                moonCenter.x + moonR * 1.18f, moonCenter.y - moonR * 0.52f,
+                moonCenter.x + moonR * 1.12f, moonCenter.y + moonR * 0.72f,
+                moonCenter.x + moonR * 0.14f, moonCenter.y + moonR * 0.98f
+            )
+            reusableMoonCrescent.cubicTo(
+                innerBowlX, moonCenter.y + moonR * 0.44f,
+                innerBowlX + moonR * 0.08f, moonCenter.y - moonR * 0.42f,
+                moonCenter.x + moonR * 0.24f, moonCenter.y - moonR * 0.96f
+            )
+            reusableMoonCrescent.close()
             drawPath(
                 path = reusableMoonCrescent,
                 brush = Brush.linearGradient(

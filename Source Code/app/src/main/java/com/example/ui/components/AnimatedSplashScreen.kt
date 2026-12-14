@@ -11,17 +11,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -88,19 +86,23 @@ fun AnimatedSplashScreen(
     val textSlideY = remember { Animatable(24f) }
 
     LaunchedEffect(Unit) {
+        // Wait 2 vsync frames so cold-start layout & GPU shaders settle before motion starts (eliminates frame-0 stutter!)
+        withFrameNanos { }
+        withFrameNanos { }
+
         // Stage 1: Playful token drop-in
         launch {
-            dropProgress.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+            dropProgress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
         }
         // Stage 2: Radial charm burst + bouncy Chibi Capi pop-in
         launch {
-            delay(220L)
-            launch { capiAlpha.animateTo(1f, tween(220)) }
+            delay(200L)
+            launch { capiAlpha.animateTo(1f, tween(200)) }
             launch {
                 capiScale.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
-                        dampingRatio = 0.56f,
+                        dampingRatio = 0.60f,
                         stiffness = Spring.StiffnessMediumLow
                     )
                 )
@@ -109,7 +111,7 @@ fun AnimatedSplashScreen(
                 burstProgress.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
-                        dampingRatio = 0.64f,
+                        dampingRatio = 0.68f,
                         stiffness = Spring.StiffnessLow
                     )
                 )
@@ -117,12 +119,12 @@ fun AnimatedSplashScreen(
         }
         // Stage 3: Crisp typography reveal
         launch {
-            delay(620L)
-            launch { textAlpha.animateTo(1f, tween(440, easing = FastOutSlowInEasing)) }
-            launch { textSlideY.animateTo(0f, tween(440, easing = FastOutSlowInEasing)) }
+            delay(560L)
+            launch { textAlpha.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
+            launch { textSlideY.animateTo(0f, tween(420, easing = FastOutSlowInEasing)) }
         }
 
-        delay(2150L)
+        delay(2050L)
         onFinished()
     }
 
@@ -158,16 +160,31 @@ fun AnimatedSplashScreen(
     val inkMuted = if (isDark) Color(0xFF9BA4C4) else Color(0xFF6B7280)
 
     val reusablePath1 = remember { Path() }
-    val reusablePath2 = remember { Path() }
-    val reusablePath3 = remember { Path() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgBrush)
+            .drawWithCache {
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.42f
+                val bloomR = (size.minDimension * 0.48f).coerceAtLeast(1f)
+                val cachedBloom = Brush.radialGradient(
+                    colors = listOf(
+                        (if (isDark) CMRPrimary else Color(0xFFDDD6FE)).copy(alpha = 0.34f),
+                        (if (isDark) CMRTeal else Color(0xFFFDE68A)).copy(alpha = 0.13f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = bloomR
+                )
+                onDrawBehind {
+                    drawCircle(brush = cachedBloom, radius = bloomR, center = Offset(cx, cy))
+                }
+            }
             .testTag("animated_splash_screen")
     ) {
-        // Full-Screen 60fps Radial Charm Burst & Floating Sticker Canvas
+        // Full-Screen 60fps Radial Charm Burst & Floating Sticker Canvas (0 per-frame allocations!)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -177,21 +194,6 @@ fun AnimatedSplashScreen(
             val drop = dropProgress.value
             val burst = burstProgress.value
             val t = floatPhase.value
-
-            // Soft pastel center bloom behind Capi
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        (if (isDark) CMRPrimary else Color(0xFFDDD6FE)).copy(alpha = (0.36f * burst).coerceIn(0f, 0.36f)),
-                        (if (isDark) CMRTeal else Color(0xFFFDE68A)).copy(alpha = (0.14f * burst).coerceIn(0f, 0.14f)),
-                        Color.Transparent
-                    ),
-                    center = Offset(cx, cy),
-                    radius = minDim * 0.48f
-                ),
-                radius = minDim * 0.48f,
-                center = Offset(cx, cy)
-            )
 
             // Stage 1: Dropping golden/indigo tokens before they burst into charms
             if (burst < 0.35f) {
@@ -223,9 +225,7 @@ fun AnimatedSplashScreen(
                         rotationDeg = rot,
                         color = charm.color,
                         accent = charm.accent,
-                        p1 = reusablePath1,
-                        p2 = reusablePath2,
-                        p3 = reusablePath3
+                        p1 = reusablePath1
                     )
                 }
 
@@ -272,7 +272,7 @@ fun AnimatedSplashScreen(
                 CapybaraMascot(
                     mood = CapybaraMood.HERO_WAVE,
                     size = 152.dp,
-                    animated = true
+                    animated = false
                 )
             }
 
@@ -358,9 +358,7 @@ private fun DrawScope.drawSplashCharm(
     rotationDeg: Float,
     color: Color,
     accent: Color,
-    p1: Path,
-    p2: Path,
-    p3: Path
+    p1: Path
 ) {
     rotate(degrees = rotationDeg, pivot = center) {
         when (kind) {
@@ -397,14 +395,21 @@ private fun DrawScope.drawSplashCharm(
                 drawPath(p1, color)
                 drawCircle(accent.copy(alpha = 0.75f), r * 0.22f, Offset(center.x - r * 0.22f, center.y + r * 0.25f))
             }
-            4 -> { // True Geometric Crescent Moon
+            4 -> { // Fast 2-curve Bezier Crescent Moon (zero PathOperation.Difference overhead!)
                 p1.reset()
-                p1.addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
-                p2.reset()
-                p2.addOval(Rect(center.x - r * 0.45f - r * 0.82f, center.y - r * 0.25f - r * 0.82f, center.x - r * 0.45f + r * 0.82f, center.y - r * 0.25f + r * 0.82f))
-                p3.reset()
-                p3.op(p1, p2, PathOperation.Difference)
-                drawPath(p3, color)
+                p1.moveTo(center.x + r * 0.28f, center.y - r * 0.96f)
+                p1.cubicTo(
+                    center.x + r * 1.15f, center.y - r * 0.55f,
+                    center.x + r * 1.10f, center.y + r * 0.72f,
+                    center.x + r * 0.16f, center.y + r * 0.98f
+                )
+                p1.cubicTo(
+                    center.x + r * 0.62f, center.y + r * 0.45f,
+                    center.x + r * 0.65f, center.y - r * 0.42f,
+                    center.x + r * 0.28f, center.y - r * 0.96f
+                )
+                p1.close()
+                drawPath(p1, color)
             }
             5 -> { // 4-Point Diamond Sparkle
                 p1.reset()

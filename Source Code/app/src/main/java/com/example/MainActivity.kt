@@ -2,6 +2,7 @@ package com.example
 
 import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.alarm.ReminderScheduler
 import com.example.auth.AuthManager
 import com.example.model.MainTab
@@ -58,28 +60,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Firebase App Check initialization
-        configureAppCheck(this, intent)
-
-        // Auto-detect language from user region (Indonesia -> ID, outside -> EN) & sync location for prayer times
-        viewModel.syncAutoLocaleAndLocationIfNeeded()
-
-        // Silent auto sign-in attempt once per ViewModel lifecycle (avoids redundant writes on rotation / dark mode toggle)
-        if (viewModel.shouldAttemptAutoSignIn()) {
-            val credentialManager = CredentialManager.create(this)
-            AuthManager.attemptAutoSignIn(
-                context = this,
-                credentialManager = credentialManager,
-                scope = lifecycleScope,
-                onSuccess = { user -> viewModel.handleGoogleSignInSuccess(user, isSilent = true) },
-                onUnauthenticated = { /* Silently proceed as guest */ }
-            )
+        // Immediately dismiss Android 12+ system splash so Capydence's kinetic Splash Screen renders directly
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splashView ->
+                splashView.remove()
+            }
         }
 
         handleNotificationIntent(intent)
         handleClassDeepLinkIntent(intent)
 
         enableEdgeToEdge()
+
+        // Defer non-UI startup work slightly so the first Splash Screen frames stay locked at 60fps
+        lifecycleScope.launch {
+            delay(180L)
+            configureAppCheck(this@MainActivity, intent)
+            viewModel.syncAutoLocaleAndLocationIfNeeded()
+            if (viewModel.shouldAttemptAutoSignIn()) {
+                val credentialManager = CredentialManager.create(this@MainActivity)
+                AuthManager.attemptAutoSignIn(
+                    context = this@MainActivity,
+                    credentialManager = credentialManager,
+                    scope = lifecycleScope,
+                    onSuccess = { user -> viewModel.handleGoogleSignInSuccess(user, isSilent = true) },
+                    onUnauthenticated = { /* Silently proceed as guest */ }
+                )
+            }
+        }
+
         setContent {
             val state by viewModel.state.collectAsState()
             val destination by viewModel.currentDestination.collectAsState()

@@ -333,15 +333,21 @@ fun PrayerTimeAlertOverlay(
                     center = moonCenter
                 )
                 drawCircle(palette.accent.copy(alpha = 0.08f), moonR * 0.96f, moonCenter)
-                moonOuter.reset()
-                moonOuter.addOval(Rect(moonCenter.x - moonR, moonCenter.y - moonR, moonCenter.x + moonR, moonCenter.y + moonR))
-                val shiftX = moonR * (if (prayerName == "Isya") 0.38f else 0.46f)
-                val shiftY = -moonR * 0.22f
-                val cutR = moonR * 0.88f
-                moonCut.reset()
-                moonCut.addOval(Rect(moonCenter.x - shiftX - cutR, moonCenter.y + shiftY - cutR, moonCenter.x - shiftX + cutR, moonCenter.y + shiftY + cutR))
+                // Fast 2-curve Bezier Crescent Moon (zero per-frame PathOperation.Difference overhead!)
+                val innerBowlX = moonCenter.x + moonR * (if (prayerName == "Isya") 0.30f else 0.44f)
                 moonCrescent.reset()
-                moonCrescent.op(moonOuter, moonCut, PathOperation.Difference)
+                moonCrescent.moveTo(moonCenter.x + moonR * 0.24f, moonCenter.y - moonR * 0.96f)
+                moonCrescent.cubicTo(
+                    moonCenter.x + moonR * 1.18f, moonCenter.y - moonR * 0.52f,
+                    moonCenter.x + moonR * 1.12f, moonCenter.y + moonR * 0.72f,
+                    moonCenter.x + moonR * 0.14f, moonCenter.y + moonR * 0.98f
+                )
+                moonCrescent.cubicTo(
+                    innerBowlX, moonCenter.y + moonR * 0.44f,
+                    innerBowlX + moonR * 0.08f, moonCenter.y - moonR * 0.42f,
+                    moonCenter.x + moonR * 0.24f, moonCenter.y - moonR * 0.96f
+                )
+                moonCrescent.close()
                 drawPath(
                     path = moonCrescent,
                     brush = Brush.linearGradient(
